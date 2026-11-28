@@ -6,7 +6,8 @@ import { S, refresh, go } from "./state.js";
 import { I } from "./icons.js";
 import { act, toast, sheet, closeSheet, confirmBox, promptBox, bar, lineChart, dualChart, $, $$ } from "./ui.js";
 import { e1rm } from "./util.js";
-import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls } from "./util.js";
+import { keyPhrases } from "./transcribe.js";
+import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
 import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, planStr, setStr, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls } from "./data.js";
@@ -218,6 +219,29 @@ async function trainingView(c, w) {
   return `<section class="tsec done"><div class="tsec-h"><span class="tnum">1</span><div><b>Lo que hizo · semana ${ww.n}</b>${note}<div class="muted small">${fmtDate(ww.first)} – ${fmtDate(ww.last)} · deja tu retro en cada entrenamiento</div></div></div><div class="ses-grid">${await sessionsView(c, ww)}</div></section>
   ${await routinesView(c)}`;
 }
+// ---------- Transcripción del audio (v1.54): clients/{id}/transcripts/{sessionId} = { text, at, model }
+const TRC = { r: "r", y: "y", b: "b", g: "g" };
+function trHtml(t, sid) {
+  if (TRJ[sid]) return `<div class="trbox muted small">⏳ ${esc(TRJ[sid])}</div>`;
+  if (!t?.text) return `<button class="btn tiny ghost" data-a="trOne" data-sid="${sid}">📝 Transcribir audio</button>`;
+  return `<details class="trbox"><summary class="small"><b>📝 Transcripción</b>${keyPhrases(t.text).length ? ` · ${keyPhrases(t.text).length} frase(s) a mirar` : ""}</summary>
+    ${keyPhrases(t.text).map((k) => `<div class="kp ${TRC[k.c]}"><small>${esc(k.tag)}</small> ${esc(k.s)}</div>`).join("")}
+    <p class="small trtext">${esc(t.text)}</p><button class="btn tiny ghost" data-a="trOne" data-sid="${sid}">Transcribir de nuevo</button></details>`;
+}
+const TRJ = {}; // transcripciones en curso: sessionId → texto de progreso
+act("trOne", async (el) => {
+  const sid = el.dataset.sid, cid = CW.cid, au = document.querySelector(`[data-mid="aud-${sid}"]`);
+  if (!au?.src) return toast("No encontré el audio");
+  const upd = (m) => { TRJ[sid] = m; const b = el.closest(".note")?.querySelector(".trbox, [data-a=trOne]"); if (b) b.outerHTML = trHtml(null, sid); };
+  try {
+    upd("Preparando…");
+    const { transcribe } = await import("./transcribe.js");
+    const { text, model } = await transcribe(au.src, upd);
+    delete TRJ[sid];
+    await db.set(`clients/${cid}/transcripts/${sid}`, { text, at: Date.now(), model });
+    toast(text ? "Transcripción lista ✓" : "No se entendió nada en el audio"); refresh();
+  } catch (e) { delete TRJ[sid]; console.error(e); toast("No se pudo transcribir: " + e.message, 5000); refresh(); }
+});
 // ---------- Retro por entrenamiento: clients/{id}/sretros/{sessionId} = { text, at, seen } o { skip: true }
 act("srSave", async (el) => {
   const text = el.value.trim(), path = `clients/${CW.cid}/sretros/${el.dataset.sid}`;
@@ -229,7 +253,7 @@ act("srSkip", async (el) => { await db.set(`clients/${CW.cid}/sretros/${el.datas
 async function sessionsView(c, w) {
   const all = await getSessions(c.id);
   const list = all.filter((s) => s.weekKey === w.key && s.status === "fin").sort((a, b) => a.startedAt - b.startedAt);
-  const [exnotes, audios0, sretros] = await Promise.all([db.list(`clients/${c.id}/exnotes`), db.list(`clients/${c.id}/audios`), db.list(`clients/${c.id}/sretros`).catch(() => [])]);
+  const [exnotes, audios0, sretros, trs] = await Promise.all([db.list(`clients/${c.id}/exnotes`), db.list(`clients/${c.id}/audios`), db.list(`clients/${c.id}/sretros`).catch(() => []), db.list(`clients/${c.id}/transcripts`).catch(() => [])]);
   // audios en partes (alta calidad): se arma cada uno con sus partes, que vienen en la misma lista
   const audios = audios0.filter((a) => !String(a.id).includes("~p")).map((a) => (a.parts > 1 ? { ...a, data: a.data + [...Array(a.parts - 1)].map((_, k) => audios0.find((x) => x.id === `${a.id}~p${k + 2}`)?.data ?? "\u0000").join("") } : a)).map((a) => (a.data?.includes("\u0000") ? { ...a, data: "" } : a));
   if (!list.length) return `<p class="muted">Sin entrenamientos registrados esta semana.</p>`;
@@ -243,7 +267,7 @@ async function sessionsView(c, w) {
       return `<div class="sretro ${r ? "" : "srp"}"><div class="row between"><b class="small">💬 Tu retro de este entrenamiento</b>${st}</div>
       <textarea rows="2" placeholder="Ej: muy bien la prensa, la próxima sube 5 kg. En el curl cuida no balancear." data-a-change="srSave" data-sid="${s.id}">${esc(r?.text || "")}</textarea>
       ${!r || (!r.text && !r.skip) ? `<button class="btn tiny ghost" data-a="srSkip" data-sid="${s.id}">Revisado, sin comentario</button>` : ""}</div>`; })()}
-    ${audios.find((a) => a.id === s.id)?.data ? `<div class="note">🎙️ Audio del cliente (${audios.find((a) => a.id === s.id).secs || "?"} s)<br><audio controls data-mid="aud-${s.id}" src="${audios.find((a) => a.id === s.id).data}"></audio></div>` : ""}
+    ${audios.find((a) => a.id === s.id)?.data ? `<div class="note">🎙️ Audio del cliente (${audios.find((a) => a.id === s.id).secs || "?"} s)<br><audio controls preload="metadata" data-mid="aud-${s.id}" src="${mediaUrl("aud-" + s.id, audios.find((a) => a.id === s.id).data)}"></audio>${trHtml(trs.find((t) => t.id === s.id), s.id)}</div>` : ""}
     <details><summary class="small muted">Ver detalle por serie</summary><table class="tbl"><tr><th>Ejercicio</th><th>Serie</th><th>Esta semana</th><th>Última vez</th><th>Δ</th><th>Nota</th></tr>
     ${s.exercises.map((e) => e.sets.map((x, j) => { const ref = refSet(prev, e.exId, j); const dw = ref && x.w !== "" && ref.w !== "" ? r1(x.w - ref.w) : null, dr = ref && x.r !== "" && ref.r !== "" ? x.r - ref.r : null;
       return `<tr class="${e.extra ? "extra-row" : ""}">${j === 0 ? `<td rowspan="${e.sets.length}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge extra">Extra</span>' : ""}${e.replaced ? `<br><small class="muted">reemplazó a ${esc(e.replacedFrom)}</small>` : ""}${e.tech ? `<br><span class="badge tech-${e.tech}">Técnica ${e.tech}</span>` : ""}${exnotes.find((n) => n.id === e.exId)?.text ? `<br><small class="muted">⚙ ${esc(exnotes.find((n) => n.id === e.exId).text)}</small>` : ""}</td>` : ""}
@@ -557,7 +581,7 @@ async function foodView(c0, w) {
   return summary + w.days.map((d) => {
     const x = days[d] || {}, t = dayTotals(x), has = Object.values(x.meals || {}).some((m) => m.length);
     return `<details class="card" ${has ? "" : ""}><summary class="row between"><b>${fmtDate(d, true)}</b><span class="small">${has ? `${r0(t.kcal)} / ${c.kcal || "–"} kcal · C ${r0(t.cho)} · L ${r0(t.fat)} · P ${r0(t.prot)}` : '<span class="muted">Sin registro</span>'}</span></summary>
-    ${mealList(x).map((m) => { const it = x.meals?.[m] || [], ph = photos.filter((p) => p.date === d && p.meal === m); if (!it.length && !x.mealNotes?.[m] && !ph.length) return ""; return `<div class="mt"><b>${m}</b>${it.map((i) => `<div class="li row between small"><span>${esc(i.name)} · ${r0(i.g)} g${i.quick ? " (rápido)" : ""}</span><span>${r0(itemMacros(i).kcal)} kcal</span></div>`).join("")}${x.mealNotes?.[m] ? `<div class="note">📝 ${esc(x.mealNotes[m])}</div>` : ""}${ph.length ? `<div class="thumbs">${ph.map((p) => `<img src="${p.data}">`).join("")}</div>` : ""}</div>`; }).join("")}</details>`;
+    ${mealList(x).map((m) => { const it = x.meals?.[m] || [], ph = photos.filter((p) => p.date === d && p.meal === m); if (!it.length && !x.mealNotes?.[m] && !ph.length) return ""; return `<div class="mt"><b>${m}</b>${it.map((i) => `<div class="li row between small"><span>${esc(i.name)} · ${r0(i.g)} g${i.quick ? " (rápido)" : ""}</span><span>${r0(itemMacros(i).kcal)} kcal</span></div>`).join("")}${x.mealNotes?.[m] ? `<div class="note">📝 ${esc(x.mealNotes[m])}</div>` : ""}${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div>` : ""}</div>`; }).join("")}</details>`;
   }).join("");
 }
 
@@ -593,9 +617,9 @@ async function progView(c) {
   <div class="card"><div class="card-t">Progreso de entrenamiento</div><p class="small muted">Está en <b>Entrenamiento</b>: cada rutina muestra semana a semana lo indicado y lo hecho, y la columna “vs 1ª vez”.</p>
   <details><summary class="small">Ver el resumen por rutina aquí (1ª vez · semana anterior · última)</summary>${progCards ? `<div class="prog-grid">${progCards}</div>` : `<p class="muted">Sin entrenamientos registrados.</p>`}</details></div>
   <div class="card"><div class="row between"><div class="card-t">Fotos</div><div class="row gap">${["a", "b"].map((k) => `<select data-a-change="cmpSel" data-k="${k}">${weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`).join(" vs ")}</div></div>
-  ${weeks.length ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmp.a, t), b = pick(cmp.b, t); return a || b ? `<div class="cmp"><div>${a ? `<img src="${a.data}">` : "—"}</div><div>${b ? `<img src="${b.data}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>` : `<p class="muted">Sin fotos aún.</p>`}</div>
+  ${weeks.length ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmp.a, t), b = pick(cmp.b, t); return a || b ? `<div class="cmp"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>` : `<p class="muted">Sin fotos aún.</p>`}</div>
   <div class="card scroll-x"><div class="card-t">Medidas (cm)</div>${meas.length ? `<table class="tbl"><tr><th>Zona</th>${meas.map((m) => `<th>${fmtDate(m.id)}</th>`).join("")}<th>Cambio</th></tr>${MEASURE_ZONES.map(([k, l]) => { const v = meas.map((m) => m[k]).filter((x) => x != null); return `<tr><td>${l}</td>${meas.map((m) => `<td>${m[k] ?? "—"}</td>`).join("")}<td>${v.length > 1 ? r1(v[v.length - 1] - v[0]) : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Sin mediciones.</p>`}</div>
-  ${equip.length ? `<div class="card"><div class="card-t">Equipamiento disponible</div><div class="thumbs big">${equip.map((p) => `<img src="${p.data}">`).join("")}</div></div>` : ""}`;
+  ${equip.length ? `<div class="card"><div class="card-t">Equipamiento disponible</div><div class="thumbs big">${equip.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div></div>` : ""}`;
 }
 act("cmpSel", (el) => { cmp[el.dataset.k] = el.value; refresh(); });
 
@@ -633,6 +657,10 @@ async function preanalysis(c0, w) {
   let up = 0, comp = 0; const gains = [];
   for (const x of wk) { const pv = prevFor(sessions, x); for (const e of x.exercises) { const pg = exProgress(e, pv); if (pg && pg.k !== "new") { comp++; if (pg.k === "up") { up++; gains.push(e.name); } } } }
   const good = [], work = [], answer = [], skip = [];
+  // Audios transcritos de la semana: frases con palabras clave (dolor, cansancio, le costó, dudas…)
+  const trs = await db.list(`clients/${c.id}/transcripts`).catch(() => []);
+  for (const x of wk) { const t = trs.find((y) => y.id === x.id); if (!t?.text) continue;
+    for (const k of keyPhrases(t.text)) (k.c === "g" ? good : k.tag === "Pregunta o duda" ? answer : k.c === "b" ? skip : work).push(`🎙️ ${esc(x.routineName)}: “${esc(k.s)}”`); }
   const wA = A(D, (d) => weightCorr(d)), wP = A(P, (d) => weightCorr(d)), kcal = T("kcal"), prot = T("prot"), steps = A(D, (d) => d.steps), sl = A(D, (d) => sleepHours(d.sleep)), water = A(D, (d) => sum(d.water || [], (y) => y.ml));
   // entrenamiento
   if (plan.total) (plan.doneCount >= plan.total ? good : work).push(`Entrenamientos: <b>${plan.doneCount} de ${plan.total}</b>`);

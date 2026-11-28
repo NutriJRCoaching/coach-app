@@ -4,7 +4,7 @@ import { db, DEMO } from "./db.js";
 import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promptBox, notify, $, $$ } from "./ui.js";
 import { diffDays } from "./util.js";
-import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS } from "./util.js";
+import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar } from "./train.js";
 import { I } from "./icons.js";
@@ -235,7 +235,7 @@ async function food() {
     <div class="row"><button class="icon-btn" data-a="mealMenu" data-m="${m}">⋯</button><button class="icon-btn add" data-a="addFood" data-m="${m}">${I.plus}</button></div></div>
     ${items.map((it, i) => `<div class="fi" data-a="editItem" data-m="${m}" data-i="${i}">${(() => { const x = itemMacros(it); return `<span>${esc(it.name)}<small>${r0(it.g)} g</small><small class="imac"><i class="mc">C ${r1(x.cho)}</i><i class="ml">L ${r1(x.fat)}</i><i class="mp">P ${r1(x.prot)}</i></small></span><span>${r0(x.kcal)} kcal</span>`; })()}</div>`).join("")}
     ${day.mealNotes?.[m] ? `<div class="note">📝 ${esc(day.mealNotes[m])}</div>` : ""}
-    ${ph.length ? `<div class="thumbs">${ph.map((p) => `<img src="${p.data}" data-a="viewPhoto" data-id="${p.id}">`).join("")}</div>` : ""}</div>`;
+    ${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}</div>` : ""}</div>`;
   }).join("")}
   <button class="btn block ghost addmeal" data-a="addMeal">${I.plus} Agregar otra comida</button>
   <a class="card row between" href="#agua"><span><b>Agua</b> <span class="muted small">${r1(water / 1000)} / ${r1((c.water || 2500) / 1000)} L</span></span><span class="row gap"><button class="btn tiny" data-a="water" data-ml="200">+200</button><button class="btn tiny" data-a="water" data-ml="500">+500</button></span></a>
@@ -815,10 +815,10 @@ async function photosView() {
   const pick = (wk, t) => all.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   return `${head("Fotos", "progreso")}
   <div class="card"><label>Semana de las fotos<select data-a-change="photoWeek">${opt(photoWeek)}</select></label>
-  <div class="ptypes">${PHOTO_TYPES.map(([t, l]) => { const ps = cur.filter((p) => p.kind === t); return `<div class="pslot">${ps.map((p) => `<img src="${p.data}" data-a="viewPhoto" data-id="${p.id}">`).join("")}<label class="padd">＋<input type="file" accept="image/*" hidden data-a-change="photoUp" data-t="${t}"></label><small>${l}</small></div>`; }).join("")}</div>
+  <div class="ptypes">${PHOTO_TYPES.map(([t, l]) => { const ps = cur.filter((p) => p.kind === t); return `<div class="pslot">${ps.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}<label class="padd">＋<input type="file" accept="image/*" hidden data-a-change="photoUp" data-t="${t}"></label><small>${l}</small></div>`; }).join("")}</div>
   <p class="muted small">Toca ＋ para elegir de tu galería. Misma luz, mismo lugar y misma hora (idealmente en ayunas).</p></div>
   <div class="card"><div class="card-t">Comparar semanas</div><div class="row gap"><select data-a-change="cmp" data-k="a">${opt(cmpA)}</select><span class="muted">vs</span><select data-a-change="cmp" data-k="b">${opt(cmpB)}</select></div>
-  ${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmpA, t), b = pick(cmpB, t); return `<div class="cmp"><div>${a ? `<img src="${a.data}">` : "Sin foto"}</div><div>${b ? `<img src="${b.data}">` : "Sin foto"}</div><small>${l}</small></div>`; }).join("")}</div>`;
+  ${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmpA, t), b = pick(cmpB, t); return `<div class="cmp"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "Sin foto"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "Sin foto"}</div><small>${l}</small></div>`; }).join("")}</div>`;
 }
 act("photoWeek", (el) => { photoWeek = el.value; refresh(); });
 act("cmp", (el) => { el.dataset.k === "a" ? (cmpA = el.value) : (cmpB = el.value); refresh(); });
@@ -1036,7 +1036,7 @@ act("guideOpen", async (el) => {
 async function equipView() {
   const ph = (await db.list(P() + "/photos")).filter((p) => p.kind === "equipo");
   return `${head("Mi equipamiento", "mas")}<div class="card"><p class="muted small">Sube fotos de las máquinas y equipos que tienes disponibles. Así tu coach arma la rutina con lo que realmente hay.</p>
-  <div class="thumbs big">${ph.map((p) => `<img src="${p.data}" data-a="viewPhoto" data-id="${p.id}">`).join("")}<label class="padd">＋<input type="file" accept="image/*" multiple hidden data-a-change="equipUp"></label></div></div>`;
+  <div class="thumbs big">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}<label class="padd">＋<input type="file" accept="image/*" multiple hidden data-a-change="equipUp"></label></div></div>`;
 }
 act("equipUp", async (el) => { for (const f of el.files) { let data; try { data = await compressImage(f, 900, 0.65); } catch (e) { toast(e.message || "No se pudo leer la foto", 6000); continue; } await db.set(`${P()}/photos/${uid()}`, { kind: "equipo", data, at: Date.now(), week: weekInfo(S.client).key }); } refresh(); });
 async function infoView() {
