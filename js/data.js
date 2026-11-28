@@ -238,6 +238,14 @@ export function changesWeek(r, sessions) {
   const done = (sessions || []).some((s) => s.routineId === r.id && s.status === "fin" && s.weekKey === ch.week && (s.endedAt || s.startedAt || 0) <= (ch.at || 0));
   return done ? "S" + String(+ch.week.slice(1) + 1).padStart(2, "0") : ch.week;
 }
+// La rutina tal como corresponde a una semana (v1.50, regla de Joaquín: los cambios esperan a la semana siguiente).
+// Si los cambios guardados son para una semana POSTERIOR a weekKey, esa semana se sigue con la versión anterior (changes.base).
+export function routineFor(r, weekKey, sessions) {
+  const ch = r?.changes; if (!ch || ch.base == null || !weekKey) return r;
+  const wk = changesWeek(r, sessions); if (!wk || wk <= weekKey) return r;
+  let ex; try { ex = JSON.parse(ch.base); } catch (e) { return r; }
+  return { ...r, exercises: ex, note: ch.baseNote ?? r.note, changes: null, pending: wk };
+}
 export function routineMods(r, weekKey, sessions) {
   const ch = r?.changes; if (!ch || (weekKey && (sessions ? changesWeek(r, sessions) : ch.week) !== weekKey)) return { list: [], ids: new Set() };
   const notes = new Set((r.exercises || []).filter((e) => e.weekNote).map((e) => `${e.name}: ${e.weekNote}`));
@@ -257,8 +265,9 @@ export const isUniName = (n) => /\buni(lateral)?\b/i.test(n || "");
 export const splitSides = (arr, blank) => arr.flatMap((x) => [{ ...x, side: "I" }, { ...(blank ? blank() : x), side: "D" }]);
 export const setLabel = (ex, j) => (ex.sides ? `Serie ${Math.floor(j / 2) + 1} ${ex.sets[j]?.side === "D" || j % 2 ? "derecha" : "izquierda"}` : `Serie ${j + 1}`);
 const blankSet = () => ({ w: "", r: "", rir: "", note: "", done: false });
-export function newSession(client, routine, date = ymd(), sessions = null) {
-  const mods = routineMods(routine, weekInfo(client, date).key, sessions);
+export function newSession(client, routine0, date = ymd(), sessions = null) {
+  const wk = weekInfo(client, date).key, routine = routineFor(routine0, wk, sessions);
+  const mods = routineMods(routine, wk, sessions);
   return {
     id: uid(), routineId: routine.id, routineName: routine.name, date, weekKey: weekInfo(client, date).key,
     startedAt: Date.now(), status: "curso", coachNote: routine.note || "",

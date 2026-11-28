@@ -472,8 +472,9 @@ act("exMove", (el) => { const a = RE.r.exercises, k = +el.dataset.k, n = k + +el
 async function saveRoutine(R, silent) {
   const cid = R.cid, r = R.r;
   const ss = await getSessions(cid), c = await getClient(cid), rv0 = reviewWindow(c, await getRoutines(cid), ss), w0 = weekInfo(c, ymd());
-  // Si la revisión semanal está abierta, o el cliente ya hizo esta rutina esta semana, los cambios son para la semana siguiente
-  const w = rv0?.open ? rv0.next : ss.some((x) => x.routineId === r.id && x.status === "fin" && x.weekKey === w0.key) ? weekInfo(c, addDays(w0.last, 1)) : w0;
+  // v1.50 (regla de Joaquín): los cambios SIEMPRE esperan a la semana siguiente (o a la semana 1 si el cliente aún no parte).
+  // Esta semana el cliente sigue con la versión anterior (routineFor usa changes.base).
+  const w = rv0?.open ? rv0.next : ymd() < appStart(c) ? weekInfo(c, appStart(c)) : weekInfo(c, addDays(w0.last, 1));
   const sameWk = r.changes?.week === w.key, hasBase = sameWk && r.changes.base != null;
   const old = JSON.parse(hasBase ? r.changes.base : R.orig), oldNote = hasBase ? r.changes.baseNote || "" : R.origNote || "";
   const pre = hasBase ? r.changes.pre || [] : sameWk ? r.changes.list || [] : []; // avisos guardados con la versión anterior (sin base)

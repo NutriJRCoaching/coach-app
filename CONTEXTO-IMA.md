@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-nov-2026, versión **1.49.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.50.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -504,9 +504,14 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.49.2 (27-nov) — Cambios de rutina para la semana que corresponde
 - Regla de Joaquín: si el cliente **ya hizo esa rutina esta semana**, los cambios que guardas son para la **semana siguiente** (antes solo si la revisión semanal estaba abierta). `saveRoutine` lo aplica al guardar; `changesWeek(r, sessions)` en data.js corrige los avisos ya guardados (si había una sesión terminada de esa rutina en `changes.week` antes de `changes.at`, cuenta como semana + 1). Lo usan `routineMods(r, week, sessions)` (tarjeta de Entreno, "modificada", "Ver rutina", `newSession(..., sessions)`) y `reviewWindow`.
-- Ojo (sin cambiar): las rutinas editadas se aplican al tiro a la próxima sesión que empiece el cliente (las metas vienen de la rutina actual), aunque el aviso sea de la semana siguiente.
+- (Superado en v1.50: ahora los cambios siempre esperan a la semana siguiente.)
 
-## Estado al 27-nov-2026
+## v1.50.0 (28-nov) — Los cambios de rutina SIEMPRE esperan a la semana siguiente (decisión de Joaquín)
+- `saveRoutine`: la semana de los cambios es la siguiente a la actual (o la de la revisión abierta, o la semana 1 si el cliente aún no parte).
+- `routineFor(r, weekKey, sessions)` en data.js: si los cambios son para una semana posterior, esa semana se usa la versión anterior (`changes.base`, `baseNote`). Lo usan `newSession` (metas, comentarios y peso sugerido de la sesión) y "Ver rutina". Desde la semana de los cambios, el cliente ve la versión nueva + la tarjeta "Esta semana hubo modificaciones" + "Modificado".
+- Ojo: solo hay versión anterior si la rutina tiene `changes.base` (todo lo guardado desde v1.39). Rutinas nuevas o importadas se ven al tiro.
+
+## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
 - "Cambios sin guardar" en las rutinas de Marian: resuelto en v1.39.0 (ya no existe el aviso; todo se guarda solo).
 
