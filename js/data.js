@@ -146,6 +146,14 @@ export const hasFood = (d) => Object.values(d?.meals || {}).some((m) => m.length
 export const ratioCls = (k, n) => (!n ? "" : k / n >= 0.7 ? "g" : k / n >= 0.4 ? "y" : "r");
 // Calendario de una semana: el especial de esa semana (client.weekSched[S0N], ej. una semana con menos tiempo) o el de siempre
 export const schedFor = (c, wkey) => c?.weekSched?.[wkey] || c?.schedule || {};
+// Rutinas en el orden en que tocan en la semana del cliente (v1.53.1): días fijos según su semana (que puede partir cualquier día),
+// rotación según su orden; las que no están en el calendario van al final.
+export function routinesInOrder(c, routines) {
+  const pos = new Map();
+  if (c?.rotation?.on) (c.rotation.order || []).forEach((id, i) => pos.has(id) || pos.set(id, i));
+  else { const w = weekInfo(c, ymd()), sc = c?.schedule || {}; w.days.forEach((d, i) => { const id = sc[parseYmd(d).getDay()]; if (id && !pos.has(id)) pos.set(id, i); }); }
+  return [...routines].map((r, k) => ({ r, k })).sort((a, b) => (pos.get(a.r.id) ?? 99) - (pos.get(b.r.id) ?? 99) || a.k - b.k).map((x) => x.r);
+}
 export function weekPlan(client, routines, sessions, date = ymd()) {
   const w = weekInfo(client, date);
   const today = ymd();

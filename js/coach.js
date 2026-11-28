@@ -13,7 +13,7 @@ import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCo
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported } from "./recorder.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
+import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
 import { menusEditor } from "./menus.js";
@@ -292,7 +292,7 @@ async function planCtx(c) {
 // ---------- Rutinas (editor)
 let RE = null; // rutina en edición
 async function routinesView(c) {
-  const routines = await getRoutines(c.id), lib = (await db.get("library/exercises"))?.items || [], sessions = await getSessions(c.id);
+  const routines = routinesInOrder(c, await getRoutines(c.id)), lib = (await db.get("library/exercises"))?.items || [], sessions = await getSessions(c.id);
   const sched = c.schedule || {};
   // Se abre sola la primera rutina (antes había que elegirla)
   if ((!RE || RE.cid !== c.id) && routines.length) { const r0_ = routines[0]; RE = { cid: c.id, r: JSON.parse(JSON.stringify(r0_)), orig: JSON.stringify(r0_.exercises || []), origNote: r0_.note || "" }; }

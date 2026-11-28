@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.53.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.53.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -525,6 +525,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.53.0 (28-nov) — Casilla "Marcar revisada" por rutina
 - En cada rutina (arriba de la tabla semana a semana): casilla **"Marcar revisada · ajustes listos"** (o "· sin cambios" si no hay cambios para la semana destino). Marcada: verde "✓ Revisada · … para la semana N"; desmarcar la deja pendiente (`rRevOk` / `rRevUndo`; guarda `routine.review = {week, same}` y `reviewDone` marca la semana completa cuando están todas).
 - Ahora **solo la marca explícita** cuenta como revisada: guardar cambios ya no la marca sola (se quitó en `saveRoutine`), y `reviewWindow` (campana) y `routineReview` ya no toman los cambios como revisión. Pestaña con cambios sin marcar: amarillo "con ajustes · sin marcar".
+
+## v1.53.1 (28-nov)
+- `routinesInOrder(c, routines)` en data.js: las rutinas se muestran en el orden en que tocan en la semana del cliente (días fijos desde el día en que parte su semana; rotación según `rotation.order`; las que no están en el calendario al final). Lo usan las pestañas del panel (② Ajustes; la primera que se abre sola es la primera de la semana) y "Todas tus rutinas" del cliente.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
