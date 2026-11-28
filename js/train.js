@@ -5,7 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, routineFor, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
 import { I } from "./icons.js";
 import { has } from "./features.js";
 
@@ -94,8 +94,8 @@ act("mrSave", async () => {
 act("mrRemove", async () => { if (!(await confirmBox("¿Eliminar esta rutina? Tus entrenamientos ya registrados se mantienen."))) return; await db.del(`${P()}/routines/${MR.id}`); closeSheet(); refresh(); });
 // Ver la rutina sin empezarla: ejercicios, series, reps, RIR e indicaciones
 act("viewRoutine", async (el) => {
-  const r = (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r); if (!r) return;
-  const sessions = await getSessions(S.cid), last = sessions.filter((x) => x.routineId === r.id && x.status === "fin").sort((a, b) => b.startedAt - a.startedAt)[0];
+  const r0 = (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r); if (!r0) return;
+  const sessions = await getSessions(S.cid), r = routineFor(r0, weekInfo(S.client, ymd()).key, sessions), last = sessions.filter((x) => x.routineId === r.id && x.status === "fin").sort((a, b) => b.startedAt - a.startedAt)[0];
   const mids = routineMods(r, weekInfo(S.client, ymd()).key, sessions).ids;
   sheet(r.name, `${r.note ? `<div class="coachnote rnote"><b>Tu coach:</b> ${esc(r.note)}</div>` : ""}${(r.exercises || []).map((e, k) => {
     const lx = lastEx(sessions, { id: "", startedAt: Infinity }, { exId: e.id, name: e.name })?.ex, done = (lx?.sets || []).filter((x) => x.w !== "" || x.r !== "");
