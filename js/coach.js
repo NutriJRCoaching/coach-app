@@ -14,7 +14,7 @@ import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCo
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported } from "./recorder.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
+import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
 import { menusEditor } from "./menus.js";
@@ -242,6 +242,20 @@ act("trOne", async (el) => {
     toast(text ? "Transcripción lista ✓" : "No se entendió nada en el audio"); refresh();
   } catch (e) { delete TRJ[sid]; console.error(e); toast("No se pudo transcribir: " + e.message, 5000); refresh(); }
 });
+// ---------- Entrenamiento en otro gimnasio (v1.57): session.otherGym = { name, keep: [exId…] } — no cuenta para el progreso
+function ogymHtml(s) {
+  if (!s.otherGym) return `<button class="lnk ogon" data-a="ogOn" data-sid="${s.id}">🏋️ Marcar como otro gimnasio (no cuenta para el progreso)</button>`;
+  const keep = s.otherGym.keep || [];
+  return `<div class="ogym"><div class="row between"><b class="small">🏋️ Otro gimnasio${s.otherGym.name ? ": " + esc(s.otherGym.name) : ""} · no cuenta para el progreso ni como referencia</b><button class="lnk" data-a="ogOff" data-sid="${s.id}">Quitar</button></div>
+    <input value="${esc(s.otherGym.name || "")}" placeholder="¿Qué gimnasio? (opcional)" data-a-change="ogName" data-sid="${s.id}">
+    <div class="small muted">Marca los que sí cuentan (mismo equipo, ej. mancuernas):</div>
+    <div class="ogkeep">${s.exercises.filter((e) => !e.extra).map((e) => `<label class="ck"><input type="checkbox" ${keep.includes(e.exId) ? "checked" : ""} data-a-change="ogKeep" data-sid="${s.id}" data-ex="${esc(e.exId)}"> ${esc(e.name)}</label>`).join("")}</div></div>`;
+}
+const ogSet = async (sid, v) => { await db.set(`clients/${CW.cid}/sessions/${sid}`, { otherGym: v }); refresh(); };
+act("ogOn", (el) => ogSet(el.dataset.sid, { name: "", keep: [] }));
+act("ogOff", (el) => ogSet(el.dataset.sid, null));
+act("ogName", async (el) => { const s = await db.get(`clients/${CW.cid}/sessions/${el.dataset.sid}`); ogSet(el.dataset.sid, { ...(s?.otherGym || {}), name: el.value.trim() }); });
+act("ogKeep", async (el) => { const s = await db.get(`clients/${CW.cid}/sessions/${el.dataset.sid}`), og = s?.otherGym || { name: "", keep: [] }, k = new Set(og.keep || []); el.checked ? k.add(el.dataset.ex) : k.delete(el.dataset.ex); ogSet(el.dataset.sid, { ...og, keep: [...k] }); });
 // ---------- Retro por entrenamiento: clients/{id}/sretros/{sessionId} = { text, at, seen } o { skip: true }
 act("srSave", async (el) => {
   const text = el.value.trim(), path = `clients/${CW.cid}/sretros/${el.dataset.sid}`;
@@ -262,6 +276,7 @@ async function sessionsView(c, w) {
     const prev = prevFor(all, s), sv = s.survey || {}, rt = routines.find((r) => r.id === s.routineId);
     return `<div class="card sesc"><div class="row between"><h3>${esc(s.routineName)} <small class="muted">${fmtDate(s.date, true)} · ${s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : ""}</small></h3>
     <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${sv.orden === "no" ? `<span class="badge y">No siguió el orden</span>` : ""}</div></div>
+    ${ogymHtml(s)}
     ${s.comment ? `<div class="note">💬 ${esc(s.comment)}</div>` : ""}
     ${(() => { const r = sretros.find((y) => y.id === s.id); const st = !r ? `<span class="badge y">Pendiente</span>` : r.skip ? `<span class="badge">Revisado sin comentario</span>` : `<span class="badge g">✓ Enviada${r.seen ? " · la vio" : ""}</span>`;
       return `<div class="sretro ${r ? "" : "srp"}"><div class="row between"><b class="small">💬 Tu retro de este entrenamiento</b>${st}</div>
@@ -685,7 +700,7 @@ async function preanalysis(c0, w) {
   const plan = weekPlan(c, routines, sessions, w.first);
   const wk = sessions.filter((x) => x.status === "fin" && x.weekKey === w.key);
   let up = 0, comp = 0; const gains = [];
-  for (const x of wk) { const pv = prevFor(sessions, x); for (const e of x.exercises) { const pg = exProgress(e, pv); if (pg && pg.k !== "new") { comp++; if (pg.k === "up") { up++; gains.push(e.name); } } } }
+  for (const x of wk) { const pv = prevFor(sessions, x); for (const e of x.exercises) { if (!exCounts(x, e)) continue; const pg = exProgress(e, pv); if (pg && pg.k !== "new") { comp++; if (pg.k === "up") { up++; gains.push(e.name); } } } }
   const good = [], work = [], answer = [], skip = [];
   // Audios transcritos de la semana: frases con palabras clave (dolor, cansancio, le costó, dudas…)
   const trs = await db.list(`clients/${c.id}/transcripts`).catch(() => []);

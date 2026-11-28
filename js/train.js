@@ -5,7 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, routineFor, routinesInOrder, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
 import { I } from "./icons.js";
 import { has } from "./features.js";
 
@@ -467,10 +467,11 @@ export async function summaryView(id) {
   return `${head("Resumen de la sesión", "entreno")}
   <div class="card"><h3>${esc(s.routineName)}</h3><div class="muted small">${fmtDate(s.date, true)}${mins ? ` · ${mins} min` : ""}</div>
   <div class="stats3 mt"><div><b>${s.exercises.filter((e) => e.sets.some((x) => x.w !== "" || x.done)).length}</b><small>Ejercicios</small></div><div><b>${sets}</b><small>Series</small></div><div><b>${sv.intensidad ?? sv.dureza ?? "—"}</b><small>Intensidad /10</small></div></div>
-  ${sr?.text ? `<div class="card coachnote"><b>💬 Tu coach:</b> ${esc(sr.text)}</div>` : ""}</div>
-  ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const xp = has("train_suggest") ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${refInfo(prev, e.exId)?.date ? `<small class="muted vsd">vs ${fmtDate(refInfo(prev, e.exId).date)}</small>` : ""}
+  ${sr?.text ? `<div class="card coachnote"><b>💬 Tu coach:</b> ${esc(sr.text)}</div>` : ""}
+  <label class="card ogcli"><span><b>🏋️ Entrené en otro gimnasio</b><small class="muted">Con otras máquinas: estos pesos no se usan como referencia ni para tu progreso${s.otherGym && (s.otherGym.keep || []).length ? " (salvo los ejercicios que tu coach dejó)" : ""}.</small></span><input type="checkbox" ${s.otherGym ? "checked" : ""} data-a-change="ogCli"></label></div>
+  ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), xp = has("train_suggest") && !og ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${og ? `<small class="muted vsd">🏋️ Otro gimnasio: no se compara</small>` : refInfo(prev, e.exId)?.date ? `<small class="muted vsd">vs ${fmtDate(refInfo(prev, e.exId).date)}</small>` : ""}
     ${xp?.note ? `<div class="muted small" style="margin-top:4px">${esc(xp.note)}</div>` : ""}
-    ${e.sets.map((x, j) => { if (x.w === "" && x.r === "") return ""; const ref = has("train_suggest") ? refSet(prev, e.exId, j) : null; const pg = has("train_suggest") ? setProgress(x, ref) : null;
+    ${e.sets.map((x, j) => { if (x.w === "" && x.r === "") return ""; const ref = has("train_suggest") && exCounts(s, e) ? refSet(prev, e.exId, j) : null; const pg = has("train_suggest") ? setProgress(x, ref) : null;
       const lab = e.sides ? `Serie ${Math.floor(j / 2) + 1} ${j % 2 ? "der." : "izq."}` : `Serie ${j + 1}`;
       const okRef = ref && ref.w !== "" && ref.r !== "";
       const v = (y) => `${y.w || "–"} × ${y.r || "–"}${y.rir !== "" && y.rir != null ? ` <i>${y.rir === "F" ? "Fallo" : "RIR " + y.rir}</i>` : ""}`;
@@ -486,6 +487,7 @@ export async function summaryView(id) {
   <p class="muted small center">Se abre el menú para compartir: elige WhatsApp y el chat de tu coach. Después de la primera vez, su chat aparece arriba como acceso directo.</p></div>`;
 }
 // Borrar una sesión ya terminada (ej. una de prueba): se elimina con su audio y el día vuelve a quedar pendiente
+act("ogCli", async (el) => { const s = S.session; s.otherGym = el.checked ? { name: "", keep: [] } : null; await db.set(`${P()}/sessions/${s.id}`, { otherGym: s.otherGym }); toast(el.checked ? "Listo: no cuenta para tu progreso" : "Vuelve a contar"); refresh(); });
 act("sessDelete", async () => {
   const s = S.session; if (!s) return;
   if (!(await confirmBox(`Se elimina "${s.routineName}" del ${fmtDate(s.date)} con todas sus series y su audio. No se puede deshacer. ¿Eliminar?`, "Eliminar"))) return;
