@@ -5,7 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, routineFor, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, routineFor, routinesInOrder, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
 import { I } from "./icons.js";
 import { has } from "./features.js";
 
@@ -25,7 +25,7 @@ const planTxt = (t) => `${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != n
 
 // ================================================================ TU SEMANA
 export async function trainView() {
-  const [routines, sessions] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]);
+  const [routines0, sessions] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), routines = routinesInOrder(S.client, routines0);
   const plan = weekPlan(S.client, routines, sessions);
   const cur = sessions.find((s) => s.status === "curso");
   const changed = routines.map((r) => ({ r, l: routineMods(r, plan.week.key, sessions).list })).filter((x) => x.l.length);
