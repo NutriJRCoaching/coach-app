@@ -238,6 +238,23 @@ export function changesWeek(r, sessions) {
   const done = (sessions || []).some((s) => s.routineId === r.id && s.status === "fin" && s.weekKey === ch.week && (s.endedAt || s.startedAt || 0) <= (ch.at || 0));
   return done ? "S" + String(+ch.week.slice(1) + 1).padStart(2, "0") : ch.week;
 }
+// Semana a la que van los ajustes del coach (v1.51, regla de Joaquín): si el cliente aún no entrena en su semana actual,
+// los ajustes son para ESTA semana; si ya entrenó al menos una vez, esperan a la siguiente. Antes de partir: su semana 1.
+export function targetWeek(c, sessions, today = ymd()) {
+  const st = appStart(c);
+  if (st && today < st) return weekInfo(c, st);
+  const w = weekInfo(c, today);
+  const trained = (sessions || []).some((s) => s.status === "fin" && !s.imported && s.weekKey === w.key);
+  return trained ? weekInfo(c, addDays(w.last, 1)) : w;
+}
+// Estado de revisión de una rutina para la semana destino: ok (revisada: con ajustes o sin cambios) · due (tiene datos nuevos
+// de la semana anterior y aún no la revisas) · wait (todavía no hay nada nuevo que revisar)
+export function routineReview(r, T, sessions) {
+  if (r.review?.week === T.key) return { k: "ok", same: !!r.review.same };
+  if (changesWeek(r, sessions) === T.key) return { k: "ok", same: false };
+  const prevKey = "S" + String(+T.key.slice(1) - 1).padStart(2, "0");
+  return (sessions || []).some((s) => s.routineId === r.id && s.status === "fin" && s.weekKey === prevKey) ? { k: "due" } : { k: "wait" };
+}
 // La rutina tal como corresponde a una semana (v1.50, regla de Joaquín: los cambios esperan a la semana siguiente).
 // Si los cambios guardados son para una semana POSTERIOR a weekKey, esa semana se sigue con la versión anterior (changes.base).
 export function routineFor(r, weekKey, sessions) {

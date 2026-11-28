@@ -691,3 +691,12 @@ body.rec-on #undobar { display: none; }
 .ex-h { gap: 8px; align-items: flex-start; }
 .badge.cmt { background: var(--y-s); color: var(--y); text-transform: none; letter-spacing: 0; }
 .coachnote { background: var(--y-s); border-left: 3px solid var(--y); border-radius: 0 10px 10px 0; }
+/* v1.51: Entrenamiento del coach en 3 bloques con color */
+.tsec { margin: 14px 0; padding: 12px 14px 14px; border-radius: 14px; border: 1px solid var(--line); border-left: 4px solid var(--dim); background: color-mix(in srgb, var(--surf) 55%, transparent); }
+.tsec.done { border-left-color: var(--g); } .tsec.next { border-left-color: var(--acc); } .tsec.cfg { border-left-color: var(--dim); padding: 4px 14px; }
+.tsec-h { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; } .tsec-h b { font-size: 15px; }
+.tnum { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 800; font-size: 13px; background: var(--surf2); flex: none; }
+.tsec.done .tnum { background: var(--g-s); color: var(--g); } .tsec.next .tnum { background: var(--acc-s); color: var(--acc); }
+.tsec.cfg summary .tnum { margin-right: 6px; }
+.rtab small { display: block; font-size: 10px; font-weight: 600; opacity: .8; } .rtab.st-due { border-color: var(--y); } .rtab.st-due:not(.primary) { color: var(--y); } .rtab.st-ok:not(.primary) { color: var(--g); }
+.tsec .routine-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
