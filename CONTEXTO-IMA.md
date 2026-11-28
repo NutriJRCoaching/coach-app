@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.52.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.53.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -521,6 +521,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.52.0–1.52.1 (28-nov) — Alimentos KFC en la base
 - 57 filas al final de `REAL_FOODS` (fuente `k`), desde el PDF "Contenido Nutricional" de KFC que mandó Joaquín (actualizado 19/05/2026, Reglamento UE 1169/2011 = carta de KFC España; reemplaza la versión 1.52.0 sacada de kfc.cl). Por 100 g; la medida casera (1 tira 40 g, 1 pieza Original 97 g / Crujiente 113 g, 1 alita 28 g, hamburguesas, wraps, ensaladas, papas pequeña 92 g / grande 127 g, sundaes, shakes…) se calculó con las kcal por porción del mismo PDF. Sin grupo de intercambio. Todas pasan el chequeo kcal vs macros (±20 %). Se omitieron combos/menús/buckets (son sumas de lo mismo), papas medianas (dato inconsistente) y la salsa queso XXL.
 - Si se regenera realfoods.js con scripts/base-alimentos, volver a agregar estas filas (van al final para no mover los ids `r0…`).
+
+## v1.53.0 (28-nov) — Casilla "Marcar revisada" por rutina
+- En cada rutina (arriba de la tabla semana a semana): casilla **"Marcar revisada · ajustes listos"** (o "· sin cambios" si no hay cambios para la semana destino). Marcada: verde "✓ Revisada · … para la semana N"; desmarcar la deja pendiente (`rRevOk` / `rRevUndo`; guarda `routine.review = {week, same}` y `reviewDone` marca la semana completa cuando están todas).
+- Ahora **solo la marca explícita** cuenta como revisada: guardar cambios ya no la marca sola (se quitó en `saveRoutine`), y `reviewWindow` (campana) y `routineReview` ya no toman los cambios como revisión. Pestaña con cambios sin marcar: amarillo "con ajustes · sin marcar".
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

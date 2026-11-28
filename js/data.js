@@ -250,8 +250,8 @@ export function targetWeek(c, sessions, today = ymd()) {
 // Estado de revisión de una rutina para la semana destino: ok (revisada: con ajustes o sin cambios) · due (tiene datos nuevos
 // de la semana anterior y aún no la revisas) · wait (todavía no hay nada nuevo que revisar)
 export function routineReview(r, T, sessions) {
-  if (r.review?.week === T.key) return { k: "ok", same: !!r.review.same };
-  if (changesWeek(r, sessions) === T.key) return { k: "ok", same: false };
+  if (r.review?.week === T.key) return { k: "ok", same: !!r.review.same }; // solo cuenta la marca explícita del coach (v1.53)
+  if (changesWeek(r, sessions) === T.key) return { k: "due", edited: true };
   const prevKey = "S" + String(+T.key.slice(1) - 1).padStart(2, "0");
   return (sessions || []).some((s) => s.routineId === r.id && s.status === "fin" && s.weekKey === prevKey) ? { k: "due" } : { k: "wait" };
 }
@@ -686,7 +686,7 @@ export function reviewWindow(c, routines, sessions, today = ymd()) {
   // Cada rutina se revisa por separado (r.review = {week, same}); la semana queda revisada si lo están todas (o se marcó todo igual)
   const inUse = isRotation(c) ? c.rotation.order : Object.values(c.schedule || {});
   const scheduled = routines.filter((r) => inUse.includes(r.id));
-  const list = (scheduled.length ? scheduled : routines).map((r) => ({ r, done: r.review?.week === next.key || changesWeek(r, sessions) === next.key, same: r.review?.week === next.key && r.review.same }));
+  const list = (scheduled.length ? scheduled : routines).map((r) => ({ r, done: r.review?.week === next.key, same: r.review?.week === next.key && r.review.same }));
   return { open: today >= lastTrain, next, w, lastTrain, list, done: c.rutReview?.week === next.key || list.every((x) => x.done) };
 }
 

@@ -13,7 +13,7 @@ import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCo
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported } from "./recorder.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
+import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
 import { menusEditor } from "./menus.js";
@@ -303,7 +303,7 @@ async function routinesView(c) {
   const RST = { ok: "", due: "por revisar", wait: "" };
   return `<section class="tsec next"><div class="tsec-h"><span class="tnum">2</span><div><b>Ajustes para la semana ${T.n}</b> <small class="muted">${fmtDate(T.first)} – ${fmtDate(T.last)}</small>
     <div class="muted small">${trained ? "Ya entrenó esta semana: lo que cambies lo verá desde su semana " + T.n + "." : "Aún no entrena esta semana: lo que cambies lo ve desde su próximo entrenamiento."} Se guarda solo (↶ Deshacer o Ctrl+Z).</div></div></div>
-  <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}">${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
+  <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}">${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${v.k === "ok" ? "<small>revisada</small>" : v.edited ? "<small>con ajustes · sin marcar</small>" : RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
   ${ed ? blockGrid(c, ed, sessions, rv) + `<details class="card-d" ${RE.openDetail ? "open" : ""}><summary class="card-t" data-a="rDetail">Ejercicios de ${esc(ed.name)}: agregar, quitar u ordenar · video, tips, tempo, descanso y reemplazos</summary>${routineEditor(ed, lib)}</details>` : `<p class="muted">Crea la primera rutina.</p>`}
   </section>
   <section class="tsec cfg"><details class="card-d" ${RE?.openCfg ? "open" : ""}><summary class="card-t" data-a="rCfg"><span class="tnum">3</span> Configuración: ${isRotation(c) ? "rotación de rutinas" : "calendario semanal (qué rutina toca cada día)"} y cardio</summary>  <div>${schedCfg(c, routines, sessions, sched)}
@@ -318,6 +318,8 @@ act("rvSame", async (el) => { await db.set("clients/" + CW.cid, { rutReview: { w
 act("rvUndo", async (el) => { await db.set("clients/" + CW.cid, { rutReview: null }); for (const r of await getRoutines(CW.cid)) if (r.review?.week === el.dataset.w) await db.set(`clients/${CW.cid}/routines/${r.id}`, { review: null }); resetAlerts(); refresh(); });
 // Una rutina sin cambios para la semana que viene; si ya están todas revisadas, la semana queda revisada
 async function reviewDone(w, cid = CW.cid) { const c = await getClient(cid), rv = reviewWindow(c, await getRoutines(cid), await getSessions(cid)); if (rv?.list?.every((x) => x.done)) await db.set("clients/" + cid, { rutReview: { week: w, same: rv.list.every((x) => x.same), at: Date.now() } }); resetAlerts(); }
+act("rRevOk", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: { week: el.dataset.w, same: !!el.dataset.same, at: Date.now() } }); await reviewDone(el.dataset.w); toast("Revisada ✓"); refresh(); });
+act("rRevUndo", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: null }); await db.set("clients/" + CW.cid, { rutReview: null }); resetAlerts(); toast("Marcada como pendiente"); refresh(); });
 act("rSameUndo", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: null }); await db.set("clients/" + CW.cid, { rutReview: null }); resetAlerts(); toast("Deshecho"); refresh(); });
 act("rSameOne", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: { week: el.dataset.w, same: true, at: Date.now() } }); await reviewDone(el.dataset.w); toast("Sin cambios ✓ (puedes deshacerlo)"); refresh(); });
 // Días fijos (schedule) o rotación (c.rotation: el cliente alterna las rutinas sin días fijos)
@@ -404,7 +406,10 @@ function blockGrid(c, r, sessions, rv) {
   const prog = (y, p) => { if (!y || !p) return ""; const dw = (+y.w || 0) - (+p.w || 0), dr = (+y.r || 0) - (+p.r || 0); return dw > 0 || (dw === 0 && dr > 0) ? "up" : dw < 0 || (dw === 0 && dr < 0) ? "down" : ""; };
   const repsTxt = (e) => (e.sets || []).map((x) => x.reps ?? "").join(", "), rirTxt = (e) => [...new Set((e.sets || []).map((x) => x.rir ?? ""))].join(", ");
   const dirty = exDiff(r.exercises, RE.orig) || (r.note || "") !== (RE.origNote || "") || r.isNew;
-  return `<div class="card blk" data-rdirty><div class="row between"><div class="card-t">${esc(r.name)} · semana a semana</div><span class="row gap">${rs.k === "ok" ? `<span class="badge g">✓ ${rs.same ? "Sin cambios" : "Con ajustes"} para la semana ${nextN}</span>${rs.same ? `<button class="btn tiny ghost" data-a="rSameUndo" data-id="${r.id}">Deshacer</button>` : ""}` : `<button class="btn small" data-a="rSameOne" data-id="${r.id}" data-w="${T.key}" title="La semana ${nextN} esta rutina queda igual">Dejar sin cambios</button>`}</span></div>
+  const hasCh = changesWeek(r, sessions) === T.key;
+  return `<div class="card blk" data-rdirty><div class="row between"><div class="card-t">${esc(r.name)} · semana a semana</div><span class="row gap">${rs.k === "ok"
+    ? `<label class="revck on"><input type="checkbox" checked data-a-change="rRevUndo" data-id="${r.id}"> ✓ Revisada · ${rs.same ? "sin cambios" : "ajustes listos"} para la semana ${nextN}</label>`
+    : `<label class="revck"><input type="checkbox" data-a-change="rRevOk" data-id="${r.id}" data-w="${T.key}" data-same="${hasCh ? "" : "1"}"> Marcar revisada · ${hasCh ? "ajustes listos" : "sin cambios"}</label>`}</span></div>
   <label>Comentario general de la rutina (lo ve al empezarla)<textarea rows="2" data-a-change="rNote" placeholder="Ej: Esta semana sube un poco el peso en los multiarticulares y cuida la bajada en todo.">${esc(r.note || "")}</textarea></label>
   <div class="scroll-x"><table class="tbl blk-t"><tr><th rowspan="2">Ejercicio</th>${weeks.map((wk) => `<th class="wkh">Semana ${+wk.slice(1)}</th>`).join("")}<th rowspan="2" class="vs1h">vs 1ª vez</th><th class="nxh" colspan="3">Semana ${nextN} · lo que va a hacer</th></tr>
   <tr>${weeks.map(() => `<th class="sub">indicado · hecho (kg×reps)</th>`).join("")}<th class="sub nx">Series</th><th class="sub nx">Cada serie: reps · RIR · kg sugerido</th><th class="sub nx">Comentario del ejercicio</th></tr>
@@ -493,7 +498,7 @@ async function saveRoutine(R, silent) {
   else if (sameWk) data.changes = null; // deshiciste todo: el cliente no ve aviso de modificaciones
   await db.set(`clients/${cid}/routines/${r.id}`, data);
   if (data.changes !== undefined) r.changes = data.changes;
-  if (rv0?.open) { await db.set(`clients/${cid}/routines/${r.id}`, { review: { week: rv0.next.key, same: !all.length, at: Date.now() } }); await reviewDone(rv0.next.key, cid); }
+  // v1.53: la rutina ya NO se marca revisada sola al guardar; el coach la marca con "Revisada · ajustes listos"
   R.orig = JSON.stringify(r.exercises); R.origNote = r.note || ""; r.isNew = false;
   if (!silent) { toast(all.length ? `Guardado · ${all.length} cambio(s) marcados para el cliente` : "Guardado"); refresh(); }
   else resetAlerts();

@@ -700,3 +700,7 @@ body.rec-on #undobar { display: none; }
 .tsec.cfg summary .tnum { margin-right: 6px; }
 .rtab small { display: block; font-size: 10px; font-weight: 600; opacity: .8; } .rtab.st-due { border-color: var(--y); } .rtab.st-due:not(.primary) { color: var(--y); } .rtab.st-ok:not(.primary) { color: var(--g); }
 .tsec .routine-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+/* v1.53: marca "Revisada · ajustes listos" por rutina */
+.revck { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--y); color: var(--y); font-weight: 700; font-size: 13px; cursor: pointer; background: var(--y-s); }
+.revck input { width: 16px; height: 16px; margin: 0; accent-color: var(--g); }
+.revck.on { border-color: var(--g); color: var(--g); background: var(--g-s); }
