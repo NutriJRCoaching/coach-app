@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.54.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.55.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -537,6 +537,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Fotos y audios en base64 → URL de blob** una sola vez (`mediaUrl(key, data)` en util.js; clave + largo): el HTML ya no carga megabytes en cada re-dibujo. Imágenes con `loading="lazy"`, audios del panel con `preload="metadata"`.
 - **Transcripción** (js/transcribe.js): Whisper **base** con transformers.js 3.8.1 desde jsDelivr, en un Web Worker (WebGPU si hay: encoder fp32 + decoder q4; si no, CPU q8). Descarga ~100 MB la primera vez (queda en la caché del navegador del coach). Audio → PCM mono 16 kHz con AudioContext. Panel → Entrenamiento: "📝 Transcribir audio" bajo cada audio; guarda `clients/{id}/transcripts/{sessionId}` = `{text, at, model}`; muestra la transcripción plegada con "frases a mirar" (`keyPhrases`: dolor, cansancio/estrés, le costó, técnica/máquina, preguntas, le fue bien). El **preanálisis** de la retro suma esas frases (dolor/cansancio/le costó → A trabajar; preguntas → Responder; bien → Destacar; técnica/máquina → Puedes omitir). Se probó whisper-small y pesaba ~400 MB: descartado.
 - Pendiente: probar la transcripción completa en el PC de Joaquín (la prueba quedó a medio camino porque el computador se desconectó).
+
+## v1.55.0 (28-nov) — Unilateral definido por el coach
+- Tabla semana a semana (② Ajustes): bajo el nombre de cada ejercicio, casilla **"Unilateral (izq/der)"** (`exUni` → `exercise.uni = true/false`; se guarda solo). Sin definir, se adivina por el nombre (`isUniName`: "uni"/"unilateral"). `newSession` ya usaba `e.uni ?? isUniName(e.name)`; el cliente igual puede cambiarlo en la sesión con "Izq / Der". No cuenta como modificación para el cliente. `routineFor` copia `uni` de la versión actual a la versión anterior (es un dato fijo del ejercicio).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

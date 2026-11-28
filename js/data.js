@@ -269,6 +269,8 @@ export function routineFor(r, weekKey, sessions) {
   const ch = r?.changes; if (!ch || ch.base == null || !weekKey) return r;
   const wk = changesWeek(r, sessions); if (!wk || wk <= weekKey) return r;
   let ex; try { ex = JSON.parse(ch.base); } catch (e) { return r; }
+  // Lo fijo del ejercicio (unilateral) se toma siempre de la versión actual
+  ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); return cur && cur.uni != null ? { ...o, uni: cur.uni } : o; });
   return { ...r, exercises: ex, note: ch.baseNote ?? r.note, changes: null, pending: wk };
 }
 export function routineMods(r, weekKey, sessions) {

@@ -709,3 +709,4 @@ body.rec-on #undobar { display: none; }
 .trtext { white-space: pre-wrap; background: var(--surf2); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
 .kp { font-size: 13px; margin: 4px 0; padding-left: 8px; border-left: 3px solid var(--dim); } .kp small { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .kp.r { border-color: var(--r); } .kp.y { border-color: var(--y); } .kp.b { border-color: var(--b); } .kp.g { border-color: var(--g); }
+.unick { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); margin-top: 4px; cursor: pointer; white-space: nowrap; } .unick input { width: 14px; height: 14px; margin: 0; }
