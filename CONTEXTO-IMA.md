@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.55.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.55.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -540,6 +540,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.55.0 (28-nov) — Unilateral definido por el coach
 - Tabla semana a semana (② Ajustes): bajo el nombre de cada ejercicio, casilla **"Unilateral (izq/der)"** (`exUni` → `exercise.uni = true/false`; se guarda solo). Sin definir, se adivina por el nombre (`isUniName`: "uni"/"unilateral"). `newSession` ya usaba `e.uni ?? isUniName(e.name)`; el cliente igual puede cambiarlo en la sesión con "Izq / Der". No cuenta como modificación para el cliente. `routineFor` copia `uni` de la versión actual a la versión anterior (es un dato fijo del ejercicio).
+
+## v1.55.1 (28-nov)
+- Modo claro con más contraste (al final de app.css): fondo gris más marcado (#e4e5e9), bordes y textos secundarios más oscuros, campos blancos con borde visible, sombra suave en tarjetas y colores de estado más oscuros para leerse sobre blanco (amarillo #a15c07, verde #15803d, azul #1d4ed8, rojo #c81e1e).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
