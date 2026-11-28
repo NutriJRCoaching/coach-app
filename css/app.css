@@ -704,3 +704,8 @@ body.rec-on #undobar { display: none; }
 .revck { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--y); color: var(--y); font-weight: 700; font-size: 13px; cursor: pointer; background: var(--y-s); }
 .revck input { width: 16px; height: 16px; margin: 0; accent-color: var(--g); }
 .revck.on { border-color: var(--g); color: var(--g); background: var(--g-s); }
+/* v1.54: transcripción de audios */
+.trbox { margin-top: 8px; } .trbox summary { cursor: pointer; }
+.trtext { white-space: pre-wrap; background: var(--surf2); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.kp { font-size: 13px; margin: 4px 0; padding-left: 8px; border-left: 3px solid var(--dim); } .kp small { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.kp.r { border-color: var(--r); } .kp.y { border-color: var(--y); } .kp.b { border-color: var(--b); } .kp.g { border-color: var(--g); }

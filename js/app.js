@@ -1,6 +1,7 @@
 import { LS } from "./util.js";
 // Arranque, inicio de sesión y navegación
 import { CONFIG } from "./config.js";
+import morphdom from "./vendor/morphdom.js";
 import { db, DEMO } from "./db.js";
 import { S, setRefresher, refresh, go } from "./state.js";
 import { act, toast, closeSheet, $ } from "./ui.js";
@@ -198,6 +199,23 @@ export async function onUser(u) {
 
 // ---------------------------------------------------------- RENDER
 let rendering = false, pending = false;
+// v1.54: re-dibujo por diferencias (morphdom) en vez de reemplazar todo el HTML: solo cambia lo que cambió.
+// Se mantienen el scroll, el campo donde estás escribiendo, los audios/videos que suenan y las imágenes ya cargadas.
+let painted = false;
+function paint(html) {
+  if (!painted || root.classList.contains("login") || !root.firstElementChild) { root.innerHTML = html; painted = true; return; }
+  const next = document.createElement(root.tagName); next.innerHTML = html;
+  morphdom(root, next, {
+    childrenOnly: true,
+    getNodeKey: (n) => (n.nodeType === 1 ? n.id || n.dataset?.mid || undefined : undefined),
+    onBeforeElUpdated: (from, to) => {
+      if (from.isEqualNode(to)) return false;
+      if ((from.tagName === "AUDIO" || from.tagName === "VIDEO") && !from.paused && from.getAttribute("src") === to.getAttribute("src")) return false;
+      if (from === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) && from.type !== "checkbox" && from.type !== "radio") return false;
+      return true;
+    }
+  });
+}
 async function render() {
   if (!S.user) return;
   if (rendering) { pending = true; return; }
@@ -208,16 +226,11 @@ async function render() {
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      const html = `<div id="net" class="net" hidden></div>${await coachView()}`;
-      // v1.53.2: un audio/video que se está reproduciendo (con data-mid) sobrevive al re-dibujo: se reinserta el MISMO
-      // elemento en la misma tarea, así no se corta al tocar otra cosa del panel (ej. cambiar de rutina)
-      const playing = [...root.querySelectorAll("audio[data-mid], video[data-mid]")].filter((m) => !m.paused && !m.ended);
-      root.innerHTML = html;
-      for (const m of playing) root.querySelector(`[data-mid="${m.dataset.mid}"]`)?.replaceWith(m);
+      paint(`<div id="net" class="net" hidden></div>${await coachView()}`);
     } else {
       root.className = "client";
       const main = await clientView();
-      root.innerHTML = `<div id="net" class="net" hidden></div>${S.preview ? `<div class="pvbar"><span>Viendo como <b>${esc(S.preview.name)}</b> · lo que toques se guarda en su cuenta</span><span class="row gap"><button class="btn tiny" data-a="recFree" title="Graba la pantalla mostrándole la app (con tu cara) y mándaselo">🎥 Grabar</button><button class="btn tiny" data-a="asCoach">Volver al panel</button></span></div>` : ""}<main class="cmain">${main}<p class="ver">${esc(CONFIG.appName)} · v${CONFIG.appVersion}</p></main>${clientTabs()}`;
+      paint(`<div id="net" class="net" hidden></div>${S.preview ? `<div class="pvbar"><span>Viendo como <b>${esc(S.preview.name)}</b> · lo que toques se guarda en su cuenta</span><span class="row gap"><button class="btn tiny" data-a="recFree" title="Graba la pantalla mostrándole la app (con tu cara) y mándaselo">🎥 Grabar</button><button class="btn tiny" data-a="asCoach">Volver al panel</button></span></div>` : ""}<main class="cmain">${main}<p class="ver">${esc(CONFIG.appName)} · v${CONFIG.appVersion}</p></main>${clientTabs()}`);
     }
     if (!sameRoute) root.querySelector(".cmain, .cpanel")?.classList.add("enter");
     root.dataset.route = location.hash;

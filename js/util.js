@@ -98,3 +98,21 @@ export function lastOpenTxt(at) {
 }
 // Color según cuántos días lleva sin abrirla: verde hoy/ayer, amarillo 2–3 días, rojo 4 o más
 export const lastOpenCls = (at) => { if (!at) return ""; const k = diffDays(ymd(), ymd(new Date(at))); return k <= 1 ? "g" : k <= 3 ? "y" : "r"; };
+
+// v1.54: fotos y audios guardados en base64 → URL de blob, una sola vez por archivo (clave + largo).
+// Así el HTML no carga megabytes de texto en cada re-dibujo y el navegador no vuelve a decodificar la imagen/audio.
+const BLOBS = new Map();
+export function mediaUrl(key, data) {
+  if (!data || typeof data !== "string" || !data.startsWith("data:")) return data || "";
+  const k = key + ":" + data.length; let u = BLOBS.get(k);
+  if (!u) {
+    try {
+      const i = data.indexOf(","), head = data.slice(5, i), mime = head.split(";")[0] || "application/octet-stream";
+      const bin = head.includes("base64") ? atob(data.slice(i + 1)) : decodeURIComponent(data.slice(i + 1));
+      const a = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+      u = URL.createObjectURL(new Blob([a], { type: mime }));
+    } catch (e) { return data; }
+    BLOBS.set(k, u);
+  }
+  return u;
+}
