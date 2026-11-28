@@ -671,9 +671,14 @@ export const REAL_FOODS = [
   ["KFC Mini Sundae Caramelo", "", 164, 27.1, 4.7, 2.8, null, "1 mini sundae", 88, "k"],
   ["KFC Kentucky Shake Oreo", "", 138, 20.0, 3.5, 2.7, null, "1 shake", 250, "k"],
   ["KFC Kentucky Shake Fresa", "", 115, 17.5, 3.6, 2.8, null, "1 shake", 240, "k"],
-  ["KFC Gofre con Nocilla y helado", "", 360, 44.0, 16.3, 3.9, null, "1 gofre", 155, "k"]
+  ["KFC Gofre con Nocilla y helado", "", 360, 44.0, 16.3, 3.9, null, "1 gofre", 155, "k"],
+  // KFC Chile (kfc.cl/informacion-nutricional, por 100 g): productos que no están en el PDF de España
+  ["KFC Pop Corn", "", 307, 15.5, 18.6, 19.3, null, "", null, "k2"],
+  ["KFC Strips", "", 258, 10.6, 15.2, 19.8, null, "1 tira", 40, "k2"],
+  ["KFC Alas", "", 312, 16.1, 18.7, 19.9, null, "", null, "k2"],
+  ["KFC Nuggets", "", 246, 12.4, 12.9, 20.1, null, "1 nugget", 16, "k2"]
 ];
-export const FOOD_SRC = { i3: "Análisis INTA", i2: "Tabla Chilena de Composición de Alimentos", i1: "USDA (Tabla INTA 2018)", i4: "Etiqueta del producto (Tabla INTA 2018)", i6: "Tabla INTA 2018", u: "USDA", k: "KFC · Contenido Nutricional (PDF oficial, may-2026)" };
+export const FOOD_SRC = { i3: "Análisis INTA", i2: "Tabla Chilena de Composición de Alimentos", i1: "USDA (Tabla INTA 2018)", i4: "Etiqueta del producto (Tabla INTA 2018)", i6: "Tabla INTA 2018", u: "USDA", k: "KFC · Contenido Nutricional (PDF oficial, may-2026)", k2: "KFC Chile (kfc.cl)" };
 export function realToFood(r, i) {
   const [name, cat, kcal, cho, fat, prot, portion, medida, medidaG, src] = r;
   return { id: "r" + i, name, cat, kcal, cho, fat, prot, portion: portion || null, medida: medida || "", medidaG: medidaG || null, src: "base", fuente: FOOD_SRC[src] || "" };

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.59.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.60.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -565,6 +565,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Cliente, Añadir rápido**: si las kcal no calzan con los macros (o solo puso kcal) pide confirmar y revisar la etiqueta.
 - **Registro de ayer**: al abrir la app un día nuevo, antes del informe de ayer aparece "¿Anotaste todo lo de ayer?" con el total por comida; "Sí, está todo" guarda `day.foodOk` (y muestra el informe) y "Me faltó algo" lleva a la comida de ayer. Push (scripts/reminders.mjs, con recordatorios de comidas activos): 2–6 h después de despertar, si ayer registró comida y no confirmó.
 - **Retro por entrenamiento** (pedido de Joaquín): ya no hay cuadro de texto; la retro del entrenamiento va por WhatsApp y lo demás en ② Ajustes. Cada sesión tiene la casilla "Marcar respondido (WhatsApp)" (`srToggle`, guarda `sretros/{id} = {skip:true}`); la campana dice "Responde por WhatsApp N entrenamientos…".
+
+## v1.60.0 (28-nov) — Completar macros faltantes
+- Causa de los días con kcal ≠ macros (Felipe, sáb 21 / dom 22): alimentos de KFC anotados con "Añadir rápido" solo con calorías (C/L/P = 0).
+- Panel → Alimentación → "🛠 Completar macros faltantes" (`fixOpen` / `fixGo` en coach.js): revisa 120 días, lista cada alimento con kcal y sin macros (`noMacros`: macros < 50 % de las kcal), lo empareja con el más parecido de `REAL_FOODS` (`bestFood`: palabras en común ≥ 0,4, sinónimos strip/tira, pop corn, twister→wrap, nuggets, alitas; si el nombre dice "kfc" busca solo entre KFC) y, **manteniendo las kcal anotadas**, le asigna los macros en la proporción de ese alimento (= gramos estimados por kcal). Vista previa con casillas antes de guardar; el ítem queda `per100:false` con `fixedFrom` y `fixedAt`.
+- Base: se agregaron de kfc.cl (fuente `k2`) KFC Pop Corn, Strips, Alas y Nuggets (el PDF de España no los trae).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

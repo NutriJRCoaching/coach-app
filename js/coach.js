@@ -17,6 +17,7 @@ import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
 import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
+import { REAL_FOODS } from "./realfoods.js";
 import { menusEditor } from "./menus.js";
 import { undoSource, track, forget } from "./undo.js";
 import { afterActs } from "./ui.js";
@@ -599,6 +600,55 @@ function badItems(day) {
   const out = []; for (const items of Object.values(day?.meals || {})) for (const it of items) { const m = itemMacros(it); if (m.kcal > 40 && Math.abs(m.kcal - macK(m)) / m.kcal > 0.2) out.push({ name: it.name || "Sin nombre", k: m.kcal, km: macK(m) }); }
   return out;
 }
+// ---------- Completar macros faltantes (v1.60): alimentos registrados con calorías pero sin macros (ej. "Añadir rápido" con
+// solo kcal). Se busca el alimento más parecido en la base (incluye KFC) y, MANTENIENDO las kcal que anotó el cliente, se le
+// asignan los macros en la misma proporción que ese alimento (equivale a estimar los gramos con esas kcal).
+const FIXSYN = [[/\bstrips?\b|\btiras?\b/, "kfc strips"], [/pop ?corn/, "kfc pop corn"], [/twister|wrap/, "kfc wrap clasico"], [/\bnugg?ets?\b/, "nuggets"], [/\balitas?\b|\balas\b/, "kfc alas"], [/papas? fritas?|french fries/, "papas fritas"]];
+const normF = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const STOPF = new Set(["de", "con", "el", "la", "los", "las", "y", "en", "a", "al", "del", "un", "una"]);
+function bestFood(name) {
+  let n = normF(name); for (const [re, rep] of FIXSYN) if (re.test(n)) { n = n.replace(re, " ") + " " + rep; }
+  const tk = new Set(n.split(" ").filter((t) => t.length > 1 && !STOPF.has(t))); if (!tk.size) return null;
+  const isK = tk.has("kfc");
+  let best = null, bs = 0;
+  for (const r of REAL_FOODS) {
+    if (!(+r[2] > 0) || (isK && !/^KFC /.test(r[0]))) continue;
+    const rt = new Set(normF(r[0]).split(" ").filter((t) => t.length > 1 && !STOPF.has(t)));
+    let inter = 0; for (const t of tk) if (rt.has(t)) inter++;
+    const sc = inter / (tk.size + rt.size - inter); if (sc > bs) { bs = sc; best = r; }
+  }
+  return bs >= 0.4 ? { r: best, score: bs } : null;
+}
+const noMacros = (it) => { const m = itemMacros(it); return m.kcal > 20 && 4 * m.cho + 9 * m.fat + 4 * m.prot < m.kcal * 0.5; };
+async function fixScan(cid) {
+  const days = await getDays(addDays(ymd(), -120), ymd(), cid), out = [];
+  for (const [d, x] of Object.entries(days)) for (const [meal, items] of Object.entries(x.meals || {})) items.forEach((it, i) => {
+    if (!noMacros(it)) return; const m = itemMacros(it), b = bestFood(it.name);
+    if (!b) return out.push({ d, meal, i, it, kcal: m.kcal, match: null });
+    const [nm, , k, c, f, p] = b.r, gEq = (m.kcal / k) * 100;
+    out.push({ d, meal, i, it, kcal: m.kcal, match: nm, gEq, mac: { cho: (c * gEq) / 100, fat: (f * gEq) / 100, prot: (p * gEq) / 100 } });
+  });
+  return out.sort((a, b) => (a.d < b.d ? 1 : -1));
+}
+let FIX = null;
+act("fixOpen", async () => {
+  FIX = await fixScan(CW.cid); const ok = FIX.filter((x) => x.match);
+  sheet("Completar macros faltantes", `<p class="small muted">Alimentos de los últimos 120 días que tienen calorías pero no macros. Se mantienen <b>las calorías que anotó</b> y se le asignan los macros del alimento más parecido de la base, en la misma proporción. Revisa la lista y desmarca lo que no corresponda.</p>
+    <div class="fixl">${FIX.map((x, k) => `<label class="li fixr ${x.match ? "" : "muted"}"><input type="checkbox" ${x.match ? "checked" : "disabled"} data-k="${k}" class="fixck"><span><b>${esc(x.it.name)}</b> · ${fmtDate(x.d)} · ${esc(x.meal)} · ${r0(x.it.g || 0)} g · ${r0(x.kcal)} kcal<br><small>${x.match ? `→ como <b>${esc(x.match)}</b> (≈ ${r0(x.gEq)} g): C ${r1(x.mac.cho)} · L ${r1(x.mac.fat)} · P ${r1(x.mac.prot)}` : "Sin alimento parecido en la base: queda igual"}</small></span></label>`).join("") || '<p class="muted">No hay alimentos sin macros. ✓</p>'}</div>
+    ${ok.length ? `<button class="btn primary big" data-a="fixGo">Completar ${ok.length} alimento${ok.length > 1 ? "s" : ""}</button>` : ""}`);
+});
+act("fixGo", async () => {
+  const pick = new Set([...document.querySelectorAll(".fixck:checked")].map((e) => +e.dataset.k)), byDay = {};
+  FIX.forEach((x, k) => { if (pick.has(k) && x.match) (byDay[x.d] ||= []).push(x); });
+  let n = 0;
+  for (const [d, list] of Object.entries(byDay)) {
+    const day = await db.get(`clients/${CW.cid}/days/${d}`); if (!day?.meals) continue;
+    for (const x of list) { const arr = day.meals[x.meal]; const it = arr?.[x.i]; if (!it || it.name !== x.it.name) continue;
+      arr[x.i] = { ...it, per100: false, kcal: Math.round(x.kcal), cho: Math.round(x.mac.cho * 10) / 10, fat: Math.round(x.mac.fat * 10) / 10, prot: Math.round(x.mac.prot * 10) / 10, g: +it.g || Math.round(x.gEq), fixedFrom: x.match, fixedAt: Date.now() }; n++; }
+    await db.set(`clients/${CW.cid}/days/${d}`, { meals: day.meals });
+  }
+  closeSheet(); toast(`Listo: ${n} alimento${n === 1 ? "" : "s"} con sus macros ✓`); refresh();
+});
 async function foodView(c0, w) {
   const c = applyStage(c0, w.first);
   const days = await getDays(w.first, w.last, c.id);
@@ -629,7 +679,8 @@ async function foodView(c0, w) {
   const fl = Object.entries(freq).map(([k, v]) => ({ k, ...v, d: v.days.size }));
   const top = fl.sort((a, b) => b.d - a.d || b.n - a.n).slice(0, 12);
   const out = fl.filter((x) => !inPlan(x.it)).sort((a, b) => b.d - a.d || b.kcal - a.kcal).slice(0, 15);
-  const summary = regDays.length ? `<div class="card"><div class="card-t">Resumen de la semana · ${regDays.length} días con registro</div><div class="fsum">
+  const nFix = regDays.reduce((t, d) => t + Object.values(days[d].meals || {}).flat().filter(noMacros).length, 0);
+  const summary = regDays.length ? `<div class="card"><div class="row between"><div class="card-t">Resumen de la semana · ${regDays.length} días con registro</div><button class="btn small ${nFix ? "primary" : "ghost"}" data-a="fixOpen">🛠 Completar macros faltantes${nFix ? ` (${nFix} esta semana)` : ""}</button></div><div class="fsum">
     <div class="fsum-wide"><h4>Macros del día a día</h4>${macroT}</div></div>
     <div class="fsum mt">
     <div><h4>Lo más consumido</h4>${top.map((x) => `<div class="li row between small"><span>${esc(x.k)}</span><b>${x.d} día${x.d === 1 ? "" : "s"} · ${r0(x.g / x.n)} g</b></div>`).join("")}</div>
