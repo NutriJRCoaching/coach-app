@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.60.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.61.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -570,6 +570,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Causa de los días con kcal ≠ macros (Felipe, sáb 21 / dom 22): alimentos de KFC anotados con "Añadir rápido" solo con calorías (C/L/P = 0).
 - Panel → Alimentación → "🛠 Completar macros faltantes" (`fixOpen` / `fixGo` en coach.js): revisa 120 días, lista cada alimento con kcal y sin macros (`noMacros`: macros < 50 % de las kcal), lo empareja con el más parecido de `REAL_FOODS` (`bestFood`: palabras en común ≥ 0,4, sinónimos strip/tira, pop corn, twister→wrap, nuggets, alitas; si el nombre dice "kfc" busca solo entre KFC) y, **manteniendo las kcal anotadas**, le asigna los macros en la proporción de ese alimento (= gramos estimados por kcal). Vista previa con casillas antes de guardar; el ítem queda `per100:false` con `fixedFrom` y `fixedAt`.
 - Base: se agregaron de kfc.cl (fuente `k2`) KFC Pop Corn, Strips, Alas y Nuggets (el PDF de España no los trae).
+
+## v1.61.0 (28-nov) — El día de la app parte a las 6:00
+- `ymd()` sin argumento (util.js, `DAY_START_H = 6`): entre 00:00 y 05:59 devuelve el día anterior. Así lo que se anota de madrugada cuenta para el día que termina, y el "¿Anotaste todo lo de ayer?", el informe de ayer, los pasos de ayer y los pendientes del día nuevo recién aparecen desde las 6. Con fecha explícita (`ymd(date)`, `addDays`) no cambia nada. Aplica a toda la app (cliente y panel; una sesión empezada a la 1:00 queda con la fecha del día anterior). El reloj de avisos del servidor (reminders.mjs) sigue usando la fecha real.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
