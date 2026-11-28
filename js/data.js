@@ -301,7 +301,7 @@ export function newSession(client, routine0, date = ymd(), sessions = null) {
     exercises: routine.exercises.map((e) => {
       const sides = e.uni ?? isUniName(e.name), tg = e.sets || [];
       return {
-        exId: e.id, name: e.name, video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "",
+        exId: e.id, name: e.name, video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
         target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), sides,
         sets: sides ? splitSides(tg.map(blankSet), blankSet) : tg.map(blankSet), tech: ""
       };
