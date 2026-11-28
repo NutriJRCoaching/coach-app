@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.53.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.53.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -528,6 +528,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.53.1 (28-nov)
 - `routinesInOrder(c, routines)` en data.js: las rutinas se muestran en el orden en que tocan en la semana del cliente (días fijos desde el día en que parte su semana; rotación según `rotation.order`; las que no están en el calendario al final). Lo usan las pestañas del panel (② Ajustes; la primera que se abre sola es la primera de la semana) y "Todas tus rutinas" del cliente.
+
+## v1.53.2 (28-nov)
+- El audio del cliente ya no se corta al tocar otra cosa del panel: `render` (app.js) guarda los `audio/video[data-mid]` que se están reproduciendo y reinserta el mismo elemento en el HTML nuevo en la misma tarea. Los audios de las sesiones llevan `data-mid="aud-{sessionId}"`. Para otros reproductores que deban sobrevivir al re-dibujo, ponerles `data-mid` estable.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

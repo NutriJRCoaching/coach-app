@@ -208,7 +208,12 @@ async function render() {
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      root.innerHTML = `<div id="net" class="net" hidden></div>${await coachView()}`;
+      const html = `<div id="net" class="net" hidden></div>${await coachView()}`;
+      // v1.53.2: un audio/video que se está reproduciendo (con data-mid) sobrevive al re-dibujo: se reinserta el MISMO
+      // elemento en la misma tarea, así no se corta al tocar otra cosa del panel (ej. cambiar de rutina)
+      const playing = [...root.querySelectorAll("audio[data-mid], video[data-mid]")].filter((m) => !m.paused && !m.ended);
+      root.innerHTML = html;
+      for (const m of playing) root.querySelector(`[data-mid="${m.dataset.mid}"]`)?.replaceWith(m);
     } else {
       root.className = "client";
       const main = await clientView();
