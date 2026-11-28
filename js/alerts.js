@@ -169,7 +169,7 @@ export function alertsFor(c, x) {
       // Retro por entrenamiento (v1.47): cada entrenamiento terminado espera tu comentario (o "sin comentarios")
       const done = new Set((x.sretros || []).map((r) => r.id)), from = [appStart(c), addDays(today, -21)].sort()[1];
       const sinRetro = x.sessions.filter((s) => s.status === "fin" && !s.imported && s.date >= from && !done.has(s.id)).sort((a, b) => (a.date < b.date ? -1 : 1));
-      if (sinRetro.length) add(sinRetro.some((s) => diffDays(today, s.date) >= 3) ? "r" : "y", `Anota tu retro de ${sinRetro.length === 1 ? "su entrenamiento" : sinRetro.length + " entrenamientos"}: ${sinRetro.slice(0, 3).map((s) => `${s.routineName} (${fmtDate(s.date)})`).join(", ")}${sinRetro.length > 3 ? "…" : ""}`, "entrenos");
+      if (sinRetro.length) add(sinRetro.some((s) => diffDays(today, s.date) >= 3) ? "r" : "y", `Responde por WhatsApp ${sinRetro.length === 1 ? "su entrenamiento" : sinRetro.length + " entrenamientos"}: ${sinRetro.slice(0, 3).map((s) => `${s.routineName} (${fmtDate(s.date)})`).join(", ")}${sinRetro.length > 3 ? "…" : ""}`, "entrenos");
     }
     if (active) {
       // Proporcional a lo que va de su semana: avisa si ya le faltan 2 o más días sin registrar comida, o menos de 3 de cada 7 pesajes
