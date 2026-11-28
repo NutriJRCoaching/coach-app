@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.58.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.59.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -556,6 +556,15 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.58.0 (28-nov) — Panel del coach en el celular
 - CSS `@media (max-width: 760px)` al final de app.css: barra superior fija (logo, campana, ☰ y clientes como tira deslizable); ☰ (`mMenu`, `body.mm-open`) muestra el resto del menú (`.side-more`: Mi registro, Nuevo cliente, Importar, Tema, Cerrar sesión). Cabecera del cliente envuelta, pendientes y pestañas deslizables de lado, todo a una columna, tablas comunes con scroll horizontal y la **tabla semana a semana como tarjetas por ejercicio** (cada celda lleva `data-l` con su etiqueta: semanas, vs 1ª vez, series, cada serie, comentario). Probado a 390 px: sin desborde horizontal en Entrenamiento, Datos, Timeline, Plan y Retro.
+
+## v1.59.0 (28-nov) — Semana anterior, peso, fotos, alimentación y registro de ayer
+- **Semana visible**: junto al navegador de semanas, etiqueta grande "Semana actual" (verde) / "Semana anterior" (amarillo) / "Hace N semanas", fechas completas y botón "Ir a la actual" / "Ver la anterior". Al abrir un cliente en los **primeros 3 días de su semana** se muestra la semana anterior (la que toca revisar y responder).
+- **Peso** (`weightCard`): un punto por pesaje (sin línea que los una), línea del promedio de 7 días, leyenda y resumen (último, promedio 7 días, vs semana pasada, desde el inicio). La línea gris de antes unía los pesajes diarios. `lineChart` acepta `w`, `noLine`, `r`, `op`.
+- **Fotos**: tocar una foto del comparador abre el visor a pantalla completa (`#pvov`, fuera de `#app`): dos fotos lado a lado al alto de la pantalla, pestañas Frente/Espalda/Perfil/Pose, semana A y B, ← → cambia de foto, tocar una foto la deja sola en grande, Esc cierra.
+- **Alimentación (coach)**: se quitó "Cuánto comió de cada grupo" (no era confiable: muchos alimentos registrados no tienen grupo). Días cuyas kcal no calzan con 4·C+9·L+4·P (>15 %) llevan "⚠ kcal ≠ macros" y una fila con los alimentos culpables (`badItems`: kcal vs macros >20 %); en el detalle del día cada alimento muestra C/L/P y "⚠ kcal sin macros".
+- **Cliente, Añadir rápido**: si las kcal no calzan con los macros (o solo puso kcal) pide confirmar y revisar la etiqueta.
+- **Registro de ayer**: al abrir la app un día nuevo, antes del informe de ayer aparece "¿Anotaste todo lo de ayer?" con el total por comida; "Sí, está todo" guarda `day.foodOk` (y muestra el informe) y "Me faltó algo" lleva a la comida de ayer. Push (scripts/reminders.mjs, con recordatorios de comidas activos): 2–6 h después de despertar, si ayer registró comida y no confirmó.
+- **Retro por entrenamiento** (pedido de Joaquín): ya no hay cuadro de texto; la retro del entrenamiento va por WhatsApp y lo demás en ② Ajustes. Cada sesión tiene la casilla "Marcar respondido (WhatsApp)" (`srToggle`, guarda `sretros/{id} = {skip:true}`); la campana dice "Responde por WhatsApp N entrenamientos…".
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

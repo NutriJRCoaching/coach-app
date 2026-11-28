@@ -54,6 +54,11 @@ async function run() {
 
     if (r.weight?.on && within(toMin(r.weight.at)) && !day.weight) add("peso", "Registra tu peso ⚖️", "En ayunas, antes de comer", "#peso");
     if (r.meals?.on) for (const [m, t] of Object.entries(r.meals.times || {})) if (m.startsWith("Comida ") && t && within(toMin(t), 180) && !(day.meals?.[m] || []).length) add("m-" + m, "¿Te falta registrar alguna comida? 🍽️", "Anota lo que comiste ahora que lo tienes fresco (también puedes dictarlo)", "#comida");
+    // v1.59: a media mañana, si ayer registró comida y no confirmó que estaba completo → "¿Anotaste todo lo de ayer?"
+    if (r.meals?.on && within(toMin(sched.wake) + 120, 240)) {
+      const yd = (await db.doc(`clients/${cid}/days/${addDays(date, -1)}`).get()).data() || {};
+      if (Object.values(yd.meals || {}).some((m) => m.length) && !yd.foodOk) add("ayer", "¿Anotaste todo lo que comiste ayer? 📝", "Revísalo una vez más: colaciones, bebidas, salsas…", "#inicio");
+    }
     if (r.water?.on) {
       const f = toMin(r.water.from || "09:00"), to = toMin(r.water.to || "21:00"), every = (+r.water.every || 2) * 60;
       if (nm >= f + every && nm <= to) {

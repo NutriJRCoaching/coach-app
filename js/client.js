@@ -521,6 +521,9 @@ act("qCheck", () => {
 act("quickAdd", async () => {
   const name = $("#qN").value.trim() || "Añadido rápido", k = num($("#qK").value);
   if (k == null) return toast("Indica al menos las calorías");
+  // v1.59: que las calorías calcen con los macros (si no, el resumen del coach queda con días que no cuadran)
+  const C = num($("#qC").value) || 0, L = num($("#qF").value) || 0, Pr = num($("#qP").value) || 0, km = 4 * C + 9 * L + 4 * Pr;
+  if (k > 40 && Math.abs(k - km) / k > 0.2 && !(await confirmBox(km ? `Las calorías (${Math.round(k)}) no calzan con los macros que pusiste (suman ${Math.round(km)} kcal). Revisa la etiqueta: carbohidratos, grasas y proteína. ¿Añadir igual?` : "Pusiste solo calorías. Completa también carbohidratos, grasas y proteína (están en la etiqueta) para que tus macros del día queden bien. ¿Añadir igual solo con calorías?", "Añadir igual"))) return;
   await addItems([{ name, g: num($("#qG").value) || 0, kcal: k, cho: num($("#qC").value) || 0, fat: num($("#qF").value) || 0, prot: num($("#qP").value) || 0, per100: false, quick: true }]);
 });
 // ---------- Preparación casera: suma los ingredientes crudos y divide por el peso final cocido → aporte por 100 g
@@ -1120,10 +1123,19 @@ act("yStepsSave", async (el) => {
 act("ySkip", (el) => { closeSheet(); setTimeout(() => yesterdayReport(el.dataset.d), 300); });
 
 // ¿Cómo te fue ayer? Celebra lo cumplido (con confeti) y marca con cariño lo que faltó o se pasó
-async function yesterdayReport(y) {
+async function yesterdayReport(y, checked) {
   const d = await getDay(y), c = applyStage(S.raw || {}, y), tot = dayTotals(d);
   const water = sum(d.water || [], (x) => x.ml), ate = Object.values(d.meals || {}).some((m) => m.length);
   if (!ate && !water && !d.steps) return;
+  // v1.59: antes del informe, revisar que el registro de ayer esté completo (lo más común es olvidar algo)
+  if (!checked && has("food_log") && !d.foodOk) {
+    const meals = Object.entries(d.meals || {}).filter(([, v]) => v.length);
+    return sheet("¿Anotaste todo lo de ayer?", `<div class="nightbox"><div class="nb-ic">📝</div>
+      <p>Antes de ver cómo te fue, revisa que esté <b>todo</b> lo que comiste y tomaste ayer: colaciones, bebidas, salsas, aceite, “una probadita”…</p>
+      ${ate ? `<div class="ychk">${meals.map(([m, v]) => `<div class="li row between small"><span><b>${esc(m)}</b> · ${v.length} alimento${v.length > 1 ? "s" : ""}</span><span>${Math.round(v.reduce((t, it) => t + itemMacros(it).kcal, 0))} kcal</span></div>`).join("")}<div class="li row between"><b>Total</b><b>${Math.round(tot.kcal)} kcal</b></div></div>` : `<p class="warn">Ayer no registraste comidas.</p>`}
+      <button class="btn primary big" data-a="yFoodOk" data-d="${y}">${ate ? "Sí, está todo" : "No comí / no lo voy a anotar"}</button>
+      <button class="btn block" data-a="yFoodFix" data-d="${y}">${ate ? "Me faltó algo: revisar ayer" : "Anotar lo de ayer"}</button></div>`);
+  }
   // ±5 % cumplido · 6–10 % "un pelito" · más de 10 % "hay que mejorar". Agua y pasos: pasarse está bien.
   const ok = [], near = [], bad = [], n = (v) => Math.round(v).toLocaleString("es-CL");
   const chk = (label, v, goal, unit, overOk) => {
@@ -1150,6 +1162,8 @@ async function yesterdayReport(y) {
     <button class="btn primary big" data-a="closeSheet">${all ? "¡Vamos por otro día así!" : "¡Vamos con todo hoy!"}</button></div>`);
   if (ok.length) confetti(all ? 1 : 0.4);
 }
+act("yFoodOk", async (el) => { await setDay(el.dataset.d, { foodOk: true }); closeSheet(); setTimeout(() => yesterdayReport(el.dataset.d, true), 300); });
+act("yFoodFix", (el) => { closeSheet(); S.date = el.dataset.d; go("comida"); toast("Estás en el registro de ayer: agrega lo que faltó"); });
 // Confeti y serpentinas (sin librerías)
 function confetti(power = 1) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;

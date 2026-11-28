@@ -137,7 +137,9 @@ async function clientPanel(cid, tab, AA) {
   if (PF !== cid) { PF = cid; ["routines", "sessions", "days", "checkins", "feedbacks", "measures", "exnotes"].forEach((x) => db.list(`clients/${cid}/${x}`).catch(() => {})); db.get("library/exercises").catch(() => {}); }
   const A = (AA?.A || []).filter((a) => a.c !== "i"), info = (AA?.A || []).filter((a) => a.c === "i");
   const now = weekInfo(c, ymd()); if (now.n < 1) now.n = 1; // aún no empieza: se muestra la semana 1
-  if (!CW || CW.cid !== cid) CW = { cid, n: now.n };
+  // v1.59: al abrir un cliente en los primeros 3 días de su semana se muestra la semana ANTERIOR (la que toca revisar y responder)
+  const early = now.n > 1 && diffDaysC(ymd(), now.first) <= 2;
+  if (!CW || CW.cid !== cid) CW = { cid, n: early ? now.n - 1 : now.n };
   const wDate = addDays(c.startDate || ymd(), (CW.n - 1) * 7);
   const w = weekInfo(c, wDate);
   const views = { resumen: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return menusEditor(cc); }, progreso: progView, checkins: checkinsView, feedback: feedbackView, datos: dataView };
@@ -147,11 +149,12 @@ async function clientPanel(cid, tab, AA) {
   ${AA?.x?.access?.ok ? `<p class="small lastopen ${lastOpenCls(AA.x.presence?.at)}">📱 ${AA.x.presence?.at ? `Abrió la app por última vez: <b>${lastOpenTxt(AA.x.presence.at)}</b> <span class="muted">· ${esc(AA.x.presence.ua || "")} · v${esc(AA.x.presence.ver || "?")}</span>` : "Aún no hay registro de cuándo abrió la app (se registra desde la v1.43)"}</p>` : ""}
   ${A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span></div>`}
   <div class="row between">
-  ${weekNav ? `<div class="row gap"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first)} – ${fmtDate(w.last)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button></div>` : "<span></span>"}</div>
+  ${weekNav ? `<div class="row gap wknav"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><span class="wkrel ${w.n === now.n ? "cur" : w.n === now.n - 1 ? "prev" : "old"}">${w.n === now.n ? "Semana actual" : w.n === now.n - 1 ? "Semana anterior" : `Hace ${now.n - w.n} semanas`}</span><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first, true)} – ${fmtDate(w.last, true)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button>${w.n !== now.n ? `<button class="btn tiny ghost" data-a="cwShift" data-n="${now.n - w.n}">Ir a la actual</button>` : now.n > 1 ? `<button class="btn tiny ghost" data-a="cwShift" data-n="-1">Ver la anterior</button>` : ""}</div>` : "<span></span>"}</div>
   <nav class="ctabs">${TABS.filter(([k]) => !(k === "plan" && !has("plan_menus", c)) && !(k === "etapas" && c.service === "entrenamiento")).map(([k, l]) => `<a href="#coach/c/${cid}/${k}" class="${k === tab ? "on" : ""}">${k === "rutinas" && c.service === "nutricion" ? "Rutinas (las arma el cliente)" : l}</a>`).join("")}</nav>
   <div class="cbody">${await (views[tab] || tlView)(c, w)}</div>`;
 }
 act("cwShift", (el) => { CW.n += +el.dataset.n; refresh(); });
+const diffDaysC = (a, b) => Math.round((new Date(a + "T12:00") - new Date(b + "T12:00")) / 86400000);
 
 // ---------- Timeline semanal
 let TLM = { m: "kcal", month: null };
@@ -217,7 +220,7 @@ async function trainingView(c, w) {
   let ww = w, note = "";
   // Si mira la semana actual y aún no entrena, muestra la semana pasada (lo que hay que revisar)
   if (w.key === now.key && !all.some((s) => s.status === "fin" && s.weekKey === w.key) && w.n > 1) { ww = weekInfo(c, addDays(w.first, -1)); note = ` <small class="muted">· esta semana aún no entrena, te muestro la semana pasada</small>`; }
-  return `<section class="tsec done"><div class="tsec-h"><span class="tnum">1</span><div><b>Lo que hizo · semana ${ww.n}</b>${note}<div class="muted small">${fmtDate(ww.first)} – ${fmtDate(ww.last)} · deja tu retro en cada entrenamiento</div></div></div><div class="ses-grid">${await sessionsView(c, ww)}</div></section>
+  return `<section class="tsec done"><div class="tsec-h"><span class="tnum">1</span><div><b>Lo que hizo · semana ${ww.n}</b>${note}<div class="muted small">${fmtDate(ww.first)} – ${fmtDate(ww.last)} · marca cada entrenamiento como respondido cuando le escribas por WhatsApp</div></div></div><div class="ses-grid">${await sessionsView(c, ww)}</div></section>
   ${await routinesView(c)}`;
 }
 // ---------- Transcripción del audio (v1.54): clients/{id}/transcripts/{sessionId} = { text, at, model }
@@ -263,6 +266,7 @@ act("srSave", async (el) => {
   if (text) await db.set(path, { text, at: Date.now(), seen: false, skip: false }); else await db.del(path);
   resetAlerts(); toast(text ? "Retro guardada ✓ (tu cliente la ve en su entrenamiento)" : "Retro borrada"); refresh();
 });
+act("srToggle", async (el) => { const p = `clients/${CW.cid}/sretros/${el.dataset.sid}`; if (el.checked) await db.set(p, { skip: true, at: Date.now() }); else await db.del(p); resetAlerts(); refresh(); });
 act("srSkip", async (el) => { await db.set(`clients/${CW.cid}/sretros/${el.dataset.sid}`, { skip: true, at: Date.now() }); resetAlerts(); toast("Marcado como revisado"); refresh(); });
 // ---------- Entrenamientos de la semana
 async function sessionsView(c, w) {
@@ -279,10 +283,9 @@ async function sessionsView(c, w) {
     <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${sv.orden === "no" ? `<span class="badge y">No siguió el orden</span>` : ""}</div></div>
     ${ogymHtml(s)}
     ${s.comment ? `<div class="note">💬 ${esc(s.comment)}</div>` : ""}
-    ${(() => { const r = sretros.find((y) => y.id === s.id); const st = !r ? `<span class="badge y">Pendiente</span>` : r.skip ? `<span class="badge">Revisado sin comentario</span>` : `<span class="badge g">✓ Enviada${r.seen ? " · la vio" : ""}</span>`;
-      return `<div class="sretro ${r ? "" : "srp"}"><div class="row between"><b class="small">💬 Tu retro de este entrenamiento</b>${st}</div>
-      <textarea rows="2" placeholder="Ej: muy bien la prensa, la próxima sube 5 kg. En el curl cuida no balancear." data-a-change="srSave" data-sid="${s.id}">${esc(r?.text || "")}</textarea>
-      ${!r || (!r.text && !r.skip) ? `<button class="btn tiny ghost" data-a="srSkip" data-sid="${s.id}">Revisado, sin comentario</button>` : ""}</div>`; })()}
+    ${(() => { const r = sretros.find((y) => y.id === s.id), done = !!r;
+      // v1.59: la retro del entrenamiento la da por WhatsApp; aquí solo se marca como respondido (lo demás va en ② Ajustes)
+      return `<label class="revck sm ${done ? "on" : ""}"><input type="checkbox" ${done ? "checked" : ""} data-a-change="srToggle" data-sid="${s.id}"> ${done ? "✓ Respondido por WhatsApp" : "Marcar respondido (WhatsApp)"}</label>${r?.text ? `<div class="note small">💬 Tu retro escrita: ${esc(r.text)}</div>` : ""}`; })()}
     ${audios.find((a) => a.id === s.id)?.data ? `<div class="note">🎙️ Audio del cliente (${audios.find((a) => a.id === s.id).secs || "?"} s)<br><audio controls preload="metadata" data-mid="aud-${s.id}" src="${mediaUrl("aud-" + s.id, audios.find((a) => a.id === s.id).data)}"></audio>${trHtml(trs.find((t) => t.id === s.id), s.id)}</div>` : ""}
     <details><summary class="small muted">Ver detalle por serie</summary><table class="tbl"><tr><th>Ejercicio</th><th>Serie</th><th>Esta semana</th><th>Última vez</th><th>Δ</th><th>Nota</th></tr>
     ${s.exercises.map((e) => e.sets.map((x, j) => { const ref = refSet(prev, e.exId, j); const dw = ref && x.w !== "" && ref.w !== "" ? r1(x.w - ref.w) : null, dr = ref && x.r !== "" && ref.r !== "" ? x.r - ref.r : null;
@@ -588,6 +591,14 @@ act("rDup", async () => { const id = uid(); await db.set(`clients/${CW.cid}/rout
 act("rDel", async () => { if (!(await confirmBox("¿Eliminar la rutina " + RE.r.name + "? Los entrenamientos ya registrados se mantienen."))) return; forget("rutina"); await db.del(`clients/${CW.cid}/routines/${RE.r.id}`); RE = null; refresh(); });
 
 // ---------- Alimentación de la semana
+// v1.59: días cuyas calorías no calzan con sus macros (4·C + 9·L + 4·P) y los alimentos culpables
+// (típico: "Añadir rápido" o un producto con solo calorías). Se le muestran al coach para revisar con el cliente.
+const macK = (m) => 4 * m.cho + 9 * m.fat + 4 * m.prot;
+const kcalOff = (t) => t.kcal > 150 && Math.abs(t.kcal - macK(t)) / t.kcal > 0.15;
+function badItems(day) {
+  const out = []; for (const items of Object.values(day?.meals || {})) for (const it of items) { const m = itemMacros(it); if (m.kcal > 40 && Math.abs(m.kcal - macK(m)) / m.kcal > 0.2) out.push({ name: it.name || "Sin nombre", k: m.kcal, km: macK(m) }); }
+  return out;
+}
 async function foodView(c0, w) {
   const c = applyStage(c0, w.first);
   const days = await getDays(w.first, w.last, c.id);
@@ -607,7 +618,7 @@ async function foodView(c0, w) {
   const cls = (v, m, k) => { if (!m) return ""; const e = Math.abs(v - m) / m; if (k === "prot" && v > m) return "okc"; return e <= 0.05 ? "okc" : e <= 0.1 ? "lowc" : "hic"; };
   const tot = regDays.map((d) => [d, dayTotals(days[d])]), avgT = {}; for (const k of ["kcal", "cho", "fat", "prot"]) avgT[k] = tot.reduce((a, [, t]) => a + t[k], 0) / n;
   const macroT = `<table class="tbl"><tr><th>Día</th><th>Kcal</th><th>CHO</th><th>Lípidos</th><th>Proteína</th></tr>
-    ${tot.map(([d, t]) => `<tr><td>${fmtDate(d, true)}</td>${["kcal", "cho", "fat", "prot"].map((k) => `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>`).join("")}
+    ${tot.map(([d, t]) => { const bad = kcalOff(t), cul = bad ? badItems(days[d]) : []; return `<tr><td>${fmtDate(d, true)}${bad ? ` <span class="badge y" title="${esc(cul.map((x) => x.name).join(", "))}">⚠ kcal ≠ macros</span>` : ""}</td>${["kcal", "cho", "fat", "prot"].map((k) => `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>${bad && cul.length ? `<tr class="kcbad"><td colspan="5">Revisar: ${cul.map((x) => `<b>${esc(x.name)}</b> (${r0(x.k)} kcal, macros suman ${r0(x.km)})`).join(" · ")}</td></tr>` : ""}`; }).join("")}
     <tr><td><b>Promedio</b></td>${["kcal", "cho", "fat", "prot"].map((k) => `<td class="${cls(avgT[k], meta[k], k)}"><b>${r0(avgT[k])}</b></td>`).join("")}</tr>
     <tr class="muted"><td>Meta</td>${["kcal", "cho", "fat", "prot"].map((k) => `<td>${meta[k] || "–"}</td>`).join("")}</tr></table>
     <p class="muted small">Verde ±5 % · amarillo 6–10 % · rojo más de 10 % de la meta (proteína sobre la meta cuenta como bien).</p>`;
@@ -619,8 +630,7 @@ async function foodView(c0, w) {
   const top = fl.sort((a, b) => b.d - a.d || b.n - a.n).slice(0, 12);
   const out = fl.filter((x) => !inPlan(x.it)).sort((a, b) => b.d - a.d || b.kcal - a.kcal).slice(0, 15);
   const summary = regDays.length ? `<div class="card"><div class="card-t">Resumen de la semana · ${regDays.length} días con registro</div><div class="fsum">
-    <div><h4>Macros del día a día</h4>${macroT}</div>
-    <div><h4>Cuánto comió de cada grupo</h4>${grpT}</div></div>
+    <div class="fsum-wide"><h4>Macros del día a día</h4>${macroT}</div></div>
     <div class="fsum mt">
     <div><h4>Lo más consumido</h4>${top.map((x) => `<div class="li row between small"><span>${esc(x.k)}</span><b>${x.d} día${x.d === 1 ? "" : "s"} · ${r0(x.g / x.n)} g</b></div>`).join("")}</div>
     <div><h4>No está en su plan${(c.menus || []).length ? "" : " (aún no tiene opciones)"}</h4>${out.map((x) => `<div class="li row between small"><span>${esc(x.k)}${x.d >= 3 ? ' <span class="badge y">habitual</span>' : ""}</span><b>${x.d} día${x.d === 1 ? "" : "s"} · ${r0(x.kcal / x.d)} kcal/día</b></div>`).join("") || '<p class="muted small">Todo lo que registró está en su plan.</p>'}
@@ -628,18 +638,32 @@ async function foodView(c0, w) {
   return summary + w.days.map((d) => {
     const x = days[d] || {}, t = dayTotals(x), has = Object.values(x.meals || {}).some((m) => m.length);
     return `<details class="card" ${has ? "" : ""}><summary class="row between"><b>${fmtDate(d, true)}</b><span class="small">${has ? `${r0(t.kcal)} / ${c.kcal || "–"} kcal · C ${r0(t.cho)} · L ${r0(t.fat)} · P ${r0(t.prot)}` : '<span class="muted">Sin registro</span>'}</span></summary>
-    ${mealList(x).map((m) => { const it = x.meals?.[m] || [], ph = photos.filter((p) => p.date === d && p.meal === m); if (!it.length && !x.mealNotes?.[m] && !ph.length) return ""; return `<div class="mt"><b>${m}</b>${it.map((i) => `<div class="li row between small"><span>${esc(i.name)} · ${r0(i.g)} g${i.quick ? " (rápido)" : ""}</span><span>${r0(itemMacros(i).kcal)} kcal</span></div>`).join("")}${x.mealNotes?.[m] ? `<div class="note">📝 ${esc(x.mealNotes[m])}</div>` : ""}${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div>` : ""}</div>`; }).join("")}</details>`;
+    ${mealList(x).map((m) => { const it = x.meals?.[m] || [], ph = photos.filter((p) => p.date === d && p.meal === m); if (!it.length && !x.mealNotes?.[m] && !ph.length) return ""; return `<div class="mt"><b>${m}</b>${it.map((i) => { const m = itemMacros(i), off = m.kcal > 40 && Math.abs(m.kcal - macK(m)) / m.kcal > 0.2; return `<div class="li row between small ${off ? "kcbad" : ""}"><span>${esc(i.name)} · ${r0(i.g)} g${i.quick ? " (rápido)" : ""}${off ? ` <span class="badge y">⚠ kcal sin macros</span>` : ""}</span><span>${r0(m.kcal)} kcal · C ${r0(m.cho)} · L ${r0(m.fat)} · P ${r0(m.prot)}</span></div>`; }).join("")}${x.mealNotes?.[m] ? `<div class="note">📝 ${esc(x.mealNotes[m])}</div>` : ""}${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div>` : ""}</div>`; }).join("")}</details>`;
   }).join("");
 }
 
 // ---------- Progreso
 let cmp = {};
+// v1.59: peso más claro — un punto por día (cada eje de fecha es un día real, sin rellenar huecos), línea del promedio de 7 días,
+// leyenda y resumen (último, cambio en 7 días y desde el primer pesaje)
+function weightCard(days) {
+  const all = Object.keys(days).sort(); if (!all.length) return `<div class="card"><div class="card-t">Peso</div><p class="muted small">Aún no hay pesajes.</p></div>`;
+  const first = all.find((k) => days[k].weight) || all[0], last = ymd(), labels = [], raw = [];
+  for (let d = first; d <= last; d = addDays(d, 1)) { labels.push(d.slice(8) + "/" + d.slice(5, 7)); raw.push(days[d]?.weight ? +days[d].weight : null); }
+  const avg7 = raw.map((_, i) => { const w = raw.slice(Math.max(0, i - 6), i + 1).filter((v) => v != null); return w.length ? Math.round((w.reduce((a, b) => a + b, 0) / w.length) * 10) / 10 : null; });
+  const ws = raw.filter((v) => v != null), lastW = ws[ws.length - 1], a7 = avg7[avg7.length - 1], a7p = avg7[Math.max(0, avg7.length - 8)];
+  const dd = (a, b) => (a != null && b != null ? `${a - b > 0 ? "+" : ""}${String(Math.round((a - b) * 10) / 10).replace(".", ",")} kg` : "—");
+  return `<div class="card wcard"><div class="row between"><div class="card-t">Peso</div><div class="wleg"><span><i class="dot"></i>pesaje del día</span><span><i class="ln"></i>promedio 7 días</span></div></div>
+    <div class="wstats"><div><small>Último pesaje</small><b>${String(lastW ?? "—").replace(".", ",")} kg</b></div><div><small>Promedio 7 días</small><b>${String(a7 ?? "—").replace(".", ",")} kg</b></div><div><small>vs semana pasada</small><b>${dd(a7, a7p)}</b></div><div><small>Desde el inicio</small><b>${dd(a7, ws[0])}</b></div></div>
+    ${lineChart(labels, [{ vals: raw, color: "var(--muted)", dots: true, noLine: true, r: 3.5, op: 0.75 }, { vals: avg7, color: "var(--acc)", w: 3 }], { h: 200, w: 900, unit: " kg" })}</div>`;
+}
 async function progView(c) {
   const today = ymd(), days = await getDays(addDays(today, -120), today, c.id);
   const keys = Object.keys(days).sort(), vals = keys.map((k) => days[k].weight ?? null);
   const photos = (await db.list(`clients/${c.id}/photos`)).filter((p) => !["comida", "equipo"].includes(p.kind));
   const weeks = [...new Set(photos.map((p) => p.week))].sort();
   if (cmp.cid !== c.id) cmp = { cid: c.id, a: weeks[0], b: weeks[weeks.length - 1] };
+  PV.photos = photos; PV.weeks = weeks; PV.name = c.name || "";
   const pick = (wk, t) => photos.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   const meas = (await db.list(`clients/${c.id}/measures`)).sort((a, b) => a.id.localeCompare(b.id));
   const equip = (await db.list(`clients/${c.id}/photos`)).filter((p) => p.kind === "equipo");
@@ -660,15 +684,38 @@ async function progView(c) {
     }).join("");
     return rows ? `<div class="card prog-r"><div class="card-t">${esc(r.name)}</div><table class="tbl prog-t"><tr><th>Ejercicio</th><th></th><th>1ª vez <small>(sem. ${+wf.slice(1)})</small></th>${wp ? `<th>Sem. ${+wp.slice(1)}</th>` : ""}<th>Sem. ${+wl.slice(1)}</th><th>vs 1ª vez</th>${wp ? `<th>vs sem. ${+wp.slice(1)}</th>` : ""}</tr>${rows}</table></div>` : "";
   }).join("");
-  return `<div class="card"><div class="card-t">Peso (120 días)</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals, color: "var(--muted)", dots: true, w: 1 }, { vals: trend(vals), color: "var(--acc)" }], { h: 240, unit: " kg" })}</div>
+  return `${weightCard(days)}
   <div class="card"><div class="card-t">Progreso de entrenamiento</div><p class="small muted">Está en <b>Entrenamiento</b>: cada rutina muestra semana a semana lo indicado y lo hecho, y la columna “vs 1ª vez”.</p>
   <details><summary class="small">Ver el resumen por rutina aquí (1ª vez · semana anterior · última)</summary>${progCards ? `<div class="prog-grid">${progCards}</div>` : `<p class="muted">Sin entrenamientos registrados.</p>`}</details></div>
   <div class="card"><div class="row between"><div class="card-t">Fotos</div><div class="row gap">${["a", "b"].map((k) => `<select data-a-change="cmpSel" data-k="${k}">${weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`).join(" vs ")}</div></div>
-  ${weeks.length ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmp.a, t), b = pick(cmp.b, t); return a || b ? `<div class="cmp"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>` : `<p class="muted">Sin fotos aún.</p>`}</div>
+  ${weeks.length ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmp.a, t), b = pick(cmp.b, t); return a || b ? `<div class="cmp" data-a="pvOpen" data-t="${t}" title="Ver en grande"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>` : `<p class="muted">Sin fotos aún.</p>`}</div>
   <div class="card scroll-x"><div class="card-t">Medidas (cm)</div>${meas.length ? `<table class="tbl"><tr><th>Zona</th>${meas.map((m) => `<th>${fmtDate(m.id)}</th>`).join("")}<th>Cambio</th></tr>${MEASURE_ZONES.map(([k, l]) => { const v = meas.map((m) => m[k]).filter((x) => x != null); return `<tr><td>${l}</td>${meas.map((m) => `<td>${m[k] ?? "—"}</td>`).join("")}<td>${v.length > 1 ? r1(v[v.length - 1] - v[0]) : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Sin mediciones.</p>`}</div>
   ${equip.length ? `<div class="card"><div class="card-t">Equipamiento disponible</div><div class="thumbs big">${equip.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div></div>` : ""}`;
 }
 act("cmpSel", (el) => { cmp[el.dataset.k] = el.value; refresh(); });
+// ---------- Comparador de fotos a pantalla completa (v1.59): dos fotos lado a lado ocupando casi toda la pantalla
+const PV = { photos: [], weeks: [], t: "frente" };
+function pvRender() {
+  let o = document.getElementById("pvov");
+  if (!o) { o = document.createElement("div"); o.id = "pvov"; document.body.appendChild(o); document.body.classList.add("pv-on"); }
+  const pick = (wk, t) => PV.photos.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
+  const types = PHOTO_TYPES.filter(([t]) => PV.photos.some((p) => p.kind === t));
+  const side = (k) => { const p = pick(cmp[k], PV.t); return `<figure class="pvside"><figcaption><select data-a-change="pvSel" data-k="${k}">${PV.weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>${p?.date ? ` <small>${fmtDate(p.date, true)}</small>` : ""}</figcaption>${p ? `<img src="${mediaUrl(p.id || "", p.data)}" data-a="pvZoom" alt="">` : `<div class="pvnone">Sin foto de ${esc((PHOTO_TYPES.find(([t]) => t === PV.t) || [, ""])[1]).toLowerCase()} esa semana</div>`}</figure>`; };
+  o.innerHTML = `<div class="pvtop"><b>${esc(PV.name)}</b><div class="pvtabs">${types.map(([t, l]) => `<button class="${t === PV.t ? "on" : ""}" data-a="pvType" data-t="${t}">${l}</button>`).join("")}</div><button class="pvx" data-a="pvClose" title="Cerrar (Esc)">✕</button></div>
+    <div class="pvbody">${side("a")}${side("b")}</div><p class="pvhelp">← → cambia de foto · toca una foto para verla aún más grande · Esc cierra</p>`;
+}
+act("pvOpen", (el) => { PV.t = el.dataset.t; pvRender(); });
+act("pvType", (el) => { PV.t = el.dataset.t; pvRender(); });
+act("pvSel", (el) => { cmp[el.dataset.k] = el.value; pvRender(); });
+act("pvZoom", (el) => { const b = el.closest(".pvbody"), f = el.closest(".pvside"), on = !f.classList.contains("focus"); b.querySelectorAll(".pvside").forEach((x) => x.classList.remove("focus")); f.classList.toggle("focus", on); b.classList.toggle("one", on); });
+const pvClose = () => { document.getElementById("pvov")?.remove(); document.body.classList.remove("pv-on"); refresh(); };
+act("pvClose", pvClose);
+document.addEventListener("keydown", (e) => {
+  if (!document.getElementById("pvov")) return;
+  if (e.key === "Escape") return pvClose();
+  const types = PHOTO_TYPES.filter(([t]) => PV.photos.some((p) => p.kind === t)).map(([t]) => t), i = types.indexOf(PV.t);
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { PV.t = types[(i + (e.key === "ArrowRight" ? 1 : -1) + types.length) % types.length]; pvRender(); }
+});
 
 // ---------- Check-ins
 async function checkinsView(c) {

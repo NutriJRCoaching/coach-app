@@ -65,12 +65,12 @@ export function bar(label, val, goal, unit = "", cls = "") {
 }
 
 // Gráfico de líneas simple en SVG: series = [{vals:[...], color, dots, dash}]
-export function lineChart(labels, series, { h = 180, unit = "" } = {}) {
+export function lineChart(labels, series, { h = 180, unit = "", w: Wd = 600 } = {}) {
   const all = series.flatMap((s) => s.vals).filter((v) => v != null);
   if (!all.length) return `<div class="muted small center pad">Aún no hay datos</div>`;
   let mn = Math.min(...all), mx = Math.max(...all); if (mn === mx) { mn -= 1; mx += 1; }
   const padv = (mx - mn) * 0.15; mn -= padv; mx += padv;
-  const W = 600, H = h, L = 40, B = 22, n = labels.length;
+  const W = Wd, H = h, L = 40, B = 22, n = labels.length;
   const x = (i) => L + (n <= 1 ? 0 : (i / (n - 1)) * (W - L - 10));
   const y = (v) => 8 + (1 - (v - mn) / (mx - mn)) * (H - B - 8);
   let g = "";
@@ -80,8 +80,8 @@ export function lineChart(labels, series, { h = 180, unit = "" } = {}) {
   for (const s of series) {
     let d = "", pen = false;
     s.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i)},${y(v)}`; pen = true; });
-    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.5}" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
-    if (s.dots) s.vals.forEach((v, i) => { if (v != null) g += `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${s.color}"><title>${esc(labels[i])}: ${v}${unit}</title></circle>`; });
+    if (!s.noLine) g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.5}" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.dots) s.vals.forEach((v, i) => { if (v != null) g += `<circle cx="${x(i)}" cy="${y(v)}" r="${s.r || 3}" fill="${s.color}" ${s.op ? `opacity="${s.op}"` : ""}><title>${esc(labels[i])}: ${v}${unit}</title></circle>`; });
   }
   return `<svg viewBox="0 0 ${W} ${H}" class="chart">${g}</svg>`;
 }
