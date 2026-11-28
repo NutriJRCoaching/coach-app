@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.56.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.57.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -547,6 +547,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.56.0 (28-nov) — Video del coach por ejercicio
 - Tabla semana a semana, columna "Comentario del ejercicio": debajo, "🎥 Subir · Grabar · Link" (`exVidCell`). Subir = archivo del computador → hoja con vista previa y título → "Subir a mi Drive y dejarlo en el ejercicio" (con clic, por el permiso de Drive; `uploadToDrive`). Grabar = mismo grabador (pantalla + cámara). Link = pegar uno. Guarda `exercise.weekVideo = {url, name, at}` (se guarda solo; "Quitar" lo borra).
 - Cliente: `newSession` copia `weekVideo`; en la sesión, dentro del recuadro "Joacoach:" del ejercicio, botón "🎥 Ver video de Joacoach" (se abre incrustado; Drive vía `embedUrl`). En "Ver rutina", insignia "🎥 Video de Joacoach". Igual que los comentarios, no cuenta como modificación y se ve desde su próxima sesión.
+
+## v1.57.0 (28-nov) — Entrenamiento en otro gimnasio
+- `session.otherGym = { name, keep: [exId…] }` + `exCounts(s, ex)` en data.js: los ejercicios de esa sesión **no sirven de "última vez"** (`lastEx`), **no cuentan para el progreso** (`sessionProgress`, preanálisis, `routineBlock` → tabla semana a semana, "vs 1ª vez" y Progreso por rutina toman la última sesión de esa semana donde el ejercicio sí cuenta), salvo los de `keep` (mismo equipo, ej. mancuernas).
+- Panel → Entrenamiento, en cada sesión: "🏋️ Marcar como otro gimnasio" → recuadro con nombre del gimnasio (opcional), casillas "los que sí cuentan" y "Quitar" (`ogOn/ogOff/ogName/ogKeep`).
+- Cliente: en el resumen de la sesión, casilla "🏋️ Entrené en otro gimnasio" (`ogCli`); esos ejercicios dicen "Otro gimnasio: no se compara" y no tienen veredicto.
+- El panel en el celular se ve como escritorio (no es responsivo): se puede usar con zoom; "Subir" video desde el celular funciona con la galería.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

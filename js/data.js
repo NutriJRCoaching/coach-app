@@ -187,10 +187,13 @@ export const refSet = (prev, exId, j) => prev?.exercises?.find((e) => e.exId ===
 const normN = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const sameEx = (y, e) => (e.replaced ? normN(y.name) === normN(e.name) : !y.replaced && (y.exId === e.exId || normN(y.name) === normN(e.name)));
 const hasData = (y) => (y?.sets || []).some((z) => z.w !== "" || z.r !== "");
+// Entrenamiento en otro gimnasio (v1.57): session.otherGym = { name, keep: [exId…] }. Sus ejercicios NO sirven de referencia
+// ni cuentan para el progreso, salvo los de `keep` (mismo equipo, ej. mancuernas).
+export const exCounts = (s, y) => !s?.otherGym || (s.otherGym.keep || []).includes(y?.exId);
 export function lastEx(sessions, s, e) {
   const t0 = s.startedAt || Infinity;
   const before = sessions.filter((x) => x.status === "fin" && x.id !== s.id && (x.startedAt || 0) < t0).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
-  for (const x of before) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y)); if (m) return { ex: m, date: x.date, sid: x.id }; }
+  for (const x of before) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y) && exCounts(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; }
   return null;
 }
 // Sesión "virtual" de referencia: por cada ejercicio de s, sus series de la última vez (se usa igual que prevSession con refSet)
@@ -428,7 +431,7 @@ export function exProgress(e, prevS) {
 }
 // Resumen de la sesión por ejercicio
 export function sessionProgress(s, prevS) {
-  const v = s.exercises.map((e) => ({ e, p: exProgress(e, prevS) })).filter((x) => x.p && x.p.k !== "new");
+  const v = s.exercises.filter((e) => exCounts(s, e)).map((e) => ({ e, p: exProgress(e, prevS) })).filter((x) => x.p && x.p.k !== "new");
   const c = (k) => v.filter((x) => x.p.k === k);
   return { comp: v.length, up: c("up"), part: c("part"), mix: c("mix"), same: c("same"), down: c("down"), bad: c("bad") };
 }
@@ -705,12 +708,14 @@ export function reviewWindow(c, routines, sessions, today = ymd()) {
 // Los unilaterales juntan izquierda y derecha en la misma serie (w/r = izquierda, w2/r2 = derecha).
 export function routineBlock(routine, sessions) {
   const fin = sessions.filter((x) => x.routineId === routine.id && x.status === "fin").sort((a, b) => a.startedAt - b.startedAt);
-  const byWeek = new Map(); for (const s of fin) byWeek.set(s.weekKey, s); // queda el último de cada semana
+  const byWeek = new Map(); for (const s of fin) byWeek.set(s.weekKey, [...(byWeek.get(s.weekKey) || []), s]); // todas las de la semana, en orden
   const weeks = [...byWeek.keys()].sort();
   const exs = (routine.exercises || []).map((e) => {
     const cells = {};
     for (const wk of weeks) {
-      const s = byWeek.get(wk), x = s.exercises.find((y) => y.exId === e.id) || s.exercises.find((y) => y.name === e.name);
+      // la última sesión de esa semana donde el ejercicio cuenta (las de otro gimnasio no, salvo los ejercicios que se mantienen)
+      let s = null, x = null;
+      for (const ss of [...byWeek.get(wk)].reverse()) { const y = ss.exercises.find((q) => q.exId === e.id) || ss.exercises.find((q) => q.name === e.name); if (y && exCounts(ss, y)) { s = ss; x = y; break; } }
       if (!x) continue;
       const tg = x.sides ? (x.target || []).filter((_, k) => k % 2 === 0) : x.target || [];
       const sets = [];
