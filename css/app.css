@@ -729,3 +729,58 @@ body.rec-on #undobar { display: none; }
 .ogym { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: var(--surf2); border-left: 3px solid var(--b); } .ogym input:not([type]) { margin: 6px 0; }
 .ogkeep { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12.5px; }
 .ogcli { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; } .ogcli small { display: block; margin-top: 2px; } .ogcli input { width: 22px; height: 22px; flex: none; }
+/* ============================================================
+   v1.58 — Panel del coach en el celular (≤ 760 px)
+   Barra de arriba con logo, campana y ☰; clientes en una tira que se desliza; pestañas deslizables;
+   todo a una columna; la tabla semana a semana se convierte en tarjetas por ejercicio.
+   ============================================================ */
+.mmenu { display: none; }
+@media (max-width: 760px) {
+  #app.coach { display: block; min-width: 0; }
+  .cpanel { padding: 10px 12px 90px; max-width: 100vw; overflow-x: hidden; }
+  /* Barra superior */
+  .side { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); align-items: center; scrollbar-width: none; }
+  .side::-webkit-scrollbar { display: none; }
+  .side .brand { margin: 0 4px 0 0; flex: none; gap: 6px; } .side .brand .bell { margin-left: 2px; }
+  .mmenu { display: inline-grid; font-size: 18px; }
+  .side-g { display: none; }
+  .side > a { flex: none; white-space: nowrap; padding: 6px 11px; font-size: 13px; border: 1px solid var(--line); border-radius: 99px; }
+  .side > a.sub { padding-left: 9px; }
+  .side-more { display: none; }
+  body.mm-open .side { flex-wrap: wrap; overflow: visible; }
+  body.mm-open .side-more { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; padding-top: 6px; }
+  body.mm-open .side-more .btn { margin: 0; } .side-more .grow { display: none; } .side-more .ver { margin: 0; }
+  /* Cabecera del cliente */
+  .cpanel h1 { font-size: 19px; line-height: 1.25; } .cpanel h1 small { display: block; font-size: 13px; margin-top: 2px; }
+  .cpanel > .row.between, .cpanel .row.between:first-child { flex-wrap: wrap; gap: 8px; }
+  .cpanel h1 + span.row, .cpanel .row.between > span.row { flex-wrap: wrap; }
+  .alertbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; } .alertbar .badge { white-space: nowrap; flex: none; }
+  .ctabs { margin: 8px -12px 6px; padding: 0 8px; scrollbar-width: none; } .ctabs::-webkit-scrollbar { display: none; } .ctabs a { white-space: nowrap; padding: 9px 11px; font-size: 13.5px; }
+  /* Todo a una columna */
+  .ses-grid, .prog-grid, .grid-cards, .grid3, .grid4, .pre-g, .fsum, .tl-top, .st-cals, .tg-bal, .plan-stage, .me-grid { grid-template-columns: 1fr !important; }
+  .sched { grid-template-columns: repeat(4, 1fr); }
+  .tsec { padding: 10px; margin: 10px 0; } .tsec-h b { font-size: 14px; }
+  .sesc > .row.between { flex-direction: column; align-items: flex-start; gap: 6px; } .sesc .row.gap.small { flex-wrap: wrap; }
+  .tsec .routine-list { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .tsec .routine-list > * { flex: none; }
+  .blk > .row.between { flex-direction: column; align-items: flex-start; gap: 8px; }
+  /* Tablas comunes: se deslizan de lado */
+  .cpanel table:not(.blk-t) { display: block; overflow-x: auto; max-width: 100%; }
+  .scroll-x { margin: 0 -10px; padding: 0 10px; }
+  /* Tabla semana a semana → tarjetas por ejercicio */
+  .blk-t, .blk-t tbody, .blk-t tr, .blk-t td { display: block; width: auto !important; }
+  .blk-t tr:has(th) { display: none; }
+  .blk-t tr { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 10px 0; background: var(--surf); }
+  .blk-t td { border: 0 !important; padding: 4px 0 !important; text-align: left !important; }
+  .blk-t td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+  .blk-t td.wkc, .blk-t td.vs1, .blk-t td.nodata { display: inline-block; vertical-align: top; width: 48% !important; margin-right: 2%; }
+  .blk-t td.nodata { display: none; }
+  .blk-t td.nx { background: var(--acc-s); margin: 0 -10px; padding: 6px 10px !important; }
+  .blk-t td.nx:last-child { border-radius: 0 0 12px 12px; margin-bottom: -8px; }
+  .blk-t td.nx input[style] { min-width: 0 !important; width: 100%; }
+  .blk-t .psets { display: flex; flex-direction: column; gap: 6px; } .blk-t .ps { display: grid; grid-template-columns: 22px 1fr 1fr 70px; gap: 6px; align-items: center; }
+  .blk-t td.exc { font-size: 15px; }
+  /* Detalle de ejercicios, retro y demás */
+  .exgrid { grid-template-columns: 1fr !important; } .tempo { grid-template-columns: 1fr 1fr; }
+  #undobar { right: 8px; left: auto; bottom: 8px; transform: scale(.92); transform-origin: bottom right; }
+  .sheet { max-width: 100vw; }
+}

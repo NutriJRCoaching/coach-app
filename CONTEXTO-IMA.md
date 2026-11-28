@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.57.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.58.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -553,6 +553,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Panel → Entrenamiento, en cada sesión: "🏋️ Marcar como otro gimnasio" → recuadro con nombre del gimnasio (opcional), casillas "los que sí cuentan" y "Quitar" (`ogOn/ogOff/ogName/ogKeep`).
 - Cliente: en el resumen de la sesión, casilla "🏋️ Entrené en otro gimnasio" (`ogCli`); esos ejercicios dicen "Otro gimnasio: no se compara" y no tienen veredicto.
 - El panel en el celular se ve como escritorio (no es responsivo): se puede usar con zoom; "Subir" video desde el celular funciona con la galería.
+
+## v1.58.0 (28-nov) — Panel del coach en el celular
+- CSS `@media (max-width: 760px)` al final de app.css: barra superior fija (logo, campana, ☰ y clientes como tira deslizable); ☰ (`mMenu`, `body.mm-open`) muestra el resto del menú (`.side-more`: Mi registro, Nuevo cliente, Importar, Tema, Cerrar sesión). Cabecera del cliente envuelta, pendientes y pestañas deslizables de lado, todo a una columna, tablas comunes con scroll horizontal y la **tabla semana a semana como tarjetas por ejercicio** (cada celda lleva `data-l` con su etiqueta: semanas, vs 1ª vez, series, cada serie, comentario). Probado a 390 px: sin desborde horizontal en Entrenamiento, Datos, Timeline, Plan y Retro.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
