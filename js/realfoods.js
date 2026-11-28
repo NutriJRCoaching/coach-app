@@ -612,9 +612,31 @@ export const REAL_FOODS = [
   ["Leche de almendras sin azúcar", "Lácteos bajos en grasa", 15, 0.6, 1.1, 0.6, 1724, "1 taza", 200, "u"],
   ["Bebida de soya", "Lácteos medios en grasa", 54, 6.3, 1.8, 3.3, 143, "1 taza", 200, "u"],
   ["Café negro", "", 1, 0, 0, 0.1, null, "1 taza", 200, "u"],
-  ["Té", "", 1, 0.3, 0, 0, null, "1 taza", 200, "u"]
+  ["Té", "", 1, 0.3, 0, 0, null, "1 taza", 200, "u"],
+  // KFC (kfc.cl/informacion-nutricional, por 100 g; 28-nov-2026). Gramos por unidad aproximados (presa con hueso, de tablas de KFC publicadas en apps)
+  ["KFC Pechuga Original", "", 235, 11.2, 11.2, 22.1, null, "1 presa", 172, "k"],
+  ["KFC Pechuga Crispy", "", 301, 13.5, 17.5, 22.4, null, "1 presa", 178, "k"],
+  ["KFC Pospierna (trutro) Original", "", 248, 11.1, 12.8, 22.1, null, "1 presa", 104, "k"],
+  ["KFC Pospierna (trutro) Crispy", "", 263, 12.3, 16, 17.3, null, "1 presa", 104, "k"],
+  ["KFC Pierna (trutro corto) Original", "", 199, 5.9, 9.6, 22.2, null, "1 presa", 56, "k"],
+  ["KFC Pierna (trutro corto) Crispy", "", 237, 9.1, 13.4, 20.1, null, "1 presa", 56, "k"],
+  ["KFC Costilla Original", "", 236, 5.2, 10.3, 30.6, null, "", null, "k"],
+  ["KFC Costilla Crispy", "", 298, 13.1, 17.8, 21.2, null, "", null, "k"],
+  ["KFC Alita", "", 312, 16.1, 18.7, 19.9, null, "1 alita", 45, "k"],
+  ["KFC Nuggets", "", 246, 12.4, 12.9, 20.1, null, "1 nugget", 16, "k"],
+  ["KFC Strips (tiras)", "", 258, 10.6, 15.2, 19.8, null, "1 tira", 40, "k"],
+  ["KFC Pop Corn", "", 307, 15.5, 18.6, 19.3, null, "1 porción regular", 116, "k"],
+  ["KFC Filete (de sándwich)", "", 294, 15.9, 16.6, 20.1, null, "1 filete", 100, "k"],
+  ["KFC Papas fritas", "", 264, 38.6, 10.4, 3.9, null, "1 porción regular", 113, "k"],
+  ["KFC Ensalada de col", "", 152, 11.9, 11.3, 0.8, null, "", null, "k"],
+  ["KFC Arroz", "", 132, 27.2, 1.7, 2.1, null, "", null, "k"],
+  ["KFC Salsa BBQ", "", 333, 56.7, 8.3, 6.7, null, "1 sobre", 12, "k"],
+  ["KFC Mayonesa", "", 643, 7.1, 64.3, 0, null, "1 sobre", 12, "k"],
+  ["KFC Helado soft vainilla", "", 112, 22.1, 1.8, 1.7, null, "", null, "k"],
+  ["KFC Helado soft chocolate", "", 116, 21.6, 2.3, 2.3, null, "", null, "k"],
+  ["KFC Sundae vainilla con chocolate", "", 171, 31.5, 4, 2.1, null, "", null, "k"]
 ];
-export const FOOD_SRC = { i3: "Análisis INTA", i2: "Tabla Chilena de Composición de Alimentos", i1: "USDA (Tabla INTA 2018)", i4: "Etiqueta del producto (Tabla INTA 2018)", i6: "Tabla INTA 2018", u: "USDA" };
+export const FOOD_SRC = { i3: "Análisis INTA", i2: "Tabla Chilena de Composición de Alimentos", i1: "USDA (Tabla INTA 2018)", i4: "Etiqueta del producto (Tabla INTA 2018)", i6: "Tabla INTA 2018", u: "USDA", k: "KFC Chile (kfc.cl) · unidad aprox." };
 export function realToFood(r, i) {
   const [name, cat, kcal, cho, fat, prot, portion, medida, medidaG, src] = r;
   return { id: "r" + i, name, cat, kcal, cho, fat, prot, portion: portion || null, medida: medida || "", medidaG: medidaG || null, src: "base", fuente: FOOD_SRC[src] || "" };

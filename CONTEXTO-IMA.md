@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.51.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.52.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -517,6 +517,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Se quitó el recuadro "Pendientes para la semana N" (chips). Estado por rutina (`routineReview`): ✓ verde = revisada (con ajustes o sin cambios) · ● amarillo "por revisar" = la hizo la semana anterior a la destino y aún no la revisas · sin marca = no hay nada nuevo. "Dejar sin cambios" por rutina con **Deshacer** (`rSameUndo`).
 - Tabla semana a semana: lo hecho dice "RIR 1"/"Fallo" en vez de "@1".
 - La campana sigue usando `reviewWindow` ("Revisa X para la semana N" desde el último entreno de la semana).
+
+## v1.52.0 (28-nov) — Alimentos KFC en la base
+- 21 filas al final de `REAL_FOODS` (fuente `k` = "KFC Chile (kfc.cl) · unidad aprox."), por 100 g desde kfc.cl/informacion-nutricional (la tabla parece compartida con KFC Ecuador): pechuga, pospierna, pierna (Original y Crispy), costilla, alita, nuggets, strips, pop corn, filete, papas fritas, ensalada de col, arroz, salsa BBQ, mayonesa, helados soft y sundae. Sin grupo de intercambio. Medida casera aproximada (presa con hueso, de apps): pechuga 172/178 g, pospierna 104 g, pierna 56 g, alita 45 g, nugget 16 g, tira 40 g, pop corn y papas regular 116/113 g, filete 100 g, sobre de salsa 12 g. Se descartaron filas de la tabla con kcal que no cuadran con los macros (panes, tortilla, queso americano, pickles).
+- Si se regenera realfoods.js con scripts/base-alimentos, volver a agregar estas filas (van al final para no mover los ids `r0…`).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
