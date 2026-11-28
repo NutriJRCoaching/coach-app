@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.50.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.51.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -510,6 +510,13 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - `saveRoutine`: la semana de los cambios es la siguiente a la actual (o la de la revisión abierta, o la semana 1 si el cliente aún no parte).
 - `routineFor(r, weekKey, sessions)` en data.js: si los cambios son para una semana posterior, esa semana se usa la versión anterior (`changes.base`, `baseNote`). Lo usan `newSession` (metas, comentarios y peso sugerido de la sesión) y "Ver rutina". Desde la semana de los cambios, el cliente ve la versión nueva + la tarjeta "Esta semana hubo modificaciones" + "Modificado".
 - Ojo: solo hay versión anterior si la rutina tiene `changes.base` (todo lo guardado desde v1.39). Rutinas nuevas o importadas se ven al tiro.
+
+## v1.51.0 (28-nov) — Entrenamiento del coach más claro (3 bloques con color)
+- **Semana destino de los ajustes** (`targetWeek(c, sessions)` en data.js, una sola regla para todo): si el cliente **aún no entrena** en su semana actual → esta semana; si **ya entrenó** al menos una vez → la siguiente; antes de partir → su semana 1. Lo usan `saveRoutine` y la tabla semana a semana. (Reemplaza "siempre la siguiente" de v1.50: el sábado que parte la semana 2 de Felipe, los ajustes eran "para la semana 3" y confundía.)
+- **Pestaña Entrenamiento**: ① **Lo que hizo · semana N** (borde verde; si la semana actual aún no tiene entrenamientos, muestra la pasada) con la retro en cada sesión · ② **Ajustes para la semana N** (borde rojo; explica si lo verá desde su próximo entrenamiento o desde la semana siguiente; pestañas de rutinas con su estado) · ③ Configuración (calendario/rotación y cardio, plegado).
+- Se quitó el recuadro "Pendientes para la semana N" (chips). Estado por rutina (`routineReview`): ✓ verde = revisada (con ajustes o sin cambios) · ● amarillo "por revisar" = la hizo la semana anterior a la destino y aún no la revisas · sin marca = no hay nada nuevo. "Dejar sin cambios" por rutina con **Deshacer** (`rSameUndo`).
+- Tabla semana a semana: lo hecho dice "RIR 1"/"Fallo" en vez de "@1".
+- La campana sigue usando `reviewWindow` ("Revisa X para la semana N" desde el último entreno de la semana).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
