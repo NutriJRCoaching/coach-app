@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.52.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.52.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -518,8 +518,8 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Tabla semana a semana: lo hecho dice "RIR 1"/"Fallo" en vez de "@1".
 - La campana sigue usando `reviewWindow` ("Revisa X para la semana N" desde el último entreno de la semana).
 
-## v1.52.0 (28-nov) — Alimentos KFC en la base
-- 21 filas al final de `REAL_FOODS` (fuente `k` = "KFC Chile (kfc.cl) · unidad aprox."), por 100 g desde kfc.cl/informacion-nutricional (la tabla parece compartida con KFC Ecuador): pechuga, pospierna, pierna (Original y Crispy), costilla, alita, nuggets, strips, pop corn, filete, papas fritas, ensalada de col, arroz, salsa BBQ, mayonesa, helados soft y sundae. Sin grupo de intercambio. Medida casera aproximada (presa con hueso, de apps): pechuga 172/178 g, pospierna 104 g, pierna 56 g, alita 45 g, nugget 16 g, tira 40 g, pop corn y papas regular 116/113 g, filete 100 g, sobre de salsa 12 g. Se descartaron filas de la tabla con kcal que no cuadran con los macros (panes, tortilla, queso americano, pickles).
+## v1.52.0–1.52.1 (28-nov) — Alimentos KFC en la base
+- 57 filas al final de `REAL_FOODS` (fuente `k`), desde el PDF "Contenido Nutricional" de KFC que mandó Joaquín (actualizado 19/05/2026, Reglamento UE 1169/2011 = carta de KFC España; reemplaza la versión 1.52.0 sacada de kfc.cl). Por 100 g; la medida casera (1 tira 40 g, 1 pieza Original 97 g / Crujiente 113 g, 1 alita 28 g, hamburguesas, wraps, ensaladas, papas pequeña 92 g / grande 127 g, sundaes, shakes…) se calculó con las kcal por porción del mismo PDF. Sin grupo de intercambio. Todas pasan el chequeo kcal vs macros (±20 %). Se omitieron combos/menús/buckets (son sumas de lo mismo), papas medianas (dato inconsistente) y la salsa queso XXL.
 - Si se regenera realfoods.js con scripts/base-alimentos, volver a agregar estas filas (van al final para no mover los ids `r0…`).
 
 ## Estado al 28-nov-2026
