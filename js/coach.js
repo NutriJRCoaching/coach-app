@@ -445,7 +445,7 @@ function blockGrid(c, r, sessions, rv) {
         return `<td class="vs1">${l.slice(0, 2).map((y, j) => { const a = f[j]; if (!a) return ""; const dw = r1((+y.w || 0) - (+a.w || 0)), dr = (+y.r || 0) - (+a.r || 0); return `<div><small class="muted">S${j + 1}</small> <b class="${dw > 0 ? "g" : dw < 0 ? "r" : ""}">${dw > 0 ? "+" : ""}${String(dw).replace(".", ",")} kg</b> <span class="${dr > 0 ? "g" : dr < 0 ? "r" : "muted"}">${dr > 0 ? "+" : ""}${dr} reps</span></div>`; }).join("")}</td>`; })()}
       <td class="nx"><input type="number" min="0" max="10" value="${(e.sets || []).length}" data-a-change="gSets" data-k="${k}" style="width:52px"></td>
       <td class="nx"><div class="psets">${(e.sets || []).map((x, j) => `<span class="ps"><small>S${j + 1}</small><input value="${esc(x.reps ?? "")}" data-a-change="setF" data-k="${k}" data-j="${j}" data-f="reps" placeholder="8-10" title="Repeticiones de la serie ${j + 1}"><select data-a-change="setF" data-k="${k}" data-j="${j}" data-f="rir" title="RIR de la serie ${j + 1}">${["", "F", 0, 1, 2, 3, 4, 5].map((v) => `<option value="${v}" ${String(x.rir ?? "") === String(v) ? "selected" : ""}>${v === "" ? "RIR –" : v === "F" ? "Fallo" : "RIR " + v}</option>`).join("")}</select><input class="kgs" value="${esc(x.w ?? "")}" data-a-change="setF" data-k="${k}" data-j="${j}" data-f="w" placeholder="kg" inputmode="decimal" title="Kg sugerido de la serie ${j + 1} (opcional)"></span>`).join("") || '<span class="muted small">Pon cuántas series</span>'}</div></td>
-      <td class="nx"><input value="${esc(e.weekNote || "")}" data-a-change="exF" data-k="${k}" data-f="weekNote" placeholder="Ej: controla la bajada" style="min-width:200px"></td></tr>`; }).join("")}</table></div>
+      <td class="nx"><input value="${esc(e.weekNote || "")}" data-a-change="exF" data-k="${k}" data-f="weekNote" placeholder="Ej: controla la bajada" style="min-width:200px">${exVidCell(e, k)}</td></tr>`; }).join("")}</table></div>
   <p class="muted small">Cada semana muestra lo indicado (series×reps @RIR; en rojo si cambió respecto de la semana anterior) y lo hecho por serie (verde = subió peso o reps, rojo = bajó). En reps puedes poner una por serie separadas por coma (“8, 6”) o una sola para todas. ${weeks.length ? "" : "Aún no hay entrenamientos de esta rutina."}</p></div>`;
 }
 act("rDetail", (el) => { RE.openDetail = !el.parentElement.open; });
@@ -491,6 +491,34 @@ act("altAdd", (el) => { const e = RE.r.exercises[+el.dataset.k]; (e.alts ||= [])
 act("altDel", (el) => { RE.r.exercises[+el.dataset.k].alts.splice(+el.dataset.j, 1); refresh(); });
 const parseSets = (s) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean).map((x) => { const [reps, rir] = x.split("@"); return { reps: reps.trim(), rir: rir == null ? "" : rir.trim() === "F" ? "F" : +rir }; });
 act("rName", (el) => (RE.r.name = el.value));
+// ---------- Video del coach por ejercicio (v1.56): e.weekVideo = { url, name, at }. El cliente lo ve en la sesión, sobre ese ejercicio.
+function exVidCell(e, k) {
+  const v = e.weekVideo;
+  if (v?.url) return `<div class="exvid on">🎥 <a href="${esc(v.url)}" target="_blank">${esc(v.name || "Video")}</a> <button class="lnk" data-a="exVidDel" data-k="${k}">Quitar</button></div>`;
+  return `<div class="exvid">🎥 <label class="lnk">Subir<input type="file" accept="video/*" hidden data-a-change="exVidFile" data-k="${k}"></label>${recSupported() ? ` · <button class="lnk" data-a="exVidRec" data-k="${k}">Grabar</button>` : ""} · <button class="lnk" data-a="exVidLink" data-k="${k}">Link</button></div>`;
+}
+let EXV = null; // { k, blob, name, url }
+function exVidSheet() {
+  const X = EXV; if (!X) return; const e = RE.r.exercises[X.k];
+  sheet(`Video para ${e?.name || "el ejercicio"}`, `<video src="${X.url}" controls playsinline style="width:100%;border-radius:12px"></video>
+    <label>Título<input id="exvN" value="${esc(X.name || e?.name || "")}"></label>
+    ${driveReady() ? `<button class="btn primary big" data-a="exVidUp">Subir a mi Drive y dejarlo en el ejercicio</button>` : `<p class="small"><span class="badge y">Falta conectar Google Drive</span></p>`}
+    <p class="small muted" id="exvP">Lo ve en su próximo entrenamiento, arriba de este ejercicio.</p>`);
+}
+act("exVidFile", (el) => { const f = el.files?.[0]; el.value = ""; if (!f) return; if (EXV?.url) URL.revokeObjectURL(EXV.url); EXV = { k: +el.dataset.k, rid: RE.r.id, blob: f, name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f) }; exVidSheet(); });
+act("exVidRec", async (el) => { const k = +el.dataset.k; await startRecording({ guideHtml: "", onDone: ({ blob }) => { if (EXV?.url) URL.revokeObjectURL(EXV.url); EXV = { k, rid: RE.r.id, blob, name: RE.r.exercises[k]?.name || "Video", url: URL.createObjectURL(blob) }; exVidSheet(); } }); });
+act("exVidUp", async () => { // con clic directo: si la subida parte sola, Chrome bloquea la ventana de permiso de Drive
+  const X = EXV; if (!X) return; const name = $("#exvN")?.value.trim() || X.name, p = $("#exvP"), c = await getClient(RE.cid);
+  try {
+    const url = await uploadToDrive(X.blob, `${c?.name || "Cliente"} · ${RE.r.name} · ${name}`, (q) => { if (p) p.textContent = `Subiendo… ${Math.round(q * 100)} %`; });
+    const wv = { url, name, at: Date.now() };
+    if (RE?.r?.id === X.rid) { const e = RE.r.exercises[X.k]; if (e) e.weekVideo = wv; }
+    else { const r = await db.get(`clients/${RE.cid}/routines/${X.rid}`); if (r?.exercises?.[X.k]) { r.exercises[X.k].weekVideo = wv; await db.set(`clients/${RE.cid}/routines/${X.rid}`, { exercises: r.exercises }); } }
+    URL.revokeObjectURL(X.url); EXV = null; closeSheet(); toast("Video listo en el ejercicio ✓"); refresh();
+  } catch (err) { toast("No se pudo subir: " + err.message, 5000); if (p) p.textContent = err.message; }
+});
+act("exVidLink", async (el) => { const u = await promptBox("Link del video (Drive, YouTube…)"); if (!u) return; const e = RE.r.exercises[+el.dataset.k]; e.weekVideo = { url: u.trim(), name: "Video", at: Date.now() }; refresh(); });
+act("exVidDel", (el) => { const e = RE.r.exercises[+el.dataset.k]; delete e.weekVideo; e.weekVideo = null; refresh(); });
 // Unilateral (izq/der) definido por el coach (v1.55): e.uni = true/false; si no se define, se adivina por el nombre ("uni", "unilateral")
 act("exUni", (el) => { RE.r.exercises[+el.dataset.k].uni = el.checked; refresh(); });
 act("exF", async (el) => {

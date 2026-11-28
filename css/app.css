@@ -721,3 +721,6 @@ body.rec-on #undobar { display: none; }
 [data-theme="light"] input::placeholder, [data-theme="light"] textarea::placeholder { color: #8a8f99; }
 [data-theme="light"] .btn { border-color: #b4b8c2; }
 [data-theme="light"] .badge:not(.y):not(.g):not(.r):not(.b):not(.extra):not(.cmt):not([class*="tech-"]) { background: #e2e4e9; color: #3d414a; }
+/* v1.56: video del coach por ejercicio */
+.exvid { font-size: 11.5px; color: var(--muted); margin-top: 5px; white-space: nowrap; } .exvid.on { color: var(--txt); } .exvid .lnk, .exvid a { font-size: 11.5px; }
+.coachnote .btn { margin-top: 6px; }

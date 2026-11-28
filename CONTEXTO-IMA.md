@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.55.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.56.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -543,6 +543,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.55.1 (28-nov)
 - Modo claro con más contraste (al final de app.css): fondo gris más marcado (#e4e5e9), bordes y textos secundarios más oscuros, campos blancos con borde visible, sombra suave en tarjetas y colores de estado más oscuros para leerse sobre blanco (amarillo #a15c07, verde #15803d, azul #1d4ed8, rojo #c81e1e).
+
+## v1.56.0 (28-nov) — Video del coach por ejercicio
+- Tabla semana a semana, columna "Comentario del ejercicio": debajo, "🎥 Subir · Grabar · Link" (`exVidCell`). Subir = archivo del computador → hoja con vista previa y título → "Subir a mi Drive y dejarlo en el ejercicio" (con clic, por el permiso de Drive; `uploadToDrive`). Grabar = mismo grabador (pantalla + cámara). Link = pegar uno. Guarda `exercise.weekVideo = {url, name, at}` (se guarda solo; "Quitar" lo borra).
+- Cliente: `newSession` copia `weekVideo`; en la sesión, dentro del recuadro "Joacoach:" del ejercicio, botón "🎥 Ver video de Joacoach" (se abre incrustado; Drive vía `embedUrl`). En "Ver rutina", insignia "🎥 Video de Joacoach". Igual que los comentarios, no cuenta como modificación y se ve desde su próxima sesión.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
