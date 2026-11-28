@@ -1,7 +1,7 @@
 // ============================================================
 // Transcripción de audios del cliente (v1.54) — Whisper corriendo DENTRO de Chrome (transformers.js), gratis y sin servidor.
 // · El modelo se descarga una sola vez (queda en la caché del navegador del coach).
-// · Con WebGPU usa whisper-small (mejor español y rápido); sin WebGPU, whisper-base en CPU (más liviano).
+// · whisper-base (~100 MB): con WebGPU corre en la tarjeta de video (rápido); si no, en la CPU.
 // · Corre en un Web Worker: el panel sigue usable mientras transcribe.
 // Uso: const { text } = await transcribe(dataUrl, (msg) => …progreso…)
 // ============================================================
@@ -13,7 +13,7 @@ async function load(id) {
   if (asr) return asr;
   let gpu = false;
   try { gpu = !!(self.navigator?.gpu && (await self.navigator.gpu.requestAdapter())); } catch (e) {}
-  model = gpu ? "onnx-community/whisper-small" : "onnx-community/whisper-base";
+  model = "onnx-community/whisper-base"; // small pesaba ~400 MB: demasiado para descargar en el panel
   const opts = gpu ? { device: "webgpu", dtype: { encoder_model: "fp32", decoder_model_merged: "q4" } } : { dtype: "q8" };
   let last = 0;
   opts.progress_callback = (p) => {
