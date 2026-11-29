@@ -730,3 +730,51 @@ export function routineBlock(routine, sessions) {
 }
 export const planStr = (tg) => (tg?.length ? `${tg.length}×${[...new Set(tg.map((t) => t.reps || "–"))].join("/")}${tg.some((t) => t.rir !== "" && t.rir != null) ? ` @${[...new Set(tg.map((t) => t.rir))].join("/")}` : ""}` : "");
 export const setStr = (y) => (y ? `${y.w || "–"}×${y.r || "–"}${y.w2 !== undefined ? ` | ${y.w2 || "–"}×${y.r2 || "–"}` : ""}` : "–");
+
+// ---------- Mantención real (v1.62): cuánto gasta de verdad según cómo se mueve su peso con lo que anota que come.
+// Balance de energía: mantención ≈ calorías promedio − (cambio de peso por día × 7.700 kcal/kg).
+// · Peso: el corregido (weightCorr) y la tendencia por regresión lineal de TODOS los pesajes de la ventana (no solo primero vs último),
+//   con su error estándar → rango "entre A y B".
+// · Calorías: solo días con registro completo: confirmó "Sí, está todo" (foodOk) o anotó ≥ 50 % de su meta (800 kcal si no hay meta).
+//   Los días incompletos no cuentan (se asume que esos días comió como el promedio de los que sí registró).
+// · Por semana de asesoría: kcal promedio, peso promedio, cambio vs la semana anterior y la mantención de esa semana (orientativa).
+export const KCAL_KG = 7700;
+export function maintEstimate(c, days, nWeeks = 4, today = ymd()) {
+  const end = addDays(today, -1), from0 = addDays(end, -(nWeeks * 7) + 1), start = [from0, appStart(c) || from0].sort().pop();
+  const goal = +applyStage(c).kcal || +c.kcal || 0, minK = goal ? goal * 0.5 : 800;
+  const dayInfo = (d) => {
+    const x = days[d] || {}, k = hasFood(x) ? dayTotals0(x) : 0, w = weightCorr(x);
+    const ok = k > 0 && (x.foodOk === true || k >= minK);
+    return { d, k, ok, low: k > 0 && !ok, w };
+  };
+  const span = []; for (let d = start; d <= end; d = addDays(d, 1)) span.push(dayInfo(d));
+  const K = span.filter((x) => x.ok), W = span.filter((x) => x.w), low = span.filter((x) => x.low).length;
+  const kAvg = K.length ? K.reduce((a, x) => a + x.k, 0) / K.length : null;
+  // Regresión lineal del peso (x = días desde el inicio)
+  let slope = null, se = null, wSpan = 0;
+  if (W.length >= 2) {
+    const xs = W.map((x) => diffDays(x.d, start)), ys = W.map((x) => x.w), n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0); wSpan = xs[n - 1] - xs[0];
+    if (sxx > 0) { slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx;
+      if (n > 2) { const ss = ys.reduce((a, y, i) => a + (y - (my + slope * (xs[i] - mx))) ** 2, 0); se = Math.sqrt(ss / (n - 2) / sxx); } }
+  }
+  const nDays = span.length, canEst = kAvg != null && slope != null && W.length >= 4 && wSpan >= 7 && K.length >= 5;
+  const tdee = canEst ? Math.round((kAvg - slope * KCAL_KG) / 10) * 10 : null;
+  const pm = canEst && se != null ? Math.round((se * KCAL_KG) / 10) * 10 : null;
+  const conf = !canEst ? "sin datos" : wSpan >= 20 && W.length >= 12 && K.length >= 14 && K.length / nDays >= 0.7 ? "alta" : wSpan >= 13 && W.length >= 7 && K.length >= 10 ? "media" : "baja";
+  const lastW = W.length ? W[W.length - 1].w : null;
+  // Semanas de asesoría que tocan la ventana (+ la anterior para comparar el peso)
+  const wk = []; for (let d = weekInfo(c, addDays(start, -7)).first; d <= end; d = addDays(d, 7)) wk.push(weekInfo(c, d));
+  let prevW = null;
+  const weeks = wk.map((w) => {
+    const ds = w.days.filter((d) => d <= end).map(dayInfo), k = ds.filter((x) => x.ok), ws = ds.filter((x) => x.w);
+    const kA = k.length ? k.reduce((a, x) => a + x.k, 0) / k.length : null, wA = ws.length >= 2 ? ws.reduce((a, x) => a + x.w, 0) / ws.length : null;
+    const dW = wA != null && prevW != null ? wA - prevW : null;
+    const m = dW != null && kA != null && k.length >= 4 && ws.length >= 3 ? Math.round((kA - (dW * KCAL_KG) / 7) / 10) * 10 : null;
+    const row = { key: w.key, n: w.n, first: w.first, last: w.last, nd: ds.length, kOk: k.length, low: ds.filter((x) => x.low).length, nW: ws.length, kAvg: kA, wAvg: wA, dW, maint: m };
+    if (wA != null) prevW = wA;
+    return row;
+  }).filter((r) => r.last >= start);
+  return { start, end, nDays, nK: K.length, low, nW: W.length, wSpan, kAvg, slope, perWeek: slope != null ? slope * 7 : null, pctWeek: slope != null && lastW ? (slope * 7 * 100) / lastW : null, tdee, pm, conf, goal, lastW, weeks };
+}
+const dayTotals0 = (x) => { let k = 0; for (const items of Object.values(x?.meals || {})) for (const it of items) k += it.per100 === false ? +it.kcal || 0 : ((+it.kcal || 0) * (+it.g || 0)) / 100; return k; };
