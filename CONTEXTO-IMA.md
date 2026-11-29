@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-nov-2026, versión **1.61.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 29-nov-2026, versión **1.62.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -573,6 +573,17 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.61.0 (28-nov) — El día de la app parte a las 6:00
 - `ymd()` sin argumento (util.js, `DAY_START_H = 6`): entre 00:00 y 05:59 devuelve el día anterior. Así lo que se anota de madrugada cuenta para el día que termina, y el "¿Anotaste todo lo de ayer?", el informe de ayer, los pasos de ayer y los pendientes del día nuevo recién aparecen desde las 6. Con fecha explícita (`ymd(date)`, `addDays`) no cambia nada. Aplica a toda la app (cliente y panel; una sesión empezada a la 1:00 queda con la fecha del día anterior). El reloj de avisos del servidor (reminders.mjs) sigue usando la fecha real.
+
+## v1.62.0 (29-nov) — Mantención real según el peso y lo que come (pedido de Joaquín)
+- Aparte de las fórmulas (Mifflin / Harris-Benedict / Katch = punto de partida), tarjeta **"Mantención real · según su peso y lo que come"** en **Etapas** (bajo "Cálculo de requerimientos") y en **Progreso** (bajo Peso; ahí también para clientes de solo entrenamiento, sin botón).
+- `maintEstimate(c, days, nWeeks)` en data.js: ventana de 2/3/4/6/8 semanas (por defecto 4) **hasta ayer**, desde `appStart` si partió después. Mantención = kcal promedio de los días completos − pendiente del peso × 7.700 kcal/kg (`KCAL_KG`).
+  - Peso: `weightCorr` + **regresión lineal de todos los pesajes** de la ventana; el error estándar de la pendiente da el rango "entre A y B".
+  - Día completo = confirmó "Sí, está todo" (`foodOk`) o anotó ≥ 50 % de su meta (800 kcal sin meta). Los incompletos no cuentan y se avisa cuántos.
+  - Mínimo para calcular: 4 pesajes repartidos en ≥ 7 días y 5 días completos. Confianza **alta** (≥ 20 días entre pesajes, ≥ 12 pesajes, ≥ 14 días completos y ≥ 70 % de la ventana) / **media** (≥ 13 días, ≥ 7 pesajes, ≥ 10 días) / **baja**.
+  - Compara con `kcalMaint` configurada (±100 kcal = calza) y botón **"Usar X kcal como mantención"** (mismo `reqUse`: recalcula etapas), salvo confianza baja.
+  - "Semana a semana" (plegado): días completos, kcal promedio, pesajes, peso promedio, cambio vs semana anterior y mantención de esa semana (orientativa; necesita ≥ 4 días completos y ≥ 3 pesajes).
+  - Probado con datos sintéticos (gasto real 2.500, come 2.200, ruido diario): estimó 2.520 ± 60, confianza alta.
+- Refleja lo que el cliente **anota** (si sub-registra, sale más baja), y eso igual sirve para fijar metas en la app.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

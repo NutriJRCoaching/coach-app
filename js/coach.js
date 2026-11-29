@@ -10,7 +10,7 @@ import { keyPhrases } from "./transcribe.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
-import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, planStr, setStr, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls } from "./data.js";
+import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, planStr, setStr, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported } from "./recorder.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
@@ -736,6 +736,7 @@ async function progView(c) {
     return rows ? `<div class="card prog-r"><div class="card-t">${esc(r.name)}</div><table class="tbl prog-t"><tr><th>Ejercicio</th><th></th><th>1ª vez <small>(sem. ${+wf.slice(1)})</small></th>${wp ? `<th>Sem. ${+wp.slice(1)}</th>` : ""}<th>Sem. ${+wl.slice(1)}</th><th>vs 1ª vez</th>${wp ? `<th>vs sem. ${+wp.slice(1)}</th>` : ""}</tr>${rows}</table></div>` : "";
   }).join("");
   return `${weightCard(days)}
+  ${maintCard(c, days, c.service !== "entrenamiento")}
   <div class="card"><div class="card-t">Progreso de entrenamiento</div><p class="small muted">Está en <b>Entrenamiento</b>: cada rutina muestra semana a semana lo indicado y lo hecho, y la columna “vs 1ª vez”.</p>
   <details><summary class="small">Ver el resumen por rutina aquí (1ª vez · semana anterior · última)</summary>${progCards ? `<div class="prog-grid">${progCards}</div>` : `<p class="muted">Sin entrenamientos registrados.</p>`}</details></div>
   <div class="card"><div class="row between"><div class="card-t">Fotos</div><div class="row gap">${["a", "b"].map((k) => `<select data-a-change="cmpSel" data-k="${k}">${weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`).join(" vs ")}</div></div>
@@ -1255,6 +1256,7 @@ async function stagesView(c) {
   <div class="chips">${Object.keys(PHASES).map((p) => `<button class="chip ${STB.brush === p ? "on" : ""}" style="${STB.brush === p ? `background:${phaseColor(p)};border-color:${phaseColor(p)}` : `box-shadow:inset 3px 0 0 ${phaseColor(p)}`}" data-a="stBrush" data-p="${esc(p)}">${p}</button>`).join("")}<button class="chip ${STB.brush === "" ? "on" : ""}" data-a="stBrush" data-p="">Borrar</button></div>
   <div class="st-cals"><div>${monthCal(c, { month: STB.month, nav: "stMonth", act: "stPaint", selWeek: now })}</div><div>${monthCal(c, { month: nextM(STB.month), act: "stPaint", selWeek: now })}</div></div></div>
   ${reqCard(c, kg)}
+  ${maintCard(c, await getDays(addDays(ymd(), -70), ymd(), c.id), true)}
   <div class="card scroll-x"><table class="tbl stt"><tr><th>Etapa</th><th>Semanas</th><th>Plan de alimentación y metas</th><th>Pasos</th><th>Cardio</th><th>Nota para el cliente</th></tr>
   ${st.map((x, i) => { const P = c.plans?.[x.phase], T = P?.targets || {}, soon = x.from - now;
     return `<tr><td><span class="dotc" style="background:${phaseColor(x.phase)}"></span><b>${esc(x.phase)}</b></td>
@@ -1293,6 +1295,36 @@ function reqCard(c, kg) {
 }
 act("reqF", async (el) => { const k = el.dataset.k, v = ["height", "bodyFat", "actFactor"].includes(k) ? num(el.value) : el.value; await db.set("clients/" + CW.cid, { [k]: v }); refresh(); });
 act("reqUse", async (el) => { await db.set("clients/" + CW.cid, { kcalMaint: +el.dataset.v }); const c = await getClient(CW.cid); await stStore(c, validSt(c)); toast("Mantención actualizada: las etapas se recalcularon"); });
+// ---------- Mantención real (v1.62): según cómo se mueve el peso con las calorías que anota (no fórmula)
+const MT = { w: 4 };
+const cm = (v, d = 1) => String(Math.round(v * 10 ** d) / 10 ** d).replace(".", ",");
+const sg = (v, d = 1, u = "") => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${cm(Math.abs(v), d)}${u}`);
+function maintCard(c, days, btn) {
+  const E = maintEstimate(c, days, MT.w), fem = c.sex === "F";
+  const confCls = { alta: "g", media: "y", baja: "r" }[E.conf] || "";
+  const set = +c.kcalMaint || null, diff = E.tdee && set ? E.tdee - set : null;
+  const why = [];
+  if (E.nW < 4 || E.wSpan < 7) why.push(`faltan pesajes (${E.nW} en la ventana; se necesitan al menos 4 repartidos en 7 días o más)`);
+  if (E.nK < 5) why.push(`faltan días con registro completo de comida (${E.nK})`);
+  const trend = E.slope == null ? "—" : `${sg(E.perWeek, 2, " kg")}/sem${E.pctWeek != null ? ` <span class="muted">(${sg(E.pctWeek, 2, " %")})</span>` : ""}`;
+  return `<div class="card"><div class="row between"><div class="card-t">Mantención real · según su peso y lo que come</div>
+    <label class="small row gap">Últimas <select data-a-change="mtW">${[2, 3, 4, 6, 8].map((n) => `<option value="${n}" ${MT.w === n ? "selected" : ""}>${n} semanas</option>`).join("")}</select></label></div>
+    <p class="muted small">${fmtDate(E.start)} – ${fmtDate(E.end)} (hasta ayer${E.start > addDays(E.end, -(MT.w * 7) + 1) ? ", desde que usa la app" : ""}). Calorías promedio − cambio de peso × ${KCAL_KG.toLocaleString("es-CL")} kcal/kg.</p>
+    ${E.tdee ? `<div class="req-out"><div><small>Mantención estimada</small><b>${E.tdee.toLocaleString("es-CL")} kcal</b>${E.pm ? `<small class="muted">entre ${(E.tdee - E.pm).toLocaleString("es-CL")} y ${(E.tdee + E.pm).toLocaleString("es-CL")}</small>` : ""}</div>
+      <div><small>Come en promedio</small><b>${r0(E.kAvg).toLocaleString("es-CL")} kcal</b><small class="muted">${E.nK} de ${E.nDays} días completos</small></div>
+      <div><small>Tendencia del peso</small><b>${trend}</b><small class="muted">${E.nW} pesajes</small></div>
+      <div><small>Confianza</small><b><span class="badge ${confCls}">${E.conf}</span></b></div>
+      ${btn && E.conf !== "baja" ? `<button class="btn primary" data-a="reqUse" data-v="${E.tdee}">Usar ${E.tdee.toLocaleString("es-CL")} kcal como mantención</button>` : ""}</div>
+      ${set ? `<p class="small">Mantención configurada: <b>${set.toLocaleString("es-CL")} kcal</b> → ${Math.abs(diff) < 100 ? "calza con lo real ✓" : `lo real es <b>${sg(diff, 0, " kcal")}</b> ${diff > 0 ? `(gasta más de lo que pensabas)` : `(gasta menos de lo que pensabas)`}`}</p>` : ""}
+      ${E.conf === "baja" ? `<p class="small muted">Confianza baja: tómalo como referencia. Mejora con más semanas, pesajes casi diarios y días completos de registro.</p>` : ""}`
+    : `<p class="muted small">Aún no se puede calcular: ${why.join(" y ") || "faltan datos"}.</p>`}
+    ${E.low ? `<p class="small muted">${E.low} día${E.low > 1 ? "s" : ""} con poco registro (bajo ${E.goal ? "la mitad de su meta" : "800 kcal"} y sin confirmar "está todo") no ${E.low > 1 ? "cuentan" : "cuenta"}.</p>` : ""}
+    <details${E.weeks.length ? "" : " hidden"}><summary class="small">Semana a semana</summary><div class="scroll-x"><table class="tbl"><tr><th>Semana</th><th>Días completos</th><th>Kcal promedio</th><th>Pesajes</th><th>Peso promedio</th><th>Cambio</th><th>Mantención esa semana</th></tr>
+    ${E.weeks.map((w) => `<tr><td><b>S${w.n}</b> <span class="muted small">${fmtDate(w.first)}–${fmtDate(w.last)}</span></td><td>${w.kOk}/${w.nd}</td><td>${w.kAvg != null ? r0(w.kAvg).toLocaleString("es-CL") : "—"}</td><td>${w.nW}</td><td>${w.wAvg != null ? cm(w.wAvg, 1) + " kg" : "—"}</td><td>${w.dW != null ? sg(w.dW, 2, " kg") : "—"}</td><td>${w.maint != null ? w.maint.toLocaleString("es-CL") : '<span class="muted">—</span>'}</td></tr>`).join("")}</table></div>
+    <p class="muted small">La de cada semana es orientativa (el peso de una semana se mueve mucho por agua, sal, carbohidratos${fem ? ", ciclo menstrual" : ""} y digestión). La estimada de arriba usa la tendencia de todos los pesajes de la ventana: es más confiable con 3–4 semanas o más.</p></details>
+    <p class="muted small">Ojo: refleja lo que <b>anota</b>. Si se le olvidan cosas, la mantención sale más baja que la real, pero sigue siendo la que sirve para fijarle metas en la app.</p></div>`;
+}
+act("mtW", (el) => { MT.w = +el.value; refresh(); });
 function stageCalc(c, x, kg, pctDef) {
   const m = +x.maint || +c.kcalMaint || +c.kcal || null; if (!m) return {};
   const pct = x.pct !== "" && x.pct != null ? +x.pct : pctDef(x.phase), kcal = Math.round(m * (1 + pct / 100));
