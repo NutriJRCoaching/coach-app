@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -630,7 +630,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Entrenamiento del check-in: las sesiones en otro gimnasio dicen "🏋️ Hecho en otro gimnasio · no se compara" (si se marcó en la pestaña Entrenamiento); **Ajustes para la semana N** plegados por rutina con la lista de `routineMods` (orden, ejercicios, series, reps, RIR).
 - **Tendencia de consumo sin colores inventados**: se quitó el texto de abajo y la meta fija por grupo; el color sale solo si Joaquín define lo ideal para ESE cliente (botón "⚙ Definir lo ideal": por grupo "al menos / como mucho" N×/sem → `client.freqGoals` = {grupo: [">"|"<", n]}). Motivo: ej. jamón de pavo (embutido) y azúcar están en el plan de Felipe.
 - Preanálisis: peso justo después de los números; agrega entrenos hechos en otro día y los de otro gimnasio.
-- Pendiente por confirmar con Joaquín: las escalas del check-in (ej. dolor articular, digestión) usan ideales propuestos por Claude (`IDEAL` en coach.js), no definidos por él.
+
+## v1.66.2 (30-nov) — Escalas del check-in revisadas con Joaquín
+- "Fuerza y rendimiento" usa la escala de la disposición: Muy baja · Baja · Normal · Alta · Muy alta (ideal Normal–Muy alta; pide "¿a qué lo asocias?" en Muy baja/Baja). Las respuestas antiguas (Muy malos…Muy buenos) se traducen al mostrarlas.
+- Confirmado por Joaquín: DOMS sin dolor/molestias leves = verde, adolorido = amarillo, muy adolorido e incapacitante = rojo; dolor articular nada = verde, leve = amarillo (precaución); energía en las sesiones OK. "Sueño vs la semana anterior" queda NEUTRO (depende de cómo fue la anterior). El resto de `IDEAL` sigue siendo propuesta de Claude: revisar con él si pide cambios.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

@@ -898,14 +898,19 @@ document.addEventListener("keydown", (e) => {
 // ---------- Check-in (v1.66, pedido de Joaquín): UNA sola página con todo lo de la semana, en el orden en que la revisa:
 // números de la semana → macros día a día (toca un día y ve lo que comió) → peso → entrenamiento → fotos → su check-in → preanálisis (solo para él).
 const SEC_COL = { "Entrenamiento": "#ef4444", "Nutrición": "#22c55e", "Encuesta de tendencia de consumo": "#eab308", "Digestión": "#f97316", "Recuperación, rendimiento y energía": "#a855f7", "Estrés y ánimo": "#3b82f6", "Sintomatología": "#ec4899", "Experiencia con la asesoría": "#14b8a6", "Consultas / dudas": "#94a3b8" };
-// Opción(es) ideales de cada escala: la elegida va en verde si es ideal, amarillo si está a un paso y rojo si está más lejos
-const IDEAL = { entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], suenoVs: [1, 2], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4] };
+// Opción(es) ideales de cada escala: la elegida va en verde si es ideal, amarillo si está a un paso y rojo si está más lejos.
+// v1.66.2 (Joaquín): fuerza como la disposición; DOMS sin dolor/molestias leves verde, adolorido amarillo, muy adolorido e incapacitante rojo;
+// articular nada verde, leve amarillo; sueño vs semana anterior NEUTRO (depende de cómo fue la anterior). Sin ideal = azul neutro.
+const IDEAL = { entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [2, 3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4] };
 const FOOD_COL = { "Frutas": "#f43f5e", "Verduras": "#22c55e", "Lácteos": "#e2e8f0", "Carne/Pollo/Cerdo": "#b45309", "Pescado/Mariscos": "#0ea5e9", "Legumbres": "#a16207", "Huevo": "#facc15", "Frutos secos": "#d97706", "Semillas": "#84cc16", "Ultraprocesados": "#a855f7", "Mayo/Mantequilla/Margarina": "#fde68a", "Azúcar de mesa": "#f9a8d4", "Embutidos": "#ef4444", "Alcohol": "#8b5cf6" };
 const freqN = (v) => (v === "Todos los días" ? 7 : parseInt(v, 10) || 0);
 function ciAnswers(ci, c) {
   const FG = c.freqGoals || {};
   const show = (v) => v != null && v !== "" && !(Array.isArray(v) && !v.length);
   const det = (k) => (ci[k + "Det"] ? `<div class="qdet">↳ ${esc(ci[k + "Det"])}</div>` : "");
+  // v1.66.2: "Fuerza y rendimiento" pasó a la escala de la disposición (Muy baja…Muy alta); las respuestas antiguas se traducen
+  const OLD_F = { "Muy malos": "Muy baja", "Malos": "Baja", "Regulares": "Normal", "Buenos": "Alta", "Muy buenos": "Muy alta" };
+  if (OLD_F[ci.fuerza]) ci = { ...ci, fuerza: OLD_F[ci.fuerza] };
   const scale = (k, label, opts) => { const i = opts.indexOf(ci[k]), id = IDEAL[k], dist = id && i >= 0 ? Math.min(...id.map((x) => Math.abs(x - i))) : null, col = dist == null ? "a" : dist === 0 ? "g" : dist === 1 ? "y" : "r";
     return `<div class="qs"><div class="ql">${esc(label)}</div><div class="scale">${opts.map((o, j) => `<span class="${j === i ? "on " + col : id?.includes(j) ? "id" : ""}">${esc(o)}</span>`).join("")}${i < 0 ? `<span class="on a">${esc(ci[k])}</span>` : ""}</div>${det(k)}</div>`; };
   const text = (k, label) => `<div class="qt"><div class="ql">${esc(label)}</div><div class="qa2">${esc(Array.isArray(ci[k]) ? ci[k].join(", ") : ci[k])}</div>${det(k)}</div>`;
