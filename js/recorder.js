@@ -5,6 +5,8 @@ import { act, toast, $, confirmBox } from "./ui.js";
 import { esc, LS } from "./util.js";
 
 let R = null; // grabación en curso
+// v1.67.5: si recargas o cierras la pestaña mientras grabas, Chrome pregunta antes ("¿Salir del sitio?")
+addEventListener("beforeunload", (e) => { if (R) { e.preventDefault(); e.returnValue = ""; } });
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Un "reloj" en un worker: sigue marcando aunque la pestaña quede en segundo plano (requestAnimationFrame se congela)

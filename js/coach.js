@@ -1057,6 +1057,7 @@ async function preanalysis(c0, w) {
 
 // Tu respuesta (antes pestaña Retroalimentación, v1.67 dentro de Check-in): videos enviados, respuesta del cliente, la grabación y lo que se publica
 async function fbBlock(c, w) {
+  await recRestore();
   const fb = c.feedback?.week === w.key ? c.feedback : (await db.get(`clients/${c.id}/feedbacks/${w.key}`)) || {};
   const ciW = await db.get(`clients/${c.id}/checkins/${w.key}`), goals = c.feedback?.week === w.key ? c.weeklyGoals || [] : ciW?.foco ? [ciW.foco] : c.weeklyGoals || [];
   const L = LASTREC?.cid === c.id && LASTREC.week === w.key ? LASTREC : null;
@@ -1094,6 +1095,14 @@ act("fbPoints", () => {
   const cur = $("#fbP").value.trim(); $("#fbP").value = (cur ? cur + "\n" : "") + pts.join("\n"); toast(`${pts.length} puntos agregados: revísalos y edítalos`);
 });
 let LASTREC = null;
+// v1.67.5: la grabación de la retro se guarda en el navegador (IndexedDB) apenas termina, así un recargar por accidente no la borra.
+// Se borra al publicar la retro o al descartarla. Una sola grabación guardada a la vez (la última).
+const recDB = () => new Promise((res, rej) => { const q = indexedDB.open("ima-rec", 1); q.onupgradeneeded = () => q.result.createObjectStore("r"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+async function recPut(v) { try { const d = await recDB(); await new Promise((res) => { const t = d.transaction("r", "readwrite"); v ? t.objectStore("r").put(v, "last") : t.objectStore("r").delete("last"); t.oncomplete = t.onerror = res; }); } catch (e) { console.warn("No se pudo guardar la grabación", e); } }
+async function recGet() { try { const d = await recDB(); return await new Promise((res) => { const q = d.transaction("r").objectStore("r").get("last"); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
+const recSave = () => { if (!LASTREC) return recPut(null); const { url, ...rest } = LASTREC; return recPut(rest); };
+let REC_LOADED = false;
+async function recRestore() { if (REC_LOADED) return; REC_LOADED = true; if (LASTREC) return; const r = await recGet(); if (r?.blob) LASTREC = { ...r, url: URL.createObjectURL(r.blob) }; }
 const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, "0")}`;
 function chaptersTxt(fb, L) {
   if (fb.chapters?.length) return fb.chapters.map((c) => `${mmss(c.s)} ${c.t}`).join("\n");
@@ -1114,12 +1123,13 @@ function replyCard(r) {
 act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.dataset.w}`, { seen: true }); resetAlerts(); refresh(); });
 act("recStart", async (el) => {
   const cid = CW.cid, week = el.dataset.w;
-  await startRecording({ guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
+  await startRecording({ guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
 });
 // ---------- Grabar en cualquier momento (no solo la retro semanal): ej. un video de bienvenida mostrando la app con "Ver como cliente".
 // Al terminar: subir a Drive y mandárselo al cliente (clients/{id}/videos: le aparece en el inicio hasta que lo vea y queda en Más → Videos de tu coach),
 // o solo copiar el link, o descargarlo.
 let FREEREC = null;
+addEventListener("beforeunload", (e) => { if (FREEREC) { e.preventDefault(); e.returnValue = ""; } }); // grabación libre aún sin mandar
 act("recFree", async (el) => {
   const cid = el.dataset.cid || S.preview?.cid || CW?.cid || null;
   await startRecording({ guideHtml: "", onDone: ({ blob, secs }) => { if (FREEREC?.url) URL.revokeObjectURL(FREEREC.url); FREEREC = { cid, blob, secs, url: URL.createObjectURL(blob) }; freeRecSheet(); } });
@@ -1159,12 +1169,12 @@ act("vidDelSent", async (el) => { if (!(await confirmBox("¿Quitar este video de
 act("frDown", () => { const a = document.createElement("a"); a.href = FREEREC.url; a.download = `Video ${ymd()}.webm`; a.click(); });
 act("frDiscard", async () => { if (!(await confirmBox("¿Descartar esta grabación?"))) return; URL.revokeObjectURL(FREEREC.url); FREEREC = null; closeSheet(); });
 act("recDownload", () => { if (!LASTREC) return; const a = document.createElement("a"); a.href = LASTREC.url; a.download = `Retro ${new Date().toISOString().slice(0, 10)}.webm`; a.click(); });
-act("recDiscard", async () => { if (!(await confirmBox("¿Descartar esta grabación?"))) return; URL.revokeObjectURL(LASTREC.url); LASTREC = null; refresh(); });
+act("recDiscard", async () => { if (!(await confirmBox("¿Descartar esta grabación?"))) return; URL.revokeObjectURL(LASTREC.url); LASTREC = null; recPut(null); refresh(); });
 act("recUpload", async (el) => {
   const c = await getClient(CW.cid); el.disabled = true;
   try {
     const link = await uploadToDrive(LASTREC.blob, `Retro ${c.name} · semana ${+LASTREC.week.slice(1)}.webm`, (p) => { const u = $("#upP"); if (u) u.textContent = `Subiendo… ${Math.round(p * 100)} %`; });
-    LASTREC.link = link; $("#fbV").value = link; toast("Video subido ✓ · ahora toca Publicar al cliente"); $("#upP").textContent = "Subido ✓ · el link quedó puesto abajo";
+    LASTREC.link = link; recSave(); $("#fbV").value = link; toast("Video subido ✓ · ahora toca Publicar al cliente"); $("#upP").textContent = "Subido ✓ · el link quedó puesto abajo";
   } catch (e) { toast("No se pudo subir: " + e.message); el.disabled = false; }
 });
 act("vidFile", async (el) => {
@@ -1192,6 +1202,7 @@ act("fbSave", async (el) => {
   await db.set(`clients/${CW.cid}/feedbacks/${fb.week}`, { ...fb, answered: true });
   resetAlerts();
   await db.set("clients/" + CW.cid, { feedback: fb, weeklyGoals: $("#fbG").value.split("\n").map((x) => x.trim()).filter(Boolean) });
+  if (L) recPut(null); // ya publicada: la copia guardada en el navegador ya no hace falta
   toast("Publicado ✓");
 });
 
