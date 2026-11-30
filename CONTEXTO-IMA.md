@@ -615,6 +615,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - "Cambios sin guardar" en las rutinas de Marian: resuelto en v1.39.0 (ya no existe el aviso; todo se guarda solo).
 
 PENDIENTE:
+00. (30-nov, revisar con Joaquín) **Mensaje de pasos poco motivante**: `stepsMsg(st, goal)` en client.js (sale al guardar pasos) solo mira lo que falta para la meta del día → a la 1:00 con 2.000 pasos dice "75 minutos caminando". Joaquín quiere algo más amigable: proponer otra caminata para llegar al menos a X %, y/o mirar la semana completa (si la semana va sobre la meta, no es terrible, pero igual sumar un poco). Propuesta conversada: considerar la hora (de noche no pedir caminar), promedio de la semana primero, caminatas de máx. 15–20 min con meta intermedia, y lo mismo en el push de pasos (reminders.mjs). Faltan sus definiciones: máximo de minutos, hora de corte, promedio vs total semanal.
 0. (30-nov) Llenar "Valor de cada pago ($)" en Datos de cada cliente para que el resumen del negocio calcule ingresos. Ideas por decidir: hábitos asignados (Joaquín no está seguro: no quiere recargar la app) y aviso cuando el peso no va donde dice la etapa (sin cambiar el plan solo).
 1. Verificar en el celular la primera semana de rotación (Marian/Gabriel): "Próximo" / "Sugerido" / "Opcional" y que el check-in del domingo 29 sea la semana 1.
 2. Vicente (ya tiene acceso desde 26-nov): falta armar el día con legumbres como opción propia y revisar los avisos de su plan (Alternativa 4: lípidos −9; porciones distintas a la pauta en Alt. 1–3).
