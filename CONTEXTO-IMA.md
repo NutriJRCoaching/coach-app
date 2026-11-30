@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -655,6 +655,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.67.2 (30-nov) — Acomodar la burbuja antes de grabar
 - Después de elegir qué compartir, la grabación ya NO parte sola: la barra muestra "Acomoda tu cámara…" con Espejo, Cámara, 🗑 Cancelar y **● Empezar** (`waitStart` / `recGo`). Recién al tocar Empezar corre la cuenta regresiva de 5 s. Lo mismo al ↺ Reiniciar.
+
+## v1.67.3 (30-nov) — Arreglo: la app no cargaba
+- En v1.67.1–1.67.2 un comentario en `countdown()` (recorder.js) se tragó el cierre `});` → error de sintaxis y la app quedaba en "Cargando…". OJO: `node --check` NO detectó el error; verificar siempre cargando la app en Chrome headless (modo demo) antes de publicar.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

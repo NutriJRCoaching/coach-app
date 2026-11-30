@@ -154,7 +154,7 @@ act("drawTog", () => { const c = $("#recdraw"); if (!c || !R) return; R.drawing 
 act("drawColor", (el) => { if (!R) return; R.color = el.dataset.c; R.drawing = true; $("#recdraw")?.classList.add("on"); bar(); });
 act("drawClear", () => R?.clearDraw?.());
 function countdown() {
-  return new Promise((res) => { const d = document.createElement("div"); d.className = "reccount"; document.body.appendChild(d); let n = 5; const tick = () => { if (!n) { d.remove(); return res(); } d.textContent = n--; setTimeout(tick, 1000); }; tick(); // v1.67.1: 5 s para alcanzar a acomodarte });
+  return new Promise((res) => { const d = document.createElement("div"); d.className = "reccount"; document.body.appendChild(d); let n = 5; const tick = () => { if (!n) { d.remove(); return res(); } d.textContent = n--; setTimeout(tick, 1000); }; tick(); }); // v1.67.1: 5 s para alcanzar a acomodarte
 }
 function cleanupUI(keepStage) { ["recbub", "recdraw", "recbar", ...(keepStage ? [] : ["recstage", "recguide"])].forEach((id) => document.getElementById(id)?.remove()); }
 function endUI() { cleanupUI(); document.body.classList.remove("rec-on", "rec-guide"); }
