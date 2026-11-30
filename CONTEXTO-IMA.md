@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -658,6 +658,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.67.3 (30-nov) — Arreglo: la app no cargaba
 - En v1.67.1–1.67.2 un comentario en `countdown()` (recorder.js) se tragó el cierre `});` → error de sintaxis y la app quedaba en "Cargando…". OJO: `node --check` NO detectó el error; verificar siempre cargando la app en Chrome headless (modo demo) antes de publicar.
+
+## v1.67.4 (30-nov) — Retro más simple tras grabar
+- Se quitó "Pasar a puntos clave" (a Joaquín le daba pega extra). La transcripción quedó plegada ("Transcripción automática… puede tener errores"): es el reconocimiento de voz de Chrome, se usa para los subtítulos y no es precisa. Subtítulos buenos y gratis: subir el video a YouTube como no listado (subtítulos automáticos de YouTube).
+- El link que deja "Subir a mi Drive" se guarda en `LASTREC.link` y se vuelve a poner en "Link del video" aunque la página se refresque (antes se perdía). Flujo: grabar → Subir a mi Drive → Publicar al cliente. OJO: recargar la página antes de subir pierde la grabación (está solo en memoria).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

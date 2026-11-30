@@ -1069,9 +1069,9 @@ async function fbBlock(c, w) {
   ${L ? `<div class="recout"><video src="${L.url}" controls></video><div><p class="small">Duración <b>${Math.floor(L.secs / 60)}:${String(L.secs % 60).padStart(2, "0")}</b> · ${(L.blob.size / 1048576).toFixed(1)} MB</p>
     ${driveReady() ? `<button class="btn primary block" data-a="recUpload">Subir a mi Drive y poner el link</button>` : `<p class="small"><span class="badge y">Falta conectar Google Drive</span> Mientras, descárgalo y súbelo tú (o pídeme que te guíe para conectarlo).</p>`}
     <button class="btn block" data-a="recDownload">Descargar video</button><button class="btn ghost block" data-a="recDiscard">Descartar</button><div id="upP" class="small muted"></div></div></div>
-    <label>Transcripción (lo que dijiste)<textarea id="fbTr" rows="5">${esc(L.transcript || "")}</textarea></label><button class="btn small" data-a="trPoints">Pasar a puntos clave</button>` : ""}</div>`;
+    <details class="small"><summary class="muted">Transcripción automática (de Chrome; se usa para los subtítulos y puede tener errores)</summary><textarea id="fbTr" rows="5">${esc(L.transcript || "")}</textarea></details>` : ""}</div>`;
   return `${rec}<div class="card coach-only"><div class="card-t">Publicar tu retro · Semana ${w.n}</div><p class="muted small">Le aparece en el inicio como “Tu coach respondió tu check-in” durante 9 días.</p>
-  <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(fb.videoUrl || "")}"></label>
+  <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(fb.videoUrl || L?.link || "")}"></label>
   <label>Resumen del video (opcional, uno por línea · el cliente lo ve debajo del video)<textarea id="fbP" rows="5">${esc((fb.points || []).join("\n"))}</textarea></label>
   <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(chaptersTxt(fb, L))}</textarea></label>
   <label>Mensaje tuyo (opcional · aparece arriba en su Progreso)<textarea id="fbT" rows="4">${esc(fb.text || "")}</textarea></label>
@@ -1164,7 +1164,7 @@ act("recUpload", async (el) => {
   const c = await getClient(CW.cid); el.disabled = true;
   try {
     const link = await uploadToDrive(LASTREC.blob, `Retro ${c.name} · semana ${+LASTREC.week.slice(1)}.webm`, (p) => { const u = $("#upP"); if (u) u.textContent = `Subiendo… ${Math.round(p * 100)} %`; });
-    $("#fbV").value = link; toast("Video subido ✓ · revisa y publica"); $("#upP").textContent = "Subido ✓ · el link quedó puesto abajo";
+    LASTREC.link = link; $("#fbV").value = link; toast("Video subido ✓ · ahora toca Publicar al cliente"); $("#upP").textContent = "Subido ✓ · el link quedó puesto abajo";
   } catch (e) { toast("No se pudo subir: " + e.message); el.disabled = false; }
 });
 act("vidFile", async (el) => {
