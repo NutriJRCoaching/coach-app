@@ -38,10 +38,11 @@ export async function openFeedbackPlayer(fb) {
   const sp = +LS.get("fbSpeed") || 1;
   let video = "";
   if (isFile(u)) {
-    const track = fb.cues?.length ? `<track kind="subtitles" srclang="es" label="Español" src="${URL.createObjectURL(new Blob([vtt(fb.cues)], { type: "text/vtt" }))}" ${LS.get("fbCC") === "0" ? "" : "default"}>` : "";
+    // v1.67.6 (Joaquín): subtítulos apagados de partida; el cliente los prende con "CC" (y queda recordado en su celular)
+    const track = fb.cues?.length ? `<track kind="subtitles" srclang="es" label="Español" src="${URL.createObjectURL(new Blob([vtt(fb.cues)], { type: "text/vtt" }))}" ${LS.get("fbCC") === "1" ? "default" : ""}>` : "";
     video = `<div class="fbplayer"><video id="fbVid" src="${esc(u)}" controls playsinline preload="metadata" crossorigin="anonymous">${track}</video>
     <div class="fbctl"><span class="muted small">Velocidad</span>${SPEEDS.map((x) => `<button class="chip ${x === sp ? "on" : ""}" data-a="fbSpeed" data-v="${x}">${String(x).replace(".", ",")}x</button>`).join("")}
-    ${fb.cues?.length ? `<button class="chip ${LS.get("fbCC") === "0" ? "" : "on"}" data-a="fbCC">CC Subtítulos</button>` : ""}</div>
+    ${fb.cues?.length ? `<button class="chip ${LS.get("fbCC") === "1" ? "on" : ""}" data-a="fbCC">CC Subtítulos</button>` : ""}</div>
     ${fb.chapters?.length ? `<div class="fbch">${fb.chapters.map((c) => `<button data-a="fbJump" data-s="${c.s}"><b>${mmss(c.s)}</b> ${esc(c.t)}</button>`).join("")}</div>` : ""}</div>`;
   } else if (emb) {
     video = `<div class="video"><iframe src="${emb}" allowfullscreen allow="autoplay; fullscreen"></iframe></div>
