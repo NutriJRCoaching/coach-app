@@ -572,7 +572,7 @@ export const CHECKIN = [
     ["otroDeporte", "¿Hiciste otro deporte o actividad física aparte de lo planificado?", ["No", "Sí"], why(["Sí"], "¿Cuál y cuánto?")],
     ["entGeneral", "¿Cómo estuvieron los entrenamientos en general?", ["Muy malos", "Malos", "Regulares", "Buenos", "Muy buenos"], why(["Muy malos", "Malos", "Regulares"])],
     ["motivEnt", "Disposición a entrenar / motivación", ["Muy baja", "Baja", "Normal", "Alta", "Muy alta"], why(["Muy baja", "Baja"])],
-    ["fuerza", "Fuerza y rendimiento", ["Muy malos", "Malos", "Regulares", "Buenos", "Muy buenos"], why(["Muy malos", "Malos"], "¿A qué lo asocias?")],
+    ["fuerza", "Fuerza y rendimiento", ["Muy baja", "Baja", "Normal", "Alta", "Muy alta"], why(["Muy baja", "Baja"], "¿A qué lo asocias?")],
     ["doms", "DOMS / dolor muscular post entrenamiento", ["Sin dolor", "Molestias leves", "Adolorido", "Muy adolorido", "Dolor incapacitante"]],
     ["articular", "¿Hubo dolor articular durante los entrenamientos?", ["Nada", "Leve", "Moderado", "Alto"], why(["Leve", "Moderado", "Alto"], "¿Dónde y en qué ejercicio?")],
     ["confianza", "¿Qué ejercicio sientes que ya dominas y harías bien sin mí? ¿Y en cuál todavía no te sientes seguro?", "text"],
