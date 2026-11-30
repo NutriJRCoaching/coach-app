@@ -85,11 +85,15 @@ export async function startRecording({ onDone, guideHtml }) {
     sr.onend = () => { if (R && R.rec.state === "recording") try { sr.start(); } catch {} };
     try { sr.start(); R.sr = sr; } catch {}
   }
-  drawLayer(); bar();
-  await countdown();
+  drawLayer();
+  if (!(await waitStart())) return; // v1.67.2: acomoda la burbuja tranquilo y parte cuando quieras
+  await countdown(); if (!R) return;
   rec.start(1000); R.t0 = Date.now(); R.started = true;
   bar();
 }
+// Antes de la cuenta regresiva: la burbuja se puede mover y agrandar; la grabación parte al tocar "● Empezar"
+function waitStart() { return new Promise((res) => { if (!R) return res(false); R.waiting = res; bar(); }); }
+act("recGo", () => { if (!R?.waiting) return; const f = R.waiting; R.waiting = null; bar(); f(true); });
 
 // ---------- Burbuja con tu cara: se ve mientras grabas, se arrastra, se agranda o achica libremente (esquina o rueda del mouse)
 const clampSize = (n) => Math.max(90, Math.min(460, Math.round(n)));
@@ -164,6 +168,11 @@ function bar() {
   const secs = () => ((R.pausedAt || (R.started ? Date.now() : R.t0)) - R.t0 - R.paused) / 1000;
   const C = [["#ef4444", "Rojo"], ["#ffffff", "Blanco"], ["rgba(250,204,21,.45)", "Destacador"]];
   const guide = !!$("#recguide"), gOn = document.body.classList.contains("rec-guide");
+  if (R.waiting) { b.innerHTML = `<span class="rwait">Acomoda tu cámara: arrástrala o agrándala desde la esquina (o con la rueda del mouse)</span>
+    <button class="rb ${R.mirror !== false ? "on" : ""}" data-a="bubMirror" title="Cámara en espejo">⇋<small>Espejo</small></button>
+    <button class="rb ${R.camOff ? "on" : ""}" data-a="bubHide" title="Ocultar cámara">${R.camOff ? "🙈" : "📷"}<small>Cámara</small></button>
+    <span class="grow"></span><button class="rb" data-a="recCancel" title="Cancelar">🗑<small>Cancelar</small></button>
+    <button class="rb go" data-a="recGo" title="Parte la cuenta regresiva de 5 s">●<small>Empezar</small></button>`; return; }
   b.innerHTML = `<span class="rdot ${R.pausedAt ? "p" : ""}"></span><b id="recT">${fmt(secs())}</b>
     <button class="rb big" data-a="recPause" title="${R.pausedAt ? "Seguir" : "Pausar"}">${R.pausedAt ? "▶" : "❚❚"}<small>${R.pausedAt ? "Seguir" : "Pausa"}</small></button>
     <button class="rb" data-a="recMark" title="Marcar un capítulo">🔖<small>Capítulo</small></button>
@@ -197,7 +206,8 @@ act("recRestart", async () => {
   killRec(R);
   const rec = new MediaRecorder(R.out, R.opts); R.chunks = []; rec.ondataavailable = (e) => e.data.size && R.chunks.push(e.data);
   Object.assign(R, { rec, transcript: "", interim: "", cues: [], marks: [], uStart: null, paused: 0, pausedAt: 0, started: false });
-  R.clearDraw?.(); bar();
+  R.clearDraw?.();
+  if (!(await waitStart())) return;
   await countdown(); if (!R) return;
   rec.start(1000); R.t0 = Date.now(); R.started = true; bar();
   try { R.sr?.start(); } catch {}
@@ -205,7 +215,7 @@ act("recRestart", async () => {
 act("recCancel", async () => {
   if (!R) return;
   if (!(await confirmBox("¿Descartar esta grabación? No se guarda nada.", "Descartar"))) return;
-  const r = R; if (!r) return; R = null;
+  const r = R; if (!r) return; R = null; r.waiting?.(false);
   killRec(r); r.stopAll(); clearInterval(r.iv); try { r.sr?.stop(); } catch {} endUI(); toast("Grabación descartada");
 });
 export function stopRecording() {

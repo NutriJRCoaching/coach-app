@@ -897,3 +897,4 @@ body.rec-on #pvov { left: 86px; } body.rec-on.rec-guide #pvov { right: 360px; }
 .ciadj { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; } .adjd { margin: 4px 0; } .adjd > summary { cursor: pointer; } .adjd ul { margin: 4px 0 6px; padding-left: 20px; }
 .freq .fr { grid-template-columns: minmax(130px, 1.3fr) 1fr 92px auto; } .freq .fv { color: var(--txt); } .fged { display: flex; gap: 4px; } .fged select { width: auto; padding: 3px 6px; font-size: 12px; }
 body.rec-on .sheet-bg { z-index: 500; } /* confirmaciones encima del grabador (v1.67.1) */
+.recbar .rwait { font-size: 10.5px; line-height: 1.3; color: #d4d4d8; text-align: center; padding: 4px 2px 8px; } .recbar .rb.go { background: var(--g); color: #fff; font-weight: 800; } .recbar .rb.go small { color: #fff; }
