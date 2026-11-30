@@ -3,7 +3,7 @@ import { CONFIG } from "./config.js";
 import { db, DEMO } from "./db.js";
 import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promptBox, notify, $, $$ } from "./ui.js";
-import { diffDays } from "./util.js";
+import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar } from "./train.js";
@@ -1114,6 +1114,7 @@ const toMin = (t) => { const [h, m] = String(t || "0:0").split(":").map(Number);
 // Al entrar un día nuevo: 1) pide los pasos de ayer si faltan  2) muestra cómo te fue ayer
 async function askYesterdaySteps() {
   if (S.preview) return; // el coach mirando la app de un cliente
+  if (!dayStarted()) return; // lo de ayer se pregunta recién desde las 6:00 (de madrugada todavía puede estar anotando)
   const today = ymd(), k = "ystep:" + today;
   if (LS.get(k) || !S.cid || document.querySelector(".sheet-bg")) return;
   LS.set(k, "1");

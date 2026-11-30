@@ -1,11 +1,11 @@
 // Utilidades generales
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const pad = (n) => String(n).padStart(2, "0");
-// v1.61: el "día de la app" parte a las 6:00, no a medianoche. Entre 00:00 y 05:59 sigue siendo el día anterior
-// (si alguien anota algo a las 00:30, cuenta para el día que está terminando; el resumen de ayer y los pendientes del
-// día nuevo recién aparecen a las 6). Solo aplica a ymd() sin argumento; con una fecha explícita es la fecha tal cual.
+// v1.62.1: "hoy" es el día real del calendario (a las 00:30 del lunes ya es lunes). DAY_START_H solo atrasa hasta las 6:00
+// lo que pregunta por AYER al abrir la app (pasos de ayer, "¿Anotaste todo lo de ayer?" e informe de ayer): ver dayStarted().
 export const DAY_START_H = 6;
-export const ymd = (d) => { if (!d) { d = new Date(); if (d.getHours() < DAY_START_H) d = new Date(d.getTime() - DAY_START_H * 3600e3); } return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+export const dayStarted = (d = new Date()) => d.getHours() >= DAY_START_H;
+export const ymd = (d) => { d = d || new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 export const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
 export const diffDays = (a, b) => Math.round((parseYmd(a) - parseYmd(b)) / 864e5);

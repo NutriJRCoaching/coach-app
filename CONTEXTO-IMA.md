@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.65.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.65.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -572,7 +572,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Panel → Alimentación → "🛠 Completar macros faltantes" (`fixOpen` / `fixGo` en coach.js): revisa 120 días, lista cada alimento con kcal y sin macros (`noMacros`: macros < 50 % de las kcal), lo empareja con el más parecido de `REAL_FOODS` (`bestFood`: palabras en común ≥ 0,4, sinónimos strip/tira, pop corn, twister→wrap, nuggets, alitas; si el nombre dice "kfc" busca solo entre KFC) y, **manteniendo las kcal anotadas**, le asigna los macros en la proporción de ese alimento (= gramos estimados por kcal). Vista previa con casillas antes de guardar; el ítem queda `per100:false` con `fixedFrom` y `fixedAt`.
 - Base: se agregaron de kfc.cl (fuente `k2`) KFC Pop Corn, Strips, Alas y Nuggets (el PDF de España no los trae).
 
-## v1.61.0 (28-nov) — El día de la app parte a las 6:00
+## v1.61.0 (28-nov) — El día de la app parte a las 6:00 (REVERTIDO en v1.65.1)
 - `ymd()` sin argumento (util.js, `DAY_START_H = 6`): entre 00:00 y 05:59 devuelve el día anterior. Así lo que se anota de madrugada cuenta para el día que termina, y el "¿Anotaste todo lo de ayer?", el informe de ayer, los pasos de ayer y los pendientes del día nuevo recién aparecen desde las 6. Con fecha explícita (`ymd(date)`, `addDays`) no cambia nada. Aplica a toda la app (cliente y panel; una sesión empezada a la 1:00 queda con la fecha del día anterior). El reloj de avisos del servidor (reminders.mjs) sigue usando la fecha real.
 
 ## v1.62.0 (29-nov) — Mantención real según el peso y lo que come (pedido de Joaquín)
@@ -605,6 +605,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Aviso a clientes** (panel → Clientes → "📣 Aviso a clientes"): `library/announcements` = {items: [{id, text, svc: [completa|entrenamiento|nutricion], from, until, push, at}]}. Al cliente le sale "📣 Mensaje de tu coach" arriba en el inicio entre esas fechas si su servicio está marcado; lo cierra con ✕ (localStorage `ima-ann-{id}`). Con push: `scripts/reminders.mjs` manda una notificación por cliente entre 9:00 y 21:00 (registro en `clients/{id}/settings/annlog`). Se borran solos de la lista los terminados hace más de 60 días.
 - **Resumen del negocio** (panel → Clientes, plegado `bizCard`): activos por servicio (sin ejemplos ni los que ya terminaron `endDate`), usan la app, nuevos del mes y los que terminan en 14 días, **ingreso mensual estimado** (Σ `fee` × 30 / `payEvery`), cobrado este mes (`payLog` del mes), por cobrar este mes y vencidos, renovaron (≥ 2 pagos registrados). Campo nuevo en Datos: **"Valor de cada pago ($)"** (`client.fee`). "✓ Pagó" ahora agrega `{due, at, amount}` a `client.payLog` (solo hay historial desde v1.65).
 - Sin probar en navegador (el entorno de esta sesión no dejó levantar la app de prueba): revisado el código y la sintaxis.
+
+## v1.65.1 (30-nov) — "Hoy" vuelve a ser el día real (corrección de Joaquín)
+- Se revirtió v1.61: a la 1:07 del lunes la app decía "Estás registrando el lunes 30 (futuro) · Volver a hoy" porque contaba el día desde las 6:00. Joaquín: ya es lunes; la espera hasta las 6 era **solo para el mensaje sobre el día anterior**.
+- `ymd()` = fecha real otra vez. `dayStarted()` en util.js (hora ≥ `DAY_START_H` = 6): `askYesterdaySteps` (pasos de ayer → "¿Anotaste todo lo de ayer?" → informe de ayer) no se abre antes de las 6:00 y no marca la clave del día, así sale al abrir la app después de las 6. Lo anotado de madrugada cuenta para el día real.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
