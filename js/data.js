@@ -765,7 +765,7 @@ export function routineBlock(routine, sessions) {
   });
   return { weeks, exs, byWeek };
 }
-export const planStr = (tg) => (tg?.length ? `${tg.length}×${[...new Set(tg.map((t) => t.reps || "–"))].join("/")}${tg.some((t) => t.rir !== "" && t.rir != null) ? ` @${[...new Set(tg.map((t) => t.rir))].join("/")}` : ""}` : "");
+export const planStr = (tg) => (tg?.length ? `${tg.length}×${[...new Set(tg.map((t) => t.reps || "–"))].join("/")}${tg.some((t) => t.rir !== "" && t.rir != null) ? ` RIR ${[...new Set(tg.map((t) => (t.rir === "F" ? "Fallo" : t.rir === "" || t.rir == null ? "–" : t.rir)))].join("/")}` : ""}` : "");
 export const setStr = (y) => (y ? `${y.w || "–"}×${y.r || "–"}${y.w2 !== undefined ? ` | ${y.w2 || "–"}×${y.r2 || "–"}` : ""}` : "–");
 
 // ---------- Mantención real (v1.62): cuánto gasta de verdad según cómo se mueve su peso con lo que anota que come.
