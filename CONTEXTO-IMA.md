@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -661,7 +661,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.67.4 (30-nov) — Retro más simple tras grabar
 - Se quitó "Pasar a puntos clave" (a Joaquín le daba pega extra). La transcripción quedó plegada ("Transcripción automática… puede tener errores"): es el reconocimiento de voz de Chrome, se usa para los subtítulos y no es precisa. Subtítulos buenos y gratis: subir el video a YouTube como no listado (subtítulos automáticos de YouTube).
-- El link que deja "Subir a mi Drive" se guarda en `LASTREC.link` y se vuelve a poner en "Link del video" aunque la página se refresque (antes se perdía). Flujo: grabar → Subir a mi Drive → Publicar al cliente. OJO: recargar la página antes de subir pierde la grabación (está solo en memoria).
+- El link que deja "Subir a mi Drive" se guarda en `LASTREC.link` y se vuelve a poner en "Link del video" aunque la página se refresque (antes se perdía). Flujo: grabar → Subir a mi Drive → Publicar al cliente.
+
+## v1.67.5 (30-nov) — La grabación no se pierde al recargar
+- La última grabación de retro se guarda en IndexedDB del navegador (`ima-rec`, clave `last`: cid, week, blob, secs, transcript, cues, marks, link) apenas termina (`recSave`), y se recupera al abrir el Check-in (`recRestore`). Se borra al publicar o al descartar. Probado en modo demo (recargar → vuelve el video y el link).
+- Mientras grabas (recorder.js) o con una grabación libre sin mandar (`FREEREC`), Chrome pregunta antes de recargar/cerrar la pestaña.
+- Subtítulos: los videos de Drive se ven en el reproductor propio (con `driveKey`), así que al publicar con la grabación recién hecha van los subtítulos de la transcripción de Chrome (el cliente los apaga con "CC"). Calidad limitada.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
