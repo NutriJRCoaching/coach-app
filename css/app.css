@@ -891,3 +891,8 @@ body.rec-on .coach-only { display: none !important; }
 .wsadd { align-items: center; } .wsadd select { width: auto; }
 /* Fotos a pantalla completa mientras grabas: dentro del escenario (sin quedar bajo los botones ni el guion) */
 body.rec-on #pvov { left: 86px; } body.rec-on.rec-guide #pvov { right: 360px; }
+/* v1.66.1 */
+.tl tr.trrow td { line-height: 1.5; } details.wdet { margin-top: 10px; } details.wdet > summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--acc); padding: 6px 0; } details.wdet .card { margin: 6px 0 0; }
+.cit.og { border: 1px dashed var(--line); } .ogtag { color: var(--b); font-weight: 700; margin: 2px 0; }
+.ciadj { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; } .adjd { margin: 4px 0; } .adjd > summary { cursor: pointer; } .adjd ul { margin: 4px 0 6px; padding-left: 20px; }
+.freq .fr { grid-template-columns: minmax(130px, 1.3fr) 1fr 92px auto; } .freq .fv { color: var(--txt); } .fged { display: flex; gap: 4px; } .fged select { width: auto; padding: 3px 6px; font-size: 12px; }
