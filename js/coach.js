@@ -216,9 +216,15 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
   const R = w.days.map((d) => { const x = days[d] || {}; return { d, x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
   const pR = prevW.days.map((d) => { const x = pdays[d] || {}; return { x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
   const agg = (dd, f) => avg(dd.map(f).filter((v) => v != null && v !== 0));
-  const cmp = (a, b, dec = 1, neutral) => a == null || b == null ? "" : `<small class="${neutral ? "muted" : a - b > 0 ? "g" : "r"}">${a - b > 0 ? "+" : ""}${dec ? r1(a - b) : r0(a - b)}</small>`;
+  const cmp = (a, b, dec = 1, neutral) => a == null || b == null ? "" : `<small class="${neutral || Math.abs(a - b) < 0.05 ? "muted" : a - b > 0 ? "g" : "r"}">${Math.abs(a - b) < 0.05 ? "=" : (a - b > 0 ? "+" : "") + (dec ? r1(a - b) : r0(a - b))}</small>`;
   const cell = (k, v, goal, fmt = r0) => v == null || v === 0 ? `<td class="muted">—</td>` : `<td class="${judge(k, v, goal, ph)}">${fmt(v)}</td>`;
   const num = ([k, l, f, goal, fmt]) => { const a = agg(R, f), pa = agg(pR, f); return `<tr><td><b>${l}</b></td>${R.map((r) => cell(k, f(r), goal, fmt)).join("")}<td class="${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b></td><td class="muted">${goal ? fmt(goal) : ""}</td><td>${cmp(a, pa, ["weight", "wcorr", "sleep"].includes(k), k === "weight" || k === "wcorr")}</td></tr>`; };
+  // v1.66.3: el cardio es semanal y se define en UN solo lugar (Entrenamiento → Configuración, c.cardio): veces × minutos y días sugeridos.
+  // Cada día: minutos hechos; un día sugerido que pasó sin cardio sale en rojo. Promedio → total de la semana; objetivo → lo indicado.
+  const cardioRow = () => { const C = c.cardio || {}, sug = (C.days || []).map(Number), today = ymd(), per = +C.perWeek || 0, mins = +C.minutes || 0;
+    const n = R.filter((r) => r.cardio).length, tot = sum(R, (r) => r.cardio), pn = pR.filter((r) => r.cardio).length;
+    const cl = (r) => { const sd = sug.includes(new Date(r.d + "T12:00").getDay()); if (r.cardio) return `<td class="${sd || !sug.length ? "okc" : ""}">${r0(r.cardio)}</td>`; return sd ? (r.d < today ? `<td class="hic small">✗ sugerido</td>` : `<td class="muted small">sugerido</td>`) : `<td class="muted">—</td>`; };
+    return `<tr><td><b>Cardio (min)</b></td>${R.map(cl).join("")}<td class="${per ? (n >= per ? "okc" : n ? "lowc" : "hic") : ""}"><b>${n ? `${n}× · ${r0(tot)} min` : "—"}</b></td><td class="muted">${per ? `${per}×${mins ? ` ${mins} min` : ""}` : ""}</td><td>${cmp(n, pn, 0, true)}</td></tr>`; };
   const sub = (l, f) => `<tr class="subrow"><td>${l}</td>${R.map((r) => `<td class="small">${f(r)}</td>`).join("")}<td colspan="3"></td></tr>`;
   const sep = (t) => `<tr class="secrow"><td colspan="${R.length + 4}">${t}</td></tr>`;
   // v1.66.1: fila de entrenamiento — qué rutina tocaba cada día y si la hizo ESE día (verde), otro día (amarillo) o no la hizo (rojo)
@@ -236,7 +242,7 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
   ${trainRow}${sep("Peso")}${num(["weight", "Peso (kg)", (r) => r.x.weight, null, r1])}${num(["wcorr", "Peso corregido (kg)", (r) => weightCorr(r.x), null, r1])}
   ${sub("Pesaje", (r) => r.x.weight ? `${r.x.weightFast === false ? '<span class="r">sin ayuno</span>' : '<span class="g">ayunas</span>'}${r.x.weightBath === false ? '<br><span class="y">sin baño</span>' : ""}` : "—")}
   ${sep("Alimentación")}${[["kcal", "Calorías", (r) => r.t.kcal, c.kcal, r0], ["cho", "CHO (g)", (r) => r.t.cho, c.cho, r0], ["fat", "Lípidos (g)", (r) => r.t.fat, c.fat, r0], ["prot", "Proteína (g)", (r) => r.t.prot, c.prot, r0]].map(num).join("")}
-  ${sep("Actividad")}${num(["steps", "Pasos", (r) => r.x.steps, c.steps, (v) => r0(v).toLocaleString("es-CL")])}${num(["cardio", "Cardio (min)", (r) => r.cardio, null, r0])}
+  ${sep("Actividad")}${num(["steps", "Pasos", (r) => r.x.steps, c.steps, (v) => r0(v).toLocaleString("es-CL")])}${cardioRow()}
   ${sep("Hidratación y descanso")}${num(["water", "Agua (ml)", (r) => r.water, c.water, r0])}${num(["sleep", "Sueño (h)", (r) => r.sl, c.sleep, r1])}
   ${sub("Calidad sueño", (r) => r.x.sleep?.quality || "—")}${sub("Cafeína PM (día anterior)", (r) => (r.x.cafPM == null ? "—" : r.x.cafPM ? '<span class="y">Sí</span>' : '<span class="g">No</span>'))}
   </table><div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span><span class="muted">Pasarse en pasos, agua, sueño o proteína no se marca como malo. Peso corregido = si se pesó sin ir al baño, se restan ${STOOL_KG * 1000} g (una deposición promedio).${plan ? " 🏋️ = otro gimnasio." : ""}</span></div>${extra}</div>`;
@@ -413,6 +419,7 @@ async function routinesView(c) {
   ${ed ? blockGrid(c, ed, sessions, rv) + `<details class="card-d" ${RE.openDetail ? "open" : ""}><summary class="card-t" data-a="rDetail">Ejercicios de ${esc(ed.name)}: agregar, quitar u ordenar · video, tips, tempo, descanso y reemplazos</summary>${routineEditor(ed, lib)}</details>` : `<p class="muted">Crea la primera rutina.</p>`}
   </section>
   <section class="tsec cfg"><details class="card-d" ${RE?.openCfg ? "open" : ""}><summary class="card-t" data-a="rCfg"><span class="tnum">3</span> Configuración: ${isRotation(c) ? "rotación de rutinas" : "calendario semanal (qué rutina toca cada día)"} y cardio</summary>  <div>${schedCfg(c, routines, sessions, sched)}
+  <label class="small restdef">Descanso entre series por defecto (s) — si un ejercicio no tiene el suyo<input type="number" min="0" value="${c.rest || ""}" placeholder="180" data-a-change="restSet" style="width:90px"></label>
   <div class="cardio-ed"><div class="card-t">Cardio</div><div class="cardio-row"><label class="cw-n">Veces/semana<input type="number" min="0" value="${c.cardio?.perWeek || ""}" data-a-change="cardioSet" data-k="perWeek"></label><label class="grow">Tipo<input value="${esc(c.cardio?.type || "")}" data-a-change="cardioSet" data-k="type" placeholder="Ej: Intervalos en bicicleta estática"></label><label class="cw-n">Minutos<input type="number" value="${c.cardio?.minutes || ""}" data-a-change="cardioSet" data-k="minutes"></label><label class="cw-m">Intensidad<input value="${esc(c.cardio?.intensity || "")}" data-a-change="cardioSet" data-k="intensity" placeholder="7–8/10"></label></div>
   <label>Descripción (la ve completa al tocar Cardio)<textarea rows="4" data-a-change="cardioSet" data-k="desc" placeholder="Ej: 1 min de entrada en calor suave. Luego 4 rondas de 30 s intenso (8/10) + 60 s suave. Al terminar, 1 min de vuelta a la calma.">${esc(c.cardio?.desc || "")}</textarea></label></div>
   <div class="row gap small">Días sugeridos de cardio: ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="ck"><input type="checkbox" ${(c.cardio?.days || []).includes(d) ? "checked" : ""} data-a-change="cardioDay" data-d="${d}">${DAYS[d].slice(0, 3)}</label>`).join("")}</div></div>
@@ -475,6 +482,7 @@ act("wsAdd", ACTS_WSADD);
 act("wsSet", async (el) => { const c = await getClient(CW.cid), W = c.weekSched?.[el.dataset.w] || {}; await db.set("clients/" + CW.cid, { weekSched: { ...(c.weekSched || {}), [el.dataset.w]: { ...W, [el.dataset.d]: el.value || null } } }); resetAlerts(); toast("Guardado (solo esa semana)"); });
 act("wsDel", async (el) => { const c = await getClient(CW.cid), W = { ...(c.weekSched || {}) }; W[el.dataset.w] = null; await db.set("clients/" + CW.cid, { weekSched: W }); resetAlerts(); toast("Vuelve el calendario de siempre"); refresh(); });
 act("schedSet", async (el) => { const c = await getClient(CW.cid); await db.set("clients/" + CW.cid, { schedule: { ...(c.schedule || {}), [el.dataset.d]: el.value || null } }); toast("Calendario guardado"); });
+act("restSet", async (el) => { await db.set("clients/" + CW.cid, { rest: num(el.value) || null }); toast("Guardado"); });
 act("cardioSet", async (el) => { const c = await getClient(CW.cid); await db.set("clients/" + CW.cid, { cardio: { ...(c.cardio || {}), [el.dataset.k]: el.type === "number" ? num(el.value) : el.value } }); toast("Guardado"); });
 act("cardioDay", async (el) => { const c = await getClient(CW.cid); const s = new Set(c.cardio?.days || []); el.checked ? s.add(+el.dataset.d) : s.delete(+el.dataset.d); await db.set("clients/" + CW.cid, { cardio: { ...(c.cardio || {}), days: [...s] } }); });
 act("rEdit", async (el) => { const r = await db.get(`clients/${CW.cid}/routines/${el.dataset.id}`); RE = { cid: CW.cid, r: JSON.parse(JSON.stringify({ id: el.dataset.id, ...r })), orig: JSON.stringify(r.exercises || []), origNote: r.note || "" }; refresh(); });
@@ -845,26 +853,8 @@ async function progView(c) {
   const meas = (await db.list(`clients/${c.id}/measures`)).sort((a, b) => a.id.localeCompare(b.id));
   const equip = (await db.list(`clients/${c.id}/photos`)).filter((p) => p.kind === "equipo");
   const sess = (await getSessions(c.id)).filter((x) => x.status === "fin").sort((a, b) => a.startedAt - b.startedAt);
-  // Progreso por rutina (20-nov): cada ejercicio de cada rutina, serie 1 y serie 2: primera vez · semana anterior · esta semana
-  const routines = await getRoutines(c.id);
-  const dd = (a, b, u) => { if (a == null || b == null || a === "" || b === "") return ""; const d = r1((+a || 0) - (+b || 0)); return d ? `<b class="${d > 0 ? "g" : "r"}">${d > 0 ? "+" : ""}${String(d).replace(".", ",")}${u}</b>` : '<span class="muted">=</span>'; };
-  const cellS = (y) => (y ? `${y.w || "–"}×${y.r || "–"}${y.w2 !== undefined ? `<small class="muted"> | ${y.w2 || "–"}×${y.r2 || "–"}</small>` : ""}` : '<span class="muted">—</span>');
-  const progCards = routines.map((r) => {
-    const B = routineBlock(r, sess); if (!B.weeks.length) return "";
-    const W = B.weeks, wf = W[0], wl = W[W.length - 1], wp = W.length > 2 ? W[W.length - 2] : null;
-    const rows = B.exs.map(({ e, cells }) => {
-      const ks = W.filter((w) => cells[w]?.sets?.length); if (!ks.length) return "";
-      const f = cells[ks[0]], l = cells[ks[ks.length - 1]], p = ks.length > 2 ? cells[ks[ks.length - 2]] : null, n = Math.max(1, Math.min(2, l.sets.length));
-      return Array.from({ length: n }, (_, j) => { const a = f.sets[j], b = l.sets[j], m = p?.sets?.[j];
-        return `<tr>${j === 0 ? `<td rowspan="${n}" class="exc"><b>${esc(e.name)}</b></td>` : ""}<td class="muted">S${j + 1}</td><td>${cellS(a)}</td>${wp ? `<td>${cellS(m)}</td>` : ""}<td><b>${cellS(b)}</b></td>
-          <td>${ks.length > 1 ? `${dd(b?.w, a?.w, " kg")} <span class="muted">·</span> ${dd(b?.r, a?.r, " reps")}` : ""}</td>${wp ? `<td>${m ? `${dd(b?.w, m?.w, " kg")} <span class="muted">·</span> ${dd(b?.r, m?.r, " reps")}` : ""}</td>` : ""}</tr>`; }).join("");
-    }).join("");
-    return rows ? `<div class="card prog-r"><div class="card-t">${esc(r.name)}</div><table class="tbl prog-t"><tr><th>Ejercicio</th><th></th><th>1ª vez <small>(sem. ${+wf.slice(1)})</small></th>${wp ? `<th>Sem. ${+wp.slice(1)}</th>` : ""}<th>Sem. ${+wl.slice(1)}</th><th>vs 1ª vez</th>${wp ? `<th>vs sem. ${+wp.slice(1)}</th>` : ""}</tr>${rows}</table></div>` : "";
-  }).join("");
   return `${weightCard(days)}
   ${maintCard(c, days, c.service !== "entrenamiento")}
-  <div class="card"><div class="card-t">Progreso de entrenamiento</div><p class="small muted">Está en <b>Entrenamiento</b>: cada rutina muestra semana a semana lo indicado y lo hecho, y la columna “vs 1ª vez”.</p>
-  <details><summary class="small">Ver el resumen por rutina aquí (1ª vez · semana anterior · última)</summary>${progCards ? `<div class="prog-grid">${progCards}</div>` : `<p class="muted">Sin entrenamientos registrados.</p>`}</details></div>
   <div class="card"><div class="row between"><div class="card-t">Fotos</div><div class="row gap">${["a", "b"].map((k) => `<select data-a-change="cmpSel" data-k="${k}">${weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`).join(" vs ")}</div></div>
   ${weeks.length ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmp.a, t), b = pick(cmp.b, t); return a || b ? `<div class="cmp" data-a="pvOpen" data-t="${t}" title="Ver en grande"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>` : `<p class="muted">Sin fotos aún.</p>`}</div>
   <div class="card scroll-x"><div class="card-t">Medidas (cm)</div>${meas.length ? `<table class="tbl"><tr><th>Zona</th>${meas.map((m) => `<th>${fmtDate(m.id)}</th>`).join("")}<th>Cambio</th></tr>${MEASURE_ZONES.map(([k, l]) => { const v = meas.map((m) => m[k]).filter((x) => x != null); return `<tr><td>${l}</td>${meas.map((m) => `<td>${m[k] ?? "—"}</td>`).join("")}<td>${v.length > 1 ? r1(v[v.length - 1] - v[0]) : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Sin mediciones.</p>`}</div>
@@ -1206,6 +1196,8 @@ act("fbSave", async (el) => {
 
 // ---------- Datos y objetivos
 async function dataView(c) {
+  // v1.66.3: si ya tiene planes por etapa, calorías/macros/pauta viven SOLO en Plan alimentación (antes estaban en los dos lados)
+  const byPlan = c.service !== "entrenamiento" && hasPlans(c);
   if (!PAYD) PAYD = (await db.get("library/payment").catch(() => null)) || {};
   const f = (k, l, type = "text", extra = "") => `<label>${l}<input name="${k}" type="${type}" value="${esc(c[k] ?? "")}" ${extra}></label>`;
   const acc = c.email ? await db.get("access/" + emailKey(c.email)).catch(() => null) : null;
@@ -1233,9 +1225,10 @@ async function dataView(c) {
   <label>Objetivos (del formulario de ingreso)<textarea name="goal" rows="2">${esc(c.goal || "")}</textarea></label>
   <div class="card-t mt">Objetivos diarios</div>
   ${c.service === "entrenamiento" ? `<p class="small muted">Solo entrenamiento: sus calorías y macros los define él en su calculadora (resumen más abajo). Los de aquí se usan solo mientras no la use.</p>` : ""}${c.service === "entrenamiento" ? "" : (() => { const a = applyStage(c); return a.stage ? `<p class="small">Vigentes hoy por su etapa <b style="color:${phaseColor(a.phase)}">${esc(a.phase)}</b> (semanas ${a.stage.from}–${a.stage.to}): <b>${a.kcal || "—"} kcal</b> · C ${a.cho || "—"} · L ${a.fat || "—"} · P ${a.prot || "—"} · ${(a.steps || 0).toLocaleString("es-CL")} pasos. Se cambian en <a href="#coach/c/${c.id}/etapas">Etapas</a>; los de abajo se usan solo cuando no hay etapa.</p>` : `<p class="muted small">No tiene etapas: se usan estos. Para planificar por semanas usa <a href="#coach/c/${c.id}/etapas">Etapas</a>.</p>`; })()}
-  <div class="grid3">${c.service === "entrenamiento" ? "" : `<label>Etapa (si no hay etapas definidas)<select name="phase">${Object.keys(PHASES).map((p) => `<option ${c.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>`}
-  ${f("kcal", "Calorías", "number")}${f("cho", "CHO (g)", "number")}${f("fat", "Lípidos (g)", "number")}${f("prot", "Proteína (g)", "number")}
-  ${f("steps", "Pasos", "number")}${f("water", "Agua (ml)", "number")}${f("sleep", "Sueño (h)", "number", 'step="0.5"')}${f("rest", "Descanso entre series por defecto (s)", "number")}</div>
+  ${byPlan ? `<p class="small muted">Calorías, macros y pauta se definen en <a href="#coach/c/${c.id}/plan"><b>Plan alimentación</b></a> (un plan por etapa) y las etapas en <a href="#coach/c/${c.id}/etapas"><b>Etapas</b></a>. Aquí quedan solo pasos, agua y sueño.</p>` : ""}
+  <div class="grid3">${c.service === "entrenamiento" || validSt(c).length ? "" : `<label>Etapa (si no hay etapas definidas)<select name="phase">${Object.keys(PHASES).map((p) => `<option ${c.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>`}
+  ${byPlan ? "" : `${f("kcal", "Calorías", "number")}${f("cho", "CHO (g)", "number")}${f("fat", "Lípidos (g)", "number")}${f("prot", "Proteína (g)", "number")}`}
+  ${f("steps", "Pasos", "number")}${f("water", "Agua (ml)", "number")}${f("sleep", "Sueño (h)", "number", 'step="0.5"')}</div>
   <p class="muted small">Agua: si la dejas en blanco es <b>automática</b> (40 ml por kg del último peso registrado): hoy sería <b id="wSug">—</b>.</p>
   ${c.service === "entrenamiento" ? `<div class="card-t mt">Alimentación</div>` : `<div class="card-t mt">Plan de alimentación</div><label>Link al PDF del plan (respaldo en Drive; el plan se arma en “Plan alimentación”)<input name="planUrl" value="${esc(c.plan?.pdfUrl || "")}"></label>`}
   <label>${c.service === "entrenamiento" ? "Indicaciones de alimentación (las ve en su calculadora de macros; vacío = nada)" : "Indicaciones del plan (las ve el cliente abajo de su plan; déjalo vacío para no mostrar nada)"}<textarea name="planNotes" rows="2">${esc(c.plan?.notes || "")}</textarea></label>
@@ -1243,7 +1236,7 @@ async function dataView(c) {
   ${c.selfCalc?.kcal ? `<p class="small">Su cálculo (${fmtDate(ymd(new Date(c.selfCalc.at)))}, ${String(c.selfCalc.kg).replace(".", ",")} kg): <b>${esc(c.selfCalc.goalName || "")}</b> · mantención ${c.selfCalc.maint} kcal → <b>${c.selfCalc.kcal} kcal</b> · P ${c.selfCalc.prot} g (${String(c.selfCalc.protKg).replace(".", ",")} g/kg) · G ${c.selfCalc.fat} g (${String(c.selfCalc.fatKg).replace(".", ",")} g/kg) · C ${c.selfCalc.cho} g. <b>Estas son sus metas</b> (mandan sobre calorías y macros de arriba).</p>` : `<p class="small muted">Aún no usa su calculadora: mientras, su meta es la de arriba o el punto medio de los rangos.</p>`}
   <p class="muted small">Rangos sugeridos que puede mover con las flechas (g por kg de peso). Los carbohidratos son el resto.</p>
   <div class="grid3">${[["prot", "Proteína"], ["fat", "Grasas"]].map(([k, l]) => { const v = c.ranges?.[k] || DEFAULT_RANGES[k]; return `<label>${l} (g/kg)<span class="row gap"><input type="number" step="0.1" data-rng="${k}" data-i="0" value="${v[0]}"><span>a</span><input type="number" step="0.1" data-rng="${k}" data-i="1" value="${v[1]}"></span></label>`; }).join("")}</div>` : ""}
-  ${c.service === "entrenamiento" ? "" : `<details><summary class="card-t">Pauta por porciones (la ve el cliente en su plan · día normal / día con legumbres)</summary><p class="muted small">Si llenas la del día con legumbres, el cliente la ve en “Mi plan” como “Día con legumbres” (o la usa la opción del plan marcada como día con legumbres).</p>
+  ${c.service === "entrenamiento" || byPlan ? "" : `<details><summary class="card-t">Pauta por porciones (la ve el cliente en su plan · día normal / día con legumbres)</summary><p class="muted small">Si llenas la del día con legumbres, el cliente la ve en “Mi plan” como “Día con legumbres” (o la usa la opción del plan marcada como día con legumbres).</p>
   <table class="tbl"><tr><th>Grupo</th><th>Día normal</th><th>Día con legumbres</th></tr>${Object.entries(GROUPS).filter(([, g]) => g[4]).map(([g]) => `<tr><td>${g}</td><td><input type="number" step="0.25" data-pauta="${esc(g)}" value="${c.pauta?.[g] ?? ""}" style="width:90px"></td><td><input type="number" step="0.25" data-pauta-leg="${esc(g)}" value="${c.pautaLeg?.[g] ?? ""}" style="width:90px"></td></tr>`).join("")}</table></details>`}
   <div class="card-t mt">Fechas de interés (una por línea: AAAA-MM-DD Texto)</div><textarea name="dates" rows="3">${esc((c.dates || []).map((d) => d.date + " " + d.label).join("\n"))}</textarea>
   <div class="row gap mt"><button type="button" class="btn primary" data-a="dataSave">Guardar</button><button type="button" class="btn danger ghost" data-a="archive">Archivar cliente</button></div></form>
@@ -1279,8 +1272,8 @@ async function saveData(redraw) {
   }
   data.plan = { ...(c0.plan || {}), pdfUrl: fd.planUrl, ...(fd.planNotes !== undefined ? { notes: fd.planNotes.trim() } : {}) };
   data.dates = fd.dates.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ date: l.slice(0, 10), label: l.slice(11) }));
-  data.pauta = {}; $$("[data-pauta]").forEach((i) => { if (i.value !== "") data.pauta[i.dataset.pauta] = num(i.value); });
-  data.pautaLeg = {}; $$("[data-pauta-leg]").forEach((i) => { if (i.value !== "") data.pautaLeg[i.dataset.pautaLeg] = num(i.value); });
+  if ($("[data-pauta]")) { data.pauta = {}; $$("[data-pauta]").forEach((i) => { if (i.value !== "") data.pauta[i.dataset.pauta] = num(i.value); });
+  data.pautaLeg = {}; $$("[data-pauta-leg]").forEach((i) => { if (i.value !== "") data.pautaLeg[i.dataset.pautaLeg] = num(i.value); }); }
   if ($("[data-rng]")) { data.ranges = {}; $$("[data-rng]").forEach((i) => { (data.ranges[i.dataset.rng] ||= [null, null])[+i.dataset.i] = num(i.value); }); }
   await db.set("clients/" + CW.cid, data); resetAlerts(); if (!(fd.startDate && fd.startDate !== c0.startDate && c0.startDate)) toast("Guardado ✓"); if (redraw) refresh();
   } catch (err) { console.error(err); toast("No se pudo guardar: " + (err.message || err)); }
@@ -1471,14 +1464,14 @@ async function stagesView(c) {
   <div class="st-cals"><div>${monthCal(c, { month: STB.month, nav: "stMonth", act: "stPaint", selWeek: now })}</div><div>${monthCal(c, { month: nextM(STB.month), act: "stPaint", selWeek: now })}</div></div></div>
   ${reqCard(c, kg)}
   ${maintCard(c, await getDays(addDays(ymd(), -70), ymd(), c.id), true)}
-  <div class="card scroll-x"><table class="tbl stt"><tr><th>Etapa</th><th>Semanas</th><th>Plan de alimentación y metas</th><th>Pasos</th><th>Cardio</th><th>Nota para el cliente</th></tr>
+  <div class="card scroll-x"><table class="tbl stt"><tr><th>Etapa</th><th>Semanas</th><th>Plan de alimentación y metas</th><th>Pasos</th><th>Nota para el cliente</th></tr>
   ${st.map((x, i) => { const P = c.plans?.[x.phase], T = P?.targets || {}, soon = x.from - now;
     return `<tr><td><span class="dotc" style="background:${phaseColor(x.phase)}"></span><b>${esc(x.phase)}</b></td>
     <td class="small">S${x.from}–S${x.to}<br><span class="muted">${fmtDate(addDays(c.startDate || ymd(), (x.from - 1) * 7))} – ${fmtDate(addDays(c.startDate || ymd(), x.to * 7 - 1))}</span></td>
     <td>${P ? `<span class="badge g">Plan listo</span> <span class="small">${T.kcal ? `${T.kcal} kcal · C ${T.cho ?? "–"} · L ${T.fat ?? "–"} · P ${T.prot ?? "–"}` : '<span class="muted">sin metas</span>'}</span>` : `<span class="badge ${x.to >= now && soon <= 2 ? "r" : "y"}">Falta el plan</span>`} <a class="btn tiny" href="#coach/c/${c.id}/plan">${P ? "Ver" : "Armarlo"}</a></td>
-    <td>${inp("steps", i, x.steps, 76, c.steps || "")}</td><td><input value="${esc(x.cardio || "")}" data-a-change="stF" data-i="${i}" data-k="cardio" placeholder="ej: 3×25 min" style="width:96px"></td>
-    <td><input value="${esc(x.note || "")}" data-a-change="stF" data-i="${i}" data-k="note" style="width:220px" placeholder="La ve en su Timeline y en su plan"></td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">Pinta semanas en el calendario para crear etapas.</td></tr>`}</table>
-  <p class="muted small">Cada etapa usa su propio plan de alimentación (con sus metas de calorías y macros), que se arma en <b>Plan alimentación</b>. Las semanas que ya pasaron quedan como se planificaron.</p></div>
+    <td>${inp("steps", i, x.steps, 76, c.steps || "")}</td>
+    <td><input value="${esc(x.note || "")}" data-a-change="stF" data-i="${i}" data-k="note" style="width:220px" placeholder="La ve en su Timeline y en su plan"></td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Pinta semanas en el calendario para crear etapas.</td></tr>`}</table>
+  <p class="muted small">Cada etapa usa su propio plan de alimentación (con sus metas de calorías y macros), que se arma en <b>Plan alimentación</b>. El cardio se define en <b>Entrenamiento → Configuración</b>. Las semanas que ya pasaron quedan como se planificaron.</p></div>
   <div class="card"><details><summary class="small muted">% por defecto de cada etapa (aplica a todos tus clientes)</summary><div class="grid4">${Object.keys(PHASES).map((p) => `<label>${p}<input type="number" step="1" value="${pctDef(p)}" data-a-change="stPctDef" data-p="${esc(p)}"></label>`).join("")}</div></details></div>`;
 }
 // Requerimientos: gasto en reposo (Mifflin-St Jeor, Harris-Benedict revisada o Katch-McArdle con % de grasa) × factor de actividad
