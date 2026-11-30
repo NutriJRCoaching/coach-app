@@ -671,7 +671,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.67.7 (30-nov) — Duración escrita en el video grabado
 - Chrome graba webm sin duración: el truco de v1.66 (saltar al final al cargar) en un video remoto grande de Drive (la retro de Felipe: 310 MB) no terminaba en 15 s y podía trabar el inicio. Ahora `stopRecording` escribe la duración en el archivo con `js/vendor/fix-webm-duration.js` (MIT, `window.ysFixWebmDuration`) antes de guardarlo/subirlo (probado en Chrome headless: Infinity → 3 s). El truco de ui.js quedó solo para videos `blob:` locales.
 - Las retros grabadas ANTES de esta versión (ej. Felipe semana 1) siguen sin duración en el reproductor del cliente: se reproducen, pero la barra se va completando mientras avanza.
-- Peso: ~1 MB por minuto a 1080p son ~100 MB cada 3 min en la práctica (la de Felipe pesó 310 MB): ojo con el espacio de Drive.
+- Peso: a 3 Mbps son ≈ 22 MB por minuto (la retro de Felipe semana 1 pesó 310 MB): ojo con los 15 GB gratis de Drive.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
