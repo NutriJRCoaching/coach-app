@@ -139,10 +139,10 @@ export function alertsFor(c, x) {
   // Respuestas a tus videos de retroalimentación
   for (const r of x.fbreplies || []) if (!r.seen && (r.rating || r.duda || r.falto)) {
     const n = +r.id.slice(1);
-    if (r.duda) add("r", `Tiene una duda sobre tu retro de la semana ${n}`, "feedback");
-    else if (r.falto) add("y", `Sintió que faltó algo en tu retro de la semana ${n}`, "feedback");
-    else if (r.rating <= 3) add("y", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "feedback");
-    else add("i", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "feedback");
+    if (r.duda) add("r", `Tiene una duda sobre tu retro de la semana ${n}`, "checkins");
+    else if (r.falto) add("y", `Sintió que faltó algo en tu retro de la semana ${n}`, "checkins");
+    else if (r.rating <= 3) add("y", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "checkins");
+    else add("i", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "checkins");
   }
   // ---------- Semana en curso
   if (w && w.n >= 1) {

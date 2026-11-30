@@ -55,7 +55,7 @@ function pendDrop(A, cid) {
 act("pdTog", (el) => { const id = el.dataset.cid; el.parentElement.open ? OPEN_P.delete(id) : OPEN_P.add(id); });
 const chip = (a, cid) => `<a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`;
 
-const TABS = [["datos", "Datos y objetivos"], ["resumen", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"], ["feedback", "Retroalimentación"]];
+const TABS = [["datos", "Datos y objetivos"], ["resumen", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
 let CW = null; // semana que está viendo el coach
 let PF = null; // último cliente precargado
 
@@ -178,6 +178,7 @@ act("copyInv", () => { navigator.clipboard.writeText($("#inv").innerText); toast
 
 // ================================================================ PANEL DE UN CLIENTE
 async function clientPanel(cid, tab, AA) {
+  if (tab === "feedback") tab = "checkins"; // v1.67: Retroalimentación vive dentro de Check-in
   const c = { id: cid, ...(await getClient(cid)) };
   if (c.service === "entrenamiento") c.selfCalc = await db.get(`clients/${cid}/settings/calc`).catch(() => null); // sus metas salen de su calculadora
   if (tab === "entrenos") db.set("clients/" + cid, { seen: { ...(c.seen || {}), entrenos: Date.now() } });
@@ -190,7 +191,7 @@ async function clientPanel(cid, tab, AA) {
   if (!CW || CW.cid !== cid) CW = { cid, n: early ? now.n - 1 : now.n };
   const wDate = addDays(c.startDate || ymd(), (CW.n - 1) * 7);
   const w = weekInfo(c, wDate);
-  const views = { resumen: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return menusEditor(cc); }, progreso: progView, checkins: checkinsView, feedback: feedbackView, datos: dataView };
+  const views = { feedback: checkinsView, resumen: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
   const weekNav = ["resumen", "entrenos", "comida", "checkins", "feedback"].includes(tab);
   return `<div class="row between"><h1>${esc(c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></h1>
   <span class="row gap">${recSupported() ? `<button class="btn small" data-a="recFree" data-cid="${cid}" title="Graba un video cuando quieras (pantalla + tu cara) y mándaselo a este cliente">🎥 Grabar video</button>` : ""}<label class="btn small" title="Mándale un video que ya tienes en el computador (ej. uno que grabaste y descargaste)">⬆ Mandar un video<input type="file" accept="video/*" hidden data-a-change="frFile" data-cid="${cid}"></label><button class="btn small" data-a="previewClient" data-id="${cid}">Ver como cliente</button></span></div>
@@ -273,7 +274,7 @@ async function tlView(c0, w) {
   <div class="chips">${METRICS.map(([k, l, col]) => `<button class="chip ${k === TLM.m ? "on" : ""}" style="${k === TLM.m ? `background:${col};border-color:${col}` : ""}" data-a="tlMetric" data-k="${k}">${l}</button>`).join("")}</div>
   ${dualChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), { vals: wv, trend: ma7(wv), color: "var(--txt)", unit: "kg" }, { vals: mv, trend: ma7(mv), color: mm[2], unit: mm[3], goal: goalOf })}
   <div class="legend small"><span><i style="background:var(--txt)"></i>Peso (kg, eje izquierdo)</span><span><i style="background:${mm[2]}"></i>${mm[1]} (eje derecho)</span><span>- - - meta</span></div></div>
-  ${weekTable(c, w, days, pdays, prevW)}
+  <p class="small muted pad-x">El día a día de cada semana está en <a href="#coach/c/${c0.id}/checkins"><b>Check-in</b></a>; aquí va semana a semana.</p>
   <div class="card"><div class="card-t">Timeline por semanas</div>${weeksTable(c0, await getDays(c0.startDate || addDays(ymd(), -120), ymd(), c0.id), routines, sessions)}</div>`;
 }
 act("tlMetric", (el) => { TLM.m = el.dataset.k; refresh(); });
@@ -966,8 +967,8 @@ async function checkinsView(c0, w) {
   const pick = (wk, t) => photos.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   const fotos = pb ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pa && pick(pa, t), b = pick(pb, t); return a || b ? `<div class="cmp" data-a="pvOpen" data-t="${t}" title="Ver en grande"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div><p class="muted small">${pa ? `Semana ${+pa.slice(1)} vs semana ${w.n}` : `Semana ${w.n} (primeras fotos)`} · toca una para verlas en grande.</p>` : `<p class="muted small">No subió fotos esta semana.</p>`;
   const head = `<div class="card cihead"><div class="row between"><div><h3>Check-in · semana ${w.n} ${ci ? (done ? '<span class="badge g">Respondido ✓</span>' : '<span class="badge r">Sin responder</span>') : '<span class="badge">Aún no lo envía</span>'}</h3><small class="muted">${ci?.date ? "Enviado el " + fmtDate(ci.date, true) + " · " : ""}Día de check-in: ${checkinDayTxt(c)}${c.checkinForm ? " · lo responde por Google Forms (sus respuestas no aparecen aquí)" : ""}</small></div>
-    <span class="row gap coach-only">${recSupported() ? `<button class="btn primary" data-a="recStart" data-w="${w.key}">● Grabar retro</button>` : ""}${ci && !done ? `<button class="btn small" data-a="ciAnswer" data-n="${w.n}">Ir a Retroalimentación</button><button class="btn small ghost" data-a="ciMark" data-w="${w.key}">Marcar respondido</button>` : ""}</span></div>
-    <p class="small muted coach-only">Antes de responder: busca el progreso, las barreras y lo que viene, y acuerda <b>una sola acción</b> para la semana. El preanálisis (abajo) sigue el mismo orden de esta página y al grabar aparece en tu guion, no en el video.</p></div>`;
+    <span class="row gap coach-only">${recSupported() ? `<button class="btn primary" data-a="recStart" data-w="${w.key}">● Grabar retro</button>` : ""}${ci && !done ? `<button class="btn small ghost" data-a="ciMark" data-w="${w.key}" title="Sin publicar nada en la app (ej. le respondiste por WhatsApp)">Marcar respondido</button>` : ""}</span></div>
+    <p class="small muted coach-only">Antes de responder: busca el progreso, las barreras y lo que viene, y acuerda <b>una sola acción</b> para la semana. El preanálisis (6) sigue el mismo orden de esta página y al grabar aparece en tu guion, no en el video. Tu retro se publica al final (7).</p></div>`;
   const sec = (n, t) => `<h2 class="cist"><span>${n}</span>${t}</h2>`;
   const wDet = `<details class="wdet" ${CI_W ? "open" : ""}><summary data-a="ciWTog">📈 Ver cómo se movió el peso</summary>${weightCard(allDays)}</details>`;
   return head + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet)
@@ -975,10 +976,10 @@ async function checkinsView(c0, w) {
     + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
     + sec(4, "Fotos") + `<div class="card">${fotos}</div>`
     + sec(5, "Su check-in") + (ci ? `${ciKey(ci)}${ci.entrenos ? `<p class="small muted">Entrenamientos según él: <b>${esc(ci.entrenos)}</b> · días con registro de comida: ${ci.diasRegistrados ?? "—"}/7</p>` : ""}${ciAnswers(ci, c)}` : `<div class="card"><p class="muted">Aún no envía el check-in de esta semana.</p></div>`)
-    + `<details class="predet coach-only" open><summary>${sec(6, "Preanálisis <small class=\"muted\">(solo para ti)</small>")}</summary>${await preanalysis(c0, w)}</details>`;
+    + `<details class="predet coach-only" open><summary>${sec(6, "Preanálisis <small class=\"muted\">(solo para ti)</small>")}</summary>${await preanalysis(c0, w)}</details>`
+    + `<div class="coach-only">${sec(7, "Tu retro")}${await fbBlock(c0, w)}</div>`;
 }
 
-act("ciAnswer", (el) => { CW.n = +el.dataset.n; go(`coach/c/${CW.cid}/feedback`); });
 act("ciMark", async (el) => { await db.set(`clients/${CW.cid}/feedbacks/${el.dataset.w}`, { answered: true, answeredAt: Date.now() }); resetAlerts(); toast("Marcado como respondido"); refresh(); });
 // ---------- Retroalimentación semanal
 // Preanálisis: lo que vale la pena decir en el video. v1.66: ordenado igual que la página de Check-in (números → alimentación → peso →
@@ -1054,22 +1055,22 @@ async function preanalysis(c0, w) {
   <p class="small muted">Guion para un video de 3–4 min, en el mismo orden de la página de Check-in: parte por un logro (verde), elige 1 o 2 cosas a trabajar (rojo) mostrando el dato, responde lo azul y cierra con un solo foco. Lo gris está normal: no hace falta mencionarlo.</p></div>`;
 }
 
-async function feedbackView(c, w) {
-  const pre = await preanalysis(c, w);
+// Tu respuesta (antes pestaña Retroalimentación, v1.67 dentro de Check-in): videos enviados, respuesta del cliente, la grabación y lo que se publica
+async function fbBlock(c, w) {
   const fb = c.feedback?.week === w.key ? c.feedback : (await db.get(`clients/${c.id}/feedbacks/${w.key}`)) || {};
   const ciW = await db.get(`clients/${c.id}/checkins/${w.key}`), goals = c.feedback?.week === w.key ? c.weeklyGoals || [] : ciW?.foco ? [ciW.foco] : c.weeklyGoals || [];
   const L = LASTREC?.cid === c.id && LASTREC.week === w.key ? LASTREC : null;
   const reply = await db.get(`clients/${c.id}/fbreplies/${w.key}`);
   const vids = (await db.list(`clients/${c.id}/videos`).catch(() => [])).sort((a, b) => (b.at || 0) - (a.at || 0));
   const sent = vids.length ? `<div class="card"><div class="card-t">🎥 Videos que le mandaste</div>${vids.map((x) => `<div class="li row between"><span><b>${esc(x.title || "Video")}</b> <small class="muted">${fmtDate(ymd(new Date(x.at)))}${x.secs ? ` · ${Math.floor(x.secs / 60)}:${String(x.secs % 60).padStart(2, "0")}` : ""}</small></span><span class="row gap">${x.seen ? `<span class="badge g">Visto${x.seenAt ? " el " + fmtDate(ymd(new Date(x.seenAt))) : ""} ✓</span>` : `<span class="badge">Aún no lo ve</span>`}<a class="btn tiny ghost" target="_blank" href="${esc(x.url)}">Abrir</a><button class="btn tiny ghost red" data-a="vidDelSent" data-id="${esc(x.id)}">Quitar</button></span></div>`).join("")}</div>` : "";
-  const rec = sent + replyCard(reply && { ...reply, id: w.key }) + `<div class="card recc"><div class="row between"><div class="card-t">🎥 Video de retroalimentación</div>${recSupported() ? `<button class="btn primary" data-a="recStart" data-w="${w.key}">● Grabar</button>` : ""}</div>
-  ${recSupported() ? `<p class="muted small">Al apretar Grabar se abre una ventanita flotante con los controles y tu preanálisis (no sale en el video). En la página solo queda este cliente: se ocultan la lista de clientes y tus pendientes. Tu cara aparece en una burbuja que puedes arrastrar; hay cuenta regresiva 3-2-1, pausa y lápiz para marcar. Al compartir elige <b>“Esta pestaña”</b>.</p>` : `<p class="muted small">Para grabar usa Chrome en el computador.</p>`}
+  const rec = sent + replyCard(reply && { ...reply, id: w.key }) + `<div class="card recc" id="fbsec"><div class="row between"><div class="card-t">🎥 Video de retroalimentación</div></div>
+  ${recSupported() ? `<p class="muted small">Graba con <b>● Grabar retro</b> (arriba de la página): tu guion queda a la derecha y no sale en el video; se ocultan la lista de clientes, tus pendientes y tus notas. Al compartir elige <b>“Esta pestaña”</b>. Al terminar, el video aparece aquí para subirlo.</p>` : `<p class="muted small">Para grabar usa Chrome en el computador.</p>`}
   <label class="btn ghost small upfile">⬆ Subir un video que ya tengo<input type="file" accept="video/*" hidden data-a-change="vidFile"></label> <span id="upF" class="small muted"></span>
   ${L ? `<div class="recout"><video src="${L.url}" controls></video><div><p class="small">Duración <b>${Math.floor(L.secs / 60)}:${String(L.secs % 60).padStart(2, "0")}</b> · ${(L.blob.size / 1048576).toFixed(1)} MB</p>
     ${driveReady() ? `<button class="btn primary block" data-a="recUpload">Subir a mi Drive y poner el link</button>` : `<p class="small"><span class="badge y">Falta conectar Google Drive</span> Mientras, descárgalo y súbelo tú (o pídeme que te guíe para conectarlo).</p>`}
     <button class="btn block" data-a="recDownload">Descargar video</button><button class="btn ghost block" data-a="recDiscard">Descartar</button><div id="upP" class="small muted"></div></div></div>
     <label>Transcripción (lo que dijiste)<textarea id="fbTr" rows="5">${esc(L.transcript || "")}</textarea></label><button class="btn small" data-a="trPoints">Pasar a puntos clave</button>` : ""}</div>`;
-  return `${pre}${rec}<div class="card"><div class="card-t">Retroalimentación · Semana ${w.n}</div><p class="muted small">Le aparece en el inicio como “Tu coach respondió tu check-in” durante 9 días.</p>
+  return `${rec}<div class="card coach-only"><div class="card-t">Publicar tu retro · Semana ${w.n}</div><p class="muted small">Le aparece en el inicio como “Tu coach respondió tu check-in” durante 9 días.</p>
   <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(fb.videoUrl || "")}"></label>
   <label>Resumen del video (opcional, uno por línea · el cliente lo ve debajo del video)<textarea id="fbP" rows="5">${esc((fb.points || []).join("\n"))}</textarea></label>
   <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(chaptersTxt(fb, L))}</textarea></label>
@@ -1113,7 +1114,7 @@ function replyCard(r) {
 act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.dataset.w}`, { seen: true }); resetAlerts(); refresh(); });
 act("recStart", async (el) => {
   const cid = CW.cid, week = el.dataset.w;
-  await startRecording({ guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; if (!location.hash.includes("/feedback")) go(`coach/c/${cid}/feedback`); else refresh(); toast("Grabación lista ✓ · súbela desde aquí"); } });
+  await startRecording({ guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
 });
 // ---------- Grabar en cualquier momento (no solo la retro semanal): ej. un video de bienvenida mostrando la app con "Ver como cliente".
 // Al terminar: subir a Drive y mandárselo al cliente (clients/{id}/videos: le aparece en el inicio hasta que lo vea y queda en Más → Videos de tu coach),
@@ -1194,6 +1195,11 @@ act("fbSave", async (el) => {
   toast("Publicado ✓");
 });
 
+// v1.67: PDF del plan e indicaciones viven en Plan alimentación (antes en Datos y objetivos)
+const planDocCard = (c) => `<div class="card"><div class="card-t">PDF e indicaciones del plan</div><div class="grid2"><label>Link al PDF del plan (Drive) · el cliente lo abre desde “Mi plan”<input value="${esc(c.plan?.pdfUrl || "")}" data-a-change="planDoc" data-k="pdfUrl" placeholder="https://drive.google.com/…"></label>
+  <label>Indicaciones del plan (las ve abajo de su plan; vacío = nada)<textarea rows="2" data-a-change="planDoc" data-k="notes">${esc(c.plan?.notes || "")}</textarea></label></div></div>`;
+act("planDoc", async (el) => { const c = await getClient(CW.cid); await db.set("clients/" + CW.cid, { plan: { ...(c.plan || {}), [el.dataset.k]: el.value.trim() } }); resetAlerts(); toast("Guardado"); });
+
 // ---------- Datos y objetivos
 async function dataView(c) {
   // v1.66.3: si ya tiene planes por etapa, calorías/macros/pauta viven SOLO en Plan alimentación (antes estaban en los dos lados)
@@ -1225,13 +1231,12 @@ async function dataView(c) {
   <label>Objetivos (del formulario de ingreso)<textarea name="goal" rows="2">${esc(c.goal || "")}</textarea></label>
   <div class="card-t mt">Objetivos diarios</div>
   ${c.service === "entrenamiento" ? `<p class="small muted">Solo entrenamiento: sus calorías y macros los define él en su calculadora (resumen más abajo). Los de aquí se usan solo mientras no la use.</p>` : ""}${c.service === "entrenamiento" ? "" : (() => { const a = applyStage(c); return a.stage ? `<p class="small">Vigentes hoy por su etapa <b style="color:${phaseColor(a.phase)}">${esc(a.phase)}</b> (semanas ${a.stage.from}–${a.stage.to}): <b>${a.kcal || "—"} kcal</b> · C ${a.cho || "—"} · L ${a.fat || "—"} · P ${a.prot || "—"} · ${(a.steps || 0).toLocaleString("es-CL")} pasos. Se cambian en <a href="#coach/c/${c.id}/etapas">Etapas</a>; los de abajo se usan solo cuando no hay etapa.</p>` : `<p class="muted small">No tiene etapas: se usan estos. Para planificar por semanas usa <a href="#coach/c/${c.id}/etapas">Etapas</a>.</p>`; })()}
-  ${byPlan ? `<p class="small muted">Calorías, macros y pauta se definen en <a href="#coach/c/${c.id}/plan"><b>Plan alimentación</b></a> (un plan por etapa) y las etapas en <a href="#coach/c/${c.id}/etapas"><b>Etapas</b></a>. Aquí quedan solo pasos, agua y sueño.</p>` : ""}
+  ${byPlan ? `<p class="small muted">Calorías, macros y pauta se definen en <a href="#coach/c/${c.id}/plan"><b>Plan alimentación</b></a> (un plan por etapa) y las etapas en <a href="#coach/c/${c.id}/etapas"><b>Etapas</b></a>. Los pasos van en <b>Etapas</b>. Aquí quedan agua y sueño.</p>` : ""}
   <div class="grid3">${c.service === "entrenamiento" || validSt(c).length ? "" : `<label>Etapa (si no hay etapas definidas)<select name="phase">${Object.keys(PHASES).map((p) => `<option ${c.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>`}
   ${byPlan ? "" : `${f("kcal", "Calorías", "number")}${f("cho", "CHO (g)", "number")}${f("fat", "Lípidos (g)", "number")}${f("prot", "Proteína (g)", "number")}`}
-  ${f("steps", "Pasos", "number")}${f("water", "Agua (ml)", "number")}${f("sleep", "Sueño (h)", "number", 'step="0.5"')}</div>
+  ${c.service === "entrenamiento" ? f("steps", "Pasos", "number") : ""}${f("water", "Agua (ml)", "number")}${f("sleep", "Sueño (h)", "number", 'step="0.5"')}</div>
   <p class="muted small">Agua: si la dejas en blanco es <b>automática</b> (40 ml por kg del último peso registrado): hoy sería <b id="wSug">—</b>.</p>
-  ${c.service === "entrenamiento" ? `<div class="card-t mt">Alimentación</div>` : `<div class="card-t mt">Plan de alimentación</div><label>Link al PDF del plan (respaldo en Drive; el plan se arma en “Plan alimentación”)<input name="planUrl" value="${esc(c.plan?.pdfUrl || "")}"></label>`}
-  <label>${c.service === "entrenamiento" ? "Indicaciones de alimentación (las ve en su calculadora de macros; vacío = nada)" : "Indicaciones del plan (las ve el cliente abajo de su plan; déjalo vacío para no mostrar nada)"}<textarea name="planNotes" rows="2">${esc(c.plan?.notes || "")}</textarea></label>
+  ${c.service === "entrenamiento" ? `<div class="card-t mt">Alimentación</div><label>Indicaciones de alimentación (las ve en su calculadora de macros; vacío = nada)<textarea name="planNotes" rows="2">${esc(c.plan?.notes || "")}</textarea></label>` : ""}
   ${c.service === "entrenamiento" ? `<div class="card-t mt">Calculadora de macros del cliente (solo entrenamiento)</div>
   ${c.selfCalc?.kcal ? `<p class="small">Su cálculo (${fmtDate(ymd(new Date(c.selfCalc.at)))}, ${String(c.selfCalc.kg).replace(".", ",")} kg): <b>${esc(c.selfCalc.goalName || "")}</b> · mantención ${c.selfCalc.maint} kcal → <b>${c.selfCalc.kcal} kcal</b> · P ${c.selfCalc.prot} g (${String(c.selfCalc.protKg).replace(".", ",")} g/kg) · G ${c.selfCalc.fat} g (${String(c.selfCalc.fatKg).replace(".", ",")} g/kg) · C ${c.selfCalc.cho} g. <b>Estas son sus metas</b> (mandan sobre calorías y macros de arriba).</p>` : `<p class="small muted">Aún no usa su calculadora: mientras, su meta es la de arriba o el punto medio de los rangos.</p>`}
   <p class="muted small">Rangos sugeridos que puede mover con las flechas (g por kg de peso). Los carbohidratos son el resto.</p>
@@ -1270,7 +1275,7 @@ async function saveData(redraw) {
     if (ne) await db.set("access/" + ne, { cid: CW.cid, name: fd.name, ok: !!acc?.ok, at: Date.now() });
     data.email = ne;
   }
-  data.plan = { ...(c0.plan || {}), pdfUrl: fd.planUrl, ...(fd.planNotes !== undefined ? { notes: fd.planNotes.trim() } : {}) };
+  if (fd.planNotes !== undefined) data.plan = { ...(c0.plan || {}), notes: fd.planNotes.trim() };
   data.dates = fd.dates.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ date: l.slice(0, 10), label: l.slice(11) }));
   if ($("[data-pauta]")) { data.pauta = {}; $$("[data-pauta]").forEach((i) => { if (i.value !== "") data.pauta[i.dataset.pauta] = num(i.value); });
   data.pautaLeg = {}; $$("[data-pauta-leg]").forEach((i) => { if (i.value !== "") data.pautaLeg[i.dataset.pautaLeg] = num(i.value); }); }
@@ -1464,7 +1469,8 @@ async function stagesView(c) {
   <div class="st-cals"><div>${monthCal(c, { month: STB.month, nav: "stMonth", act: "stPaint", selWeek: now })}</div><div>${monthCal(c, { month: nextM(STB.month), act: "stPaint", selWeek: now })}</div></div></div>
   ${reqCard(c, kg)}
   ${maintCard(c, await getDays(addDays(ymd(), -70), ymd(), c.id), true)}
-  <div class="card scroll-x"><table class="tbl stt"><tr><th>Etapa</th><th>Semanas</th><th>Plan de alimentación y metas</th><th>Pasos</th><th>Nota para el cliente</th></tr>
+  <div class="card scroll-x"><label class="small stepsdef">Pasos diarios por defecto (los usa una etapa que no tenga los suyos, o si aún no hay etapas)<input type="number" min="0" step="500" value="${c.steps || ""}" data-a-change="stStepsDef" placeholder="Ej: 10000" style="width:110px"></label>
+  <table class="tbl stt"><tr><th>Etapa</th><th>Semanas</th><th>Plan de alimentación y metas</th><th>Pasos</th><th>Nota para el cliente</th></tr>
   ${st.map((x, i) => { const P = c.plans?.[x.phase], T = P?.targets || {}, soon = x.from - now;
     return `<tr><td><span class="dotc" style="background:${phaseColor(x.phase)}"></span><b>${esc(x.phase)}</b></td>
     <td class="small">S${x.from}–S${x.to}<br><span class="muted">${fmtDate(addDays(c.startDate || ymd(), (x.from - 1) * 7))} – ${fmtDate(addDays(c.startDate || ymd(), x.to * 7 - 1))}</span></td>
@@ -1546,6 +1552,7 @@ async function stStore(c, st) {
   await db.set("clients/" + CW.cid, { stages: st }); resetAlerts(); refresh();
 }
 const stSave = async (fn) => { const c = await getClient(CW.cid); const st = validSt(c); fn(st); await stStore(c, st); };
+act("stStepsDef", async (el) => { await db.set("clients/" + CW.cid, { steps: num(el.value) || null }); resetAlerts(); toast("Guardado"); });
 act("stBrush", (el) => { STB.brush = el.dataset.p; refresh(); });
 act("stMonth", (el) => { STB.month = el.dataset.m; refresh(); });
 act("stPaint", async (el) => {

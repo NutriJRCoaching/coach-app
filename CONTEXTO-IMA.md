@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -641,13 +641,19 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Datos y objetivos**: si el cliente tiene planes por etapa (`hasPlans`), ya no muestra calorías, macros ni la pauta por porciones (viven solo en Plan alimentación) ni el selector de etapa si hay etapas; quedan pasos, agua y sueño. `saveData` solo toca `pauta` si los campos existen.
 - **Descanso entre series por defecto** (`c.rest`) se movió de Datos a Entrenamiento → Configuración (`restSet`).
 - **Progreso**: se quitó el resumen por rutina repetido (está en Entrenamiento).
-- Propuestas conversadas, pendientes de su decisión: juntar Retroalimentación dentro de Check-in; quitar la tabla día a día del Timeline (ya está en Check-in); mover link del PDF e indicaciones del plan a Plan alimentación; pasos base (Datos) vs pasos por etapa (Etapas).
+
+## v1.67.0 (30-nov) — Menos pestañas: Retroalimentación dentro de Check-in (decisiones de Joaquín)
+- **Se eliminó la pestaña Retroalimentación**: todo quedó como sección 7 "Tu retro" del Check-in (`fbBlock`: videos enviados, respuesta del cliente, video recién grabado para subir, publicar al cliente). La ruta `#coach/c/{id}/feedback` y los avisos de alerts.js llevan a Check-in. Se graba con "● Grabar retro" de la cabecera; al terminar baja solo a "Tu retro" (`#fbsec`). Toda la sección 7 es `.coach-only` (no sale en el video).
+- **Timeline semanal** = semana a semana (calendario, tendencia, tabla por semanas); la tabla día a día quedó solo en Check-in.
+- **PDF del plan e indicaciones** pasaron a Plan alimentación (`planDocCard`, `planDoc` guarda `c.plan.pdfUrl/notes`). En Datos solo quedan las indicaciones para clientes de solo entrenamiento (su calculadora).
+- **Pasos** se editan en Etapas: "Pasos diarios por defecto" (`c.steps`, `stStepsDef`) + columna por etapa. En Datos solo para clientes de solo entrenamiento (no tienen Etapas).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
 - "Cambios sin guardar" en las rutinas de Marian: resuelto en v1.39.0 (ya no existe el aviso; todo se guarda solo).
 
 PENDIENTE:
+000. (30-nov, pedido de Joaquín: recordárselo) **Subir a la app de TODOS los clientes**: su plan de alimentación (PDF en Plan alimentación → "PDF e indicaciones del plan"), la guía de porciones de intercambio y la guía para no pasar hambre (Biblioteca → guías).
 00. (30-nov, revisar con Joaquín) **Mensaje de pasos poco motivante**: `stepsMsg(st, goal)` en client.js (sale al guardar pasos) solo mira lo que falta para la meta del día → a la 1:00 con 2.000 pasos dice "75 minutos caminando". Joaquín quiere algo más amigable: proponer otra caminata para llegar al menos a X %, y/o mirar la semana completa (si la semana va sobre la meta, no es terrible, pero igual sumar un poco). Propuesta conversada: considerar la hora (de noche no pedir caminar), promedio de la semana primero, caminatas de máx. 15–20 min con meta intermedia, y lo mismo en el push de pasos (reminders.mjs). Faltan sus definiciones: máximo de minutos, hora de corte, promedio vs total semanal.
 0. (30-nov) Llenar "Valor de cada pago ($)" en Datos de cada cliente para que el resumen del negocio calcule ingresos. Ideas por decidir: hábitos asignados (Joaquín no está seguro: no quiere recargar la app) y aviso cuando el peso no va donde dice la etapa (sin cambiar el plan solo).
 1. Verificar en el celular la primera semana de rotación (Marian/Gabriel): "Próximo" / "Sugerido" / "Opcional" y que el check-in del domingo 29 sea la semana 1.
