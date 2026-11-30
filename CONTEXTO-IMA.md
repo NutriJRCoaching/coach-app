@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -647,6 +647,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Timeline semanal** = semana a semana (calendario, tendencia, tabla por semanas); la tabla día a día quedó solo en Check-in.
 - **PDF del plan e indicaciones** pasaron a Plan alimentación (`planDocCard`, `planDoc` guarda `c.plan.pdfUrl/notes`). En Datos solo quedan las indicaciones para clientes de solo entrenamiento (su calculadora).
 - **Pasos** se editan en Etapas: "Pasos diarios por defecto" (`c.steps`, `stStepsDef`) + columna por etapa. En Datos solo para clientes de solo entrenamiento (no tienen Etapas).
+
+## v1.67.1 (30-nov) — Grabador: reiniciar, descartar y cuenta regresiva de 5 s
+- Barra de grabación: **↺ Reiniciar** (confirma, borra lo grabado, capítulos y transcripción y parte de nuevo con la misma pantalla y cámara, sin volver a pedir permisos: nuevo `MediaRecorder` sobre `R.out`) y **🗑 Descartar** (confirma, corta todo y no guarda nada). Las confirmaciones salen encima del grabador (`body.rec-on .sheet-bg` z-index 500).
+- Cuenta regresiva de **5 segundos** (1 s cada número; antes 3 × 0,8 s).
+- Sin probar grabando (el entorno no tiene pantalla/cámara): revisado código y sintaxis.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
