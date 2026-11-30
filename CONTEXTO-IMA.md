@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 29-nov-2026, versión **1.62.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.63.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -584,6 +584,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
   - "Semana a semana" (plegado): días completos, kcal promedio, pesajes, peso promedio, cambio vs semana anterior y mantención de esa semana (orientativa; necesita ≥ 4 días completos y ≥ 3 pesajes).
   - Probado con datos sintéticos (gasto real 2.500, come 2.200, ruido diario): estimó 2.520 ± 60, confianza alta.
 - Refleja lo que el cliente **anota** (si sub-registra, sale más baja), y eso igual sirve para fijar metas en la app.
+
+## v1.63.0 (30-nov) — Ajustes de rutina dentro de cada ejercicio (pedido de Joaquín: la lista larga "no es agradable")
+- Se quitó la tarjeta roja "Esta semana hubo modificaciones en tu rutina" (listaba todo, de todas las rutinas). Ahora en Entreno: una línea corta ("Tu coach ajustó algunas rutinas esta semana: lo ves en cada ejercicio al tocar Ver o Empezar") + insignia roja **"Ajustada"** en los días cuya rutina cambió.
+- `exModMap(r, mods)` en data.js separa `routineMods(...).list` por ejercicio → `{ map: {exId: ["Serie 1: 8-10 → 6-8 reps", …]}, removed: [...] }` ("Reemplaza a X", "Ejercicio nuevo en tu rutina").
+- "Ver rutina": recuadro **"Ajuste de esta semana"** bajo las series de cada ejercicio cambiado (+ "Se quitó de esta rutina: …" arriba). Sesión: el mismo recuadro arriba de "Lo que tienes que hacer hoy" (`newSession` guarda `exercise.chg`; sesiones creadas antes no lo tienen). Sigue la insignia "Modificado". CSS `.modline`, `.chgnote`.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

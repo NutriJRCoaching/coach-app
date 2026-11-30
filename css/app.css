@@ -813,3 +813,8 @@ body.pv-on { overflow: hidden; }
 @media (max-width: 760px) { #pvov .pvbody { gap: 4px; padding: 0 4px; } #pvov .pvhelp { display: none; } }
 .fsum-wide { grid-column: 1 / -1; } tr.kcbad td { font-size: 12px; color: var(--y); background: var(--y-s); } .li.kcbad { background: var(--y-s); border-radius: 6px; padding-left: 6px; }
 .revck.sm { font-size: 12px; padding: 4px 10px; margin: 8px 0 4px; }
+/* v1.63: ajustes de la semana por ejercicio (reemplaza la lista larga de modificaciones) */
+.modline { margin: 0 12px 10px; padding: 8px 12px; border-left: 3px solid var(--r); background: var(--r-s); border-radius: 8px; font-size: 13px; }
+.badge.adj { margin-right: 4px; }
+.chgnote { margin: 6px 0; padding: 7px 10px; border-radius: 8px; background: var(--r-s); border-left: 3px solid var(--r); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.chgnote b { color: var(--r); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
