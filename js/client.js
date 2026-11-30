@@ -101,6 +101,7 @@ async function home() {
   ${date === today && today < appStart(c) ? `<div class="card startcard"><div class="card-t">${I.info}Tu plan parte ${diffDays(appStart(c), today) === 1 ? "mañana" : "el " + fmtDate(appStart(c), true)}</div><p class="small">Ese día empieza tu semana 1. Mientras, puedes recorrer la app: revisa <a href="#plan">Mi plan</a>, tus rutinas en <a href="#entreno">Entreno</a> y ajusta tus recordatorios en Más → Ajustes.</p></div>` : ""}
   ${date === today ? `<details class="pendbox ${pend.length ? "" : "ok"}"><summary>${pend.length ? I.info : I.check}${pend.length ? `Tienes ${pend.length} pendiente${pend.length > 1 ? "s" : ""}` : "Todo al día"}${pend.length ? I.chevDown : ""}</summary>
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
+  ${date === today && has("home_kcal") ? await streakCard(hasFood(day)) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
   ${date === today && has("macro_guide") ? calcHomeCard(c) : ""}
@@ -1164,6 +1165,29 @@ async function yesterdayReport(y, checked) {
 }
 act("yFoodOk", async (el) => { await setDay(el.dataset.d, { foodOk: true }); closeSheet(); setTimeout(() => yesterdayReport(el.dataset.d, true), 300); });
 act("yFoodFix", (el) => { closeSheet(); S.date = el.dataset.d; go("comida"); toast("Estás en el registro de ayer: agrega lo que faltó"); });
+// ---------- Racha de días registrando comida (v1.64, pedido de Joaquín): "🔥 N días seguidos" en el inicio, "mantén tu racha" si hoy
+// aún no anota, y celebración (una vez, con confeti) cada vez que completa otra semana seguida registrando (7, 14, 21…).
+export function streakOf(days, today = ymd()) {
+  let n = 0, d = hasFood(days[today]) ? today : addDays(today, -1);
+  while (hasFood(days[d])) { n++; d = addDays(d, -1); }
+  let best = 0, run = 0; for (const k of Object.keys(days).sort()) { run = hasFood(days[k]) && (run === 0 || hasFood(days[addDays(k, -1)])) ? run + 1 : hasFood(days[k]) ? 1 : 0; best = Math.max(best, run); }
+  return { n, best: Math.max(best, n) };
+}
+async function streakCard(todayDone) {
+  const today = ymd(), days = await getDays(appStart(S.client) || addDays(today, -400), today), { n, best } = streakOf(days, today);
+  const wk = Math.floor(n / 7), key = `ima-streak-${S.cid}-${wk}`;
+  if (wk >= 1 && n % 7 === 0 && todayDone && !S.preview && !LS.get(key)) { LS.set(key, 1); setTimeout(() => streakParty(wk), 700); }
+  if (!n) return best >= 3 ? `<div class="streak off">🔥 <span>Empieza una racha nueva: anota lo que comas hoy <small class="muted">· tu mejor racha: ${best} días</small></span></div>` : "";
+  const nextW = (wk + 1) * 7;
+  return `<div class="streak ${todayDone ? "" : "warn"}"><b>🔥 ${n}</b><span>${n === 1 ? "día" : "días seguidos"} registrando${todayDone ? ` <small class="muted">· ${nextW - n === 0 ? "¡semana completa!" : `faltan ${nextW - n} para ${wk ? "otra semana completa" : "tu primera semana completa"}`}</small>` : ` · <b>¡Mantén tu racha!</b> Anota lo de hoy`}</span>${best > n ? `<small class="muted">mejor: ${best}</small>` : ""}</div>`;
+}
+function streakParty(wk) {
+  const f = S.client?.sex === "F";
+  sheet("", `<div class="party"><div class="party-n">🔥 ${wk * 7}</div><h3>${wk === 1 ? "¡Tu primera semana completa registrando!" : `¡${wk} semanas seguidas registrando!`}</h3>
+    <p class="small">${wk === 1 ? `Registrar todos los días es lo que más ayuda a que tu coach pueda ajustar bien tu plan. ¡Sigue así!` : `Llevas ${wk * 7} días sin saltarte uno. Eso es constancia de verdad: estás ${f ? "comprometida" : "comprometido"} con tu proceso 💪`}</p>
+    <button class="btn primary big" data-a="closeSheet">¡Vamos por otra semana!</button></div>`);
+  confetti(wk === 1 ? 0.7 : 1);
+}
 // Confeti y serpentinas (sin librerías)
 function confetti(power = 1) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
