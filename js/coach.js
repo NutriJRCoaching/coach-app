@@ -21,6 +21,7 @@ import { REAL_FOODS } from "./realfoods.js";
 import { menusEditor } from "./menus.js";
 import { undoSource, track, forget } from "./undo.js";
 import { afterActs } from "./ui.js";
+import { BUILTIN_TEMPLATES } from "./templates.js";
 import { loadCtx, alertsFor, levelOf, SERVICES, SERVICE_GROUPS, emailKey, checkinDayTxt } from "./alerts.js";
 
 // Pendientes de todos los clientes (se recalculan como máximo cada 30 s o al guardar algo)
@@ -101,7 +102,8 @@ async function overview(clients, ALL) {
   }).sort((a, b) => "ryg".indexOf(a.lv) - "ryg".indexOf(b.lv) || a.c.name.localeCompare(b.c.name));
   const nR = rows.filter((r) => r.lv === "r").length, nY = rows.filter((r) => r.lv === "y").length;
   const active = (r) => r.x.access?.ok || r.c.example;
-  return `<div class="row between"><h1>Clientes</h1><div class="row gap"><button class="btn small" data-a="exampleClient">Crear cliente de ejemplo</button></div></div>
+  return `<div class="row between"><h1>Clientes</h1><div class="row gap"><button class="btn small primary" data-a="annOpen">📣 Aviso a clientes</button><button class="btn small ghost" data-a="exampleClient">Crear cliente de ejemplo</button></div></div>
+  ${bizCard(clients.filter((c) => !c.example), rows)}
   <div class="ov-sum"><div class="ov r"><b>${nR}</b><span>con algo urgente</span></div><div class="ov y"><b>${nY}</b><span>con pendientes</span></div><div class="ov g"><b>${rows.length - nR - nY}</b><span>al día</span></div><div class="ov"><b>${rows.filter(active).length}/${rows.length}</b><span>con acceso a la app</span></div></div>
   <p class="muted small">${fmtDate(today, true)} · <span class="badge r">rojo</span> urgente · <span class="badge y">amarillo</span> pendiente · <span class="badge">gris</span> informativo. Toca los puntos de un cliente para ver sus pendientes y luego uno para ir directo a resolverlo.</p>
   <table class="tbl big ovt"><tr><th></th><th>Cliente</th><th>Asesoría</th><th>Semana</th><th>Check-in</th><th>Entrenos</th><th>Comida</th><th>Pesajes</th><th>Pendientes</th></tr>
@@ -113,6 +115,51 @@ async function overview(clients, ALL) {
     <td>${active({ x, c }) && c.service !== "entrenamiento" ? (foodDays.n ? `<span class="pill ${ratioCls(foodDays.k, foodDays.n)}" title="Días con comida registrada / días que van de su semana">${foodDays.k}/${foodDays.n}</span>` : '<span class="muted small">recién parte</span>') : "—"}</td><td>${active({ x, c }) ? (wDays.n ? `<span class="pill ${ratioCls(wDays.k, wDays.n)}" title="Días con peso / días que van de su semana">${wDays.k}/${wDays.n}</span>` : '<span class="muted small">recién parte</span>') : "—"}</td>
     <td class="ovchips">${pendDrop(A, c.id)}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">Aún no tienes clientes. Crea uno con “＋ Nuevo cliente” o usa “Importar clientes”.</td></tr>`}</table>`;
 }
+
+// ---------- Resumen del negocio (v1.65): clientes por servicio, altas y términos, pagos e ingresos.
+// Ingresos: valor de cada pago (client.fee) y su período (payEvery). Cobrado = registro de "✓ Pagó" (client.payLog) del mes.
+let BIZ_OPEN = false;
+const clp = (n) => "$" + Math.round(n || 0).toLocaleString("es-CL");
+function bizCard(cl, rows) {
+  const today = ymd(), mo = today.slice(0, 7), actv = cl.filter((c) => !c.endDate || c.endDate >= today);
+  const bySvc = Object.entries(SERVICES).map(([k, l]) => [l, actv.filter((c) => (c.service || "completa") === k).length]);
+  const nuevos = actv.filter((c) => (c.startDate || "").startsWith(mo)).length, terminan = actv.filter((c) => c.endDate && c.endDate <= addDays(today, 14));
+  const monthly = sum(actv, (c) => (+c.fee || 0) * (30 / (+c.payEvery || 30))), sinValor = actv.filter((c) => c.payDate && !+c.fee).length;
+  const cobrado = sum(cl.flatMap((c) => (c.payLog || []).filter((p) => ymd(new Date(p.at)).startsWith(mo))), (p) => p.amount);
+  const porCobrar = actv.filter((c) => c.payDate && (c.payDate.startsWith(mo) || c.payDate < today)), vencidos = actv.filter((c) => payState(c) === "vencido");
+  const renov = actv.filter((c) => (c.payLog || []).length >= 2).length, conPago = actv.filter((c) => c.payDate || (c.payLog || []).length).length;
+  const apps = rows.filter((r) => r.x.access?.ok).length;
+  return `<details class="card-d biz" ${BIZ_OPEN ? "open" : ""}><summary class="card-t" data-a="bizTgl">Resumen del negocio <small class="muted">${actv.length} activos · ${clp(monthly)}/mes estimado${vencidos.length ? ` · <span class="red">${vencidos.length} pago${vencidos.length > 1 ? "s" : ""} vencido${vencidos.length > 1 ? "s" : ""}</span>` : ""}</small></summary>
+  <div class="bizg">
+    <div><small>Clientes activos</small><b>${actv.length}</b><span>${bySvc.map(([l, n]) => `${l} ${n}`).join(" · ")}</span></div>
+    <div><small>Usan la app</small><b>${apps}/${actv.length}</b><span>con acceso dado</span></div>
+    <div><small>Nuevos este mes</small><b>${nuevos}</b><span>${terminan.length ? `terminan pronto: ${terminan.map((c) => esc((c.name || "").split(" ")[0])).join(", ")}` : "nadie termina en 14 días"}</span></div>
+    <div><small>Ingreso mensual estimado</small><b>${clp(monthly)}</b><span>${sinValor ? `${sinValor} cliente${sinValor > 1 ? "s" : ""} sin valor de pago (en Datos)` : "según el valor y período de cada uno"}</span></div>
+    <div><small>Cobrado este mes</small><b>${clp(cobrado)}</b><span>con “✓ Pagó”</span></div>
+    <div><small>Por cobrar este mes</small><b>${clp(sum(porCobrar, (c) => +c.fee || 0))}</b><span>${porCobrar.length} pago${porCobrar.length === 1 ? "" : "s"}${vencidos.length ? ` · <b class="red">${vencidos.map((c) => esc((c.name || "").split(" ")[0])).join(", ")} vencido</b>` : ""}</span></div>
+    <div><small>Renovaron</small><b>${renov}/${conPago}</b><span>pagaron más de una vez (desde que se registra en la app)</span></div>
+  </div></details>`;
+}
+act("bizTgl", (el) => { BIZ_OPEN = !el.parentElement.open; });
+// ---------- Aviso a clientes (v1.65): library/announcements = { items: [{ id, text, svc: [...], from, until, push, at }] }.
+// Le aparece en el inicio a los de esos servicios entre from y until (lo puede cerrar). Con push, el reloj de avisos manda una notificación.
+act("annOpen", async () => {
+  const L = (await db.get("library/announcements"))?.items || [], today = ymd();
+  sheet("📣 Aviso a clientes", `<label>Mensaje<textarea id="anT" rows="4" placeholder="Ej: Esta semana no hay check-in por el feriado del lunes. Nos vemos el próximo 💪"></textarea></label>
+  <div class="row gap small">Para: ${Object.entries(SERVICES).map(([k, l]) => `<label class="ck"><input type="checkbox" class="anS" value="${k}" checked> ${l}</label>`).join("")}</div>
+  <div class="grid2"><label>Desde<input type="date" id="anF" value="${today}"></label><label>Hasta<input type="date" id="anU" value="${addDays(today, 6)}"></label></div>
+  <label class="ck small"><input type="checkbox" id="anP" checked> Mandar también una notificación al celular (a los que tienen avisos activados)</label>
+  <button class="btn primary big" data-a="annSave">Publicar aviso</button>
+  ${L.length ? `<div class="shop-g mt">Avisos</div>${[...L].sort((a, b) => b.at - a.at).map((a) => `<div class="li row between"><span class="small"><b>${a.until < today ? '<span class="muted">terminado</span>' : a.from > today ? "programado" : '<span class="badge g">activo</span>'}</b> ${esc(a.text.slice(0, 90))}${a.text.length > 90 ? "…" : ""}<br><span class="muted">${a.svc.map((k) => SERVICES[k]).join(", ")} · ${fmtDate(a.from)} – ${fmtDate(a.until)}${a.push ? " · 🔔" : ""}</span></span><button class="icon-btn" data-a="annDel" data-id="${a.id}" title="Borrar">✕</button></div>`).join("")}` : ""}`);
+});
+act("annSave", async () => {
+  const text = $("#anT").value.trim(), svc = $$(".anS").filter((x) => x.checked).map((x) => x.value), from = $("#anF").value, until = $("#anU").value;
+  if (!text) return toast("Escribe el mensaje"); if (!svc.length) return toast("Elige al menos un tipo de asesoría"); if (!from || !until || until < from) return toast("Revisa las fechas");
+  const L = (await db.get("library/announcements"))?.items || [];
+  await db.set("library/announcements", { items: [...L.filter((a) => a.until >= addDays(ymd(), -60)), { id: uid(), text, svc, from, until, push: $("#anP").checked, at: Date.now() }] }, false);
+  closeSheet(); toast("Aviso publicado ✓");
+});
+act("annDel", async (el) => { if (!(await confirmBox("¿Borrar este aviso? Deja de aparecerle a los clientes.", "Borrar"))) return; const L = (await db.get("library/announcements"))?.items || []; await db.set("library/announcements", { items: L.filter((a) => a.id !== el.dataset.id) }, false); closeSheet(); toast("Aviso borrado"); });
 
 act("newClient", () => sheet("Nuevo cliente", `<p class="muted small">Se crea su ficha para que vayas cargando su plan. El cliente crea su propia contraseña con este correo y solo puede entrar cuando le des acceso.</p>
   <label>Nombre<input id="ncN"></label><label>Correo<input id="ncE" type="email"></label>
@@ -347,7 +394,8 @@ async function routinesView(c) {
   const RST = { ok: "", due: "por revisar", wait: "" };
   return `<section class="tsec next"><div class="tsec-h"><span class="tnum">2</span><div><b>Ajustes para la semana ${T.n}</b> <small class="muted">${fmtDate(T.first)} – ${fmtDate(T.last)}</small>
     <div class="muted small">${trained ? "Ya entrenó esta semana: lo que cambies lo verá desde su semana " + T.n + "." : "Aún no entrena esta semana: lo que cambies lo ve desde su próximo entrenamiento."} Se guarda solo (↶ Deshacer o Ctrl+Z).</div></div></div>
-  <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}">${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${v.k === "ok" ? "<small>revisada</small>" : v.edited ? "<small>con ajustes · sin marcar</small>" : RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
+  <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}">${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${v.k === "ok" ? "<small>revisada</small>" : v.edited ? "<small>con ajustes · sin marcar</small>" : RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><button class="btn ghost" data-a="tplOpen">Plantillas</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
+  ${muscleCard(c, routines, lib)}
   ${ed ? blockGrid(c, ed, sessions, rv) + `<details class="card-d" ${RE.openDetail ? "open" : ""}><summary class="card-t" data-a="rDetail">Ejercicios de ${esc(ed.name)}: agregar, quitar u ordenar · video, tips, tempo, descanso y reemplazos</summary>${routineEditor(ed, lib)}</details>` : `<p class="muted">Crea la primera rutina.</p>`}
   </section>
   <section class="tsec cfg"><details class="card-d" ${RE?.openCfg ? "open" : ""}><summary class="card-t" data-a="rCfg"><span class="tnum">3</span> Configuración: ${isRotation(c) ? "rotación de rutinas" : "calendario semanal (qué rutina toca cada día)"} y cardio</summary>  <div>${schedCfg(c, routines, sessions, sched)}
@@ -417,30 +465,76 @@ const nkx = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, 
 act("rImport", async (el) => {
   let data; try { data = JSON.parse(await el.files[0].text()); } catch { return toast("El archivo no es válido"); } el.value = "";
   if (data.type !== "ima-rutinas" || !Array.isArray(data.routines)) return toast("Este archivo no es de rutinas de IMA");
-  const c = await getClient(CW.cid), old = await getRoutines(CW.cid);
+  const c = await getClient(CW.cid);
   if (data.client && nkx(data.client).split(" ")[0] !== nkx(c.name).split(" ")[0] && !(await confirmBox(`Este archivo es de ${data.client} y estás en la ficha de ${c.name}. ¿Importarlo igual?`))) return;
-  if (!(await confirmBox(`Se reemplazan las ${old.length} rutinas actuales de ${c.name} (${old.map((r) => r.name).join(", ") || "ninguna"}) por: ${data.routines.map((r) => r.name).join(", ")}. Los entrenamientos ya registrados no se tocan.`))) return;
+  await loadRoutineSet(data, "importadas");
+});
+// Reemplaza las rutinas del cliente por un conjunto (archivo importado o plantilla). Los entrenamientos ya registrados no se tocan.
+async function loadRoutineSet(data, verb) {
+  const c = await getClient(CW.cid), old = await getRoutines(CW.cid);
+  if (!(await confirmBox(`${old.length ? `Se reemplazan las ${old.length} rutinas actuales de ${c.name} (${old.map((r) => r.name).join(", ")}) por` : `Se cargan para ${c.name}`}: ${data.routines.map((r) => r.name).join(", ")}. Los entrenamientos ya registrados no se tocan.`))) return false;
   const lib = (await db.get("library/exercises"))?.items || []; let libNew = 0;
   forget("rutina"); // que el guardado automático no vuelva a crear una rutina recién borrada
   for (const r of old) await db.del(`clients/${CW.cid}/routines/${r.id}`);
   const sched = {}, ids = [];
-  for (const r of data.routines) {
+  for (const [ri, r] of data.routines.entries()) {
     const id = uid(); ids.push(id);
     const exercises = (r.exercises || []).map((e) => {
       let l = lib.find((x) => nkx(x.name) === nkx(e.name));
-      if (!l) { l = { id: uid(), name: e.name.trim(), group: "", video: "", alts: [], tips: e.notes || "" }; lib.push(l); libNew++; } else if (!l.tips && e.notes) l.tips = e.notes;
-      return { id: uid(), name: l.name, libId: l.id, sets: (e.sets || []).map((x) => ({ reps: String(x.reps ?? ""), rir: x.rir ?? "" })), notes: e.notes || l.tips || "", video: e.video || l.video || "", alts: (l.alts || []).map((a) => ({ name: a.name, video: a.video || "", tips: a.tips || "" })), wSug: e.wSug ?? "", ...(e.weekNote ? { weekNote: e.weekNote } : {}) };
+      if (!l) { l = { id: uid(), name: e.name.trim(), group: guessMuscle(e.name), video: "", alts: [], tips: e.notes || "" }; lib.push(l); libNew++; } else if (!l.tips && e.notes) l.tips = e.notes;
+      return { id: uid(), name: l.name, libId: l.id, sets: (e.sets || []).map((x) => ({ reps: String(x.reps ?? ""), rir: x.rir ?? "" })), notes: e.notes || l.tips || "", video: e.video || l.video || "", alts: (l.alts || []).map((a) => ({ name: a.name, video: a.video || "", tips: a.tips || "" })), wSug: e.wSug ?? "", ...(e.weekNote ? { weekNote: e.weekNote } : {}), ...(e.uni != null ? { uni: e.uni } : {}), ...(e.pair ? { pair: true } : {}), ...(e.tempo ? { tempo: e.tempo } : {}), ...(e.rest ? { rest: e.rest } : {}) };
     });
-    await db.set(`clients/${CW.cid}/routines/${id}`, { name: r.name, note: r.note || "", exercises, importedAt: Date.now() }, false);
+    await db.set(`clients/${CW.cid}/routines/${id}`, { name: r.name, note: r.note || "", order: ri, exercises, importedAt: Date.now() }, false);
     for (const d of r.days || []) sched[d] = id;
   }
   if (libNew || lib.length) await db.set("library/exercises", { items: lib }, false);
-  // Si el archivo trae "rotation" ({perWeek, days, minRest}), las rutinas quedan en rotación en el orden del archivo
+  // Si trae "rotation" ({perWeek, days, minRest}), las rutinas quedan en rotación en el orden del archivo
   const rotation = data.rotation ? { ...ROT_DEF, ...data.rotation, on: true, order: ids } : c.rotation?.on ? { ...c.rotation, order: ids } : null;
   await db.set("clients/" + CW.cid, { schedule: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, sched[d] || null])), rutReview: null, ...(rotation ? { rotation } : {}) }); // null explícito: Firestore mezcla mapas
-  RE = null; resetAlerts(); toast(`Listo: ${data.routines.length} rutinas importadas${rotation ? " en rotación" : Object.keys(sched).length ? " con sus días" : ""}`, 4000); refresh();
+  RE = null; resetAlerts(); toast(`Listo: ${data.routines.length} rutinas ${verb}${rotation ? " en rotación" : Object.keys(sched).length ? " con sus días" : ""}`, 4000); refresh();
+  return true;
+}
+// ---------- Plantillas de rutinas (v1.65): las de fábrica (js/templates.js) + las propias (library/templates).
+// Una propia con el mismo nombre que una de fábrica la reemplaza (así se ajustan: cargar → editar → guardar como plantilla).
+async function myTemplates() { return (await db.get("library/templates"))?.items || []; }
+async function allTemplates() { const mine = await myTemplates(), names = new Set(mine.map((t) => nkx(t.name))); return [...mine.map((t) => ({ ...t, own: true })), ...BUILTIN_TEMPLATES.filter((t) => !names.has(nkx(t.name)))]; }
+const DSH = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+act("tplOpen", async () => {
+  const T = await allTemplates(), c = await getClient(CW.cid), n = (await getRoutines(CW.cid)).length;
+  sheet("Plantillas de rutinas", `<p class="muted small">Cargar una plantilla reemplaza las rutinas de ${esc((c.name || "").split(" ")[0])} (lo ya entrenado no se toca). Para ajustar una plantilla: cárgala en un cliente (o en Mi registro), edítala y usa “Guardar como plantilla” con el mismo nombre.</p>
+  ${T.map((t) => `<div class="tplrow"><div class="grow"><b>${esc(t.name)}</b>${t.own ? ' <span class="badge g">tuya</span>' : ""}<div class="muted small">${esc(t.desc || t.routines.map((r) => `${(r.days || []).map((d) => DSH[d]).join("/") || "—"} ${r.name}`).join(" · "))}</div>
+    <details class="small"><summary>Ver ejercicios</summary>${t.routines.map((r) => `<div class="mt"><b>${esc(r.name)}</b>: ${r.exercises.map((e) => `${esc(e.name)} <span class="muted">${(e.sets || []).length}×${esc(e.sets?.[0]?.reps ?? "")}</span>`).join(" · ")}</div>`).join("")}</details></div>
+    <span class="row gap"><button class="btn small primary" data-a="tplLoad" data-id="${t.id}">Cargar</button>${t.own ? `<button class="btn small ghost" data-a="tplDel" data-id="${t.id}" title="Eliminar plantilla">✕</button>` : ""}</span></div>`).join("")}
+  ${n ? `<button class="btn block mt" data-a="tplSave">⭐ Guardar las rutinas actuales de ${esc((c.name || "").split(" ")[0])} como plantilla</button>` : ""}`);
+});
+act("tplLoad", async (el) => { const t = (await allTemplates()).find((x) => x.id === el.dataset.id); if (!t) return; closeSheet(); await loadRoutineSet(t, `cargadas desde “${t.name}”`); });
+act("tplDel", async (el) => { const mine = await myTemplates(), t = mine.find((x) => x.id === el.dataset.id); if (!t || !(await confirmBox(`¿Eliminar la plantilla “${t.name}”?${BUILTIN_TEMPLATES.some((b) => nkx(b.name) === nkx(t.name)) ? " Vuelve la de fábrica." : ""}`, "Eliminar"))) return; await db.set("library/templates", { items: mine.filter((x) => x.id !== t.id) }, false); toast("Plantilla eliminada"); closeSheet(); });
+act("tplSave", async () => {
+  const c = await getClient(CW.cid), routines = routinesInOrder(c, await getRoutines(CW.cid)), mine = await myTemplates();
+  const name = (await promptBox("Nombre de la plantilla (usa el mismo nombre de una plantilla para reemplazarla)", routines.map((r) => r.name).join(" / ")))?.trim(); if (!name) return;
+  const sched = c.schedule || {}, daysOf = (id) => [0, 1, 2, 3, 4, 5, 6].filter((d) => sched[d] === id);
+  const t = { id: "my-" + uid(), name, at: Date.now(), ...(isRotation(c) ? { rotation: { perWeek: c.rotation.perWeek, days: c.rotation.days, minRest: c.rotation.minRest } } : {}),
+    routines: routines.map((r) => ({ name: r.name, note: r.note || "", days: daysOf(r.id), exercises: (r.exercises || []).map((e) => ({ name: e.name, sets: (e.sets || []).map((x) => ({ reps: x.reps ?? "", rir: x.rir ?? "" })), notes: e.notes || "", ...(e.uni != null ? { uni: e.uni } : {}), ...(e.pair ? { pair: true } : {}), ...(e.tempo ? { tempo: e.tempo } : {}), ...(e.rest ? { rest: e.rest } : {}) })) })) };
+  const i = mine.findIndex((x) => nkx(x.name) === nkx(name));
+  if (i >= 0 && !(await confirmBox(`Ya tienes la plantilla “${mine[i].name}”. ¿Reemplazarla?`, "Reemplazar"))) return;
+  if (i >= 0) mine[i] = { ...t, id: mine[i].id }; else mine.push(t);
+  await db.set("library/templates", { items: mine }, false); closeSheet(); toast(`Plantilla “${name}” guardada`);
 });
 act("rNew", () => { RE = { cid: CW.cid, r: { id: uid(), name: "Nueva rutina", exercises: [], isNew: true }, orig: "[]" }; refresh(); });
+// ---------- Series por grupo muscular a la semana (v1.65): series de cada rutina × veces que toca en la semana
+// (calendario: días asignados; rotación: veces por semana repartidas entre sus rutinas). Grupo = el de la biblioteca o adivinado por el nombre.
+function muscleCard(c, routines, lib) {
+  if (!routines.length) return "";
+  const sched = c.schedule || {}, rot = isRotation(c), per = rot ? (+c.rotation.perWeek || 3) / c.rotation.order.length : 0;
+  const times = (r) => (rot ? (c.rotation.order.includes(r.id) ? per : 0) : [0, 1, 2, 3, 4, 5, 6].filter((d) => sched[d] === r.id).length);
+  const tot = {}, who = {}, libG = (e) => (lib.find((l) => l.id === e.libId || nkx(l.name) === nkx(e.name))?.group) || guessMuscle(e.name) || "Sin grupo";
+  for (const r of routines) { const t = times(r); if (!t) continue; for (const e of r.exercises || []) { const g = libG(e), n = (e.sets || []).length * t; if (!n) continue; tot[g] = (tot[g] || 0) + n; (who[g] ||= []).push(e.name); } }
+  const keys = [...MUSCLES, "Sin grupo"].filter((g) => tot[g] && g !== "Cardio"); if (!keys.length) return "";
+  const mx = Math.max(...keys.map((g) => tot[g]));
+  return `<details class="card-d mus"><summary class="card-t">Series por grupo muscular a la semana <small class="muted">${keys.map((g) => `${g} ${String(r1(tot[g])).replace(".", ",")}`).slice(0, 6).join(" · ")}${keys.length > 6 ? " …" : ""}</small></summary>
+    <div class="musg">${keys.map((g) => `<div title="${esc([...new Set(who[g])].join(", "))}"><span>${g}</span><i style="width:${(tot[g] / mx) * 100}%"></i><b>${String(r1(tot[g])).replace(".", ",")}</b></div>`).join("")}</div>
+    <p class="muted small">Series de trabajo de cada rutina × las veces que toca en la semana${rot ? " (rotación: " + (+c.rotation.perWeek || 3) + " entrenamientos repartidos entre sus rutinas)" : ""}. Cada ejercicio suma a un solo grupo (el de la Biblioteca; pasa el mouse para ver los ejercicios).</p></details>`;
+}
 // Vista del bloque: lo indicado y lo hecho semana a semana, y la próxima semana editable en la misma tabla
 function blockGrid(c, r, sessions, rv) {
   const B = routineBlock(r, sessions), weeks = B.weeks.slice(-5);
@@ -458,7 +552,7 @@ function blockGrid(c, r, sessions, rv) {
   <div class="scroll-x"><table class="tbl blk-t"><tr><th rowspan="2">Ejercicio</th>${weeks.map((wk) => `<th class="wkh">Semana ${+wk.slice(1)}</th>`).join("")}<th rowspan="2" class="vs1h">vs 1ª vez</th><th class="nxh" colspan="3">Semana ${nextN} · lo que va a hacer</th></tr>
   <tr>${weeks.map(() => `<th class="sub">indicado · hecho (kg×reps)</th>`).join("")}<th class="sub nx">Series</th><th class="sub nx">Cada serie: reps · RIR · kg sugerido</th><th class="sub nx">Comentario del ejercicio</th></tr>
   ${r.exercises.map((e, k) => { const cs = B.exs.find((x) => x.e.id === e.id)?.cells || {};
-    return `<tr><td class="exc"><b>${k + 1}. ${esc(e.name || "—")}</b><label class="unick" title="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-k="${k}"> Unilateral (izq/der)</label></td>${weeks.map((wk, i) => { const cl = cs[wk], pv = i ? cs[weeks[i - 1]] : null; if (!cl) return `<td class="muted center nodata" data-l="Semana ${+wk.slice(1)}">—</td>`;
+    return `<tr><td class="exc"><b>${k + 1}. ${esc(e.name || "—")}</b><label class="unick" title="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-k="${k}"> Unilateral (izq/der)</label>${k < r.exercises.length - 1 || e.pair ? `<label class="unick" title="Se hace seguido con el siguiente ejercicio y el descanso va después de los dos"><input type="checkbox" ${e.pair ? "checked" : ""} data-a-change="exPair" data-k="${k}"> Biserie con el siguiente</label>` : ""}${k && r.exercises[k - 1]?.pair ? `<small class="pairtag">↳ en biserie con el anterior</small>` : ""}</td>${weeks.map((wk, i) => { const cl = cs[wk], pv = i ? cs[weeks[i - 1]] : null; if (!cl) return `<td class="muted center nodata" data-l="Semana ${+wk.slice(1)}">—</td>`;
       const pl = planStr(cl.plan), chg = pv && planStr(pv.plan) !== pl;
       return `<td class="wkc" data-l="Semana ${+wk.slice(1)}"><div class="pl ${chg ? "chg" : ""}">${esc(pl || "libre")}${cl.tech ? ` <span class="badge tech-${cl.tech}" title="Técnica ${cl.tech}">${{ mejor: "↑", igual: "=", peor: "↓" }[cl.tech] || ""}</span>` : ""}${cl.notes.length ? ` <span class="nt" title="${esc(cl.notes.join(" · "))}">💬</span>` : ""}${cl.replaced ? ` <span class="nt" title="Usó un reemplazo">⇄</span>` : ""}</div>${cl.sets.map((y, j) => `<div class="dn ${prog(y, pv?.sets?.[j])}">${esc(setStr(y))}${y.rir !== "" && y.rir != null ? `<small> ${y.rir === "F" ? "Fallo" : "RIR " + esc(y.rir)}</small>` : ""}</div>`).join("") || '<div class="muted small">sin datos</div>'}</td>`; }).join("")}
       ${(() => { const ks = B.weeks.filter((wk) => cs[wk]?.sets?.length); if (ks.length < 2) return `<td class="vs1 muted center nodata" data-l="vs 1ª vez">—</td>`; const f = cs[ks[0]].sets, l = cs[ks[ks.length - 1]].sets;
@@ -542,6 +636,8 @@ act("exVidLink", async (el) => { const u = await promptBox("Link del video (Driv
 act("exVidDel", (el) => { const e = RE.r.exercises[+el.dataset.k]; delete e.weekVideo; e.weekVideo = null; refresh(); });
 // Unilateral (izq/der) definido por el coach (v1.55): e.uni = true/false; si no se define, se adivina por el nombre ("uni", "unilateral")
 act("exUni", (el) => { RE.r.exercises[+el.dataset.k].uni = el.checked; refresh(); });
+// Biserie (v1.65): e.pair = true → este ejercicio y el siguiente se hacen seguidos (no cuenta como modificación para el cliente)
+act("exPair", (el) => { RE.r.exercises[+el.dataset.k].pair = el.checked; refresh(); });
 act("exF", async (el) => {
   const e = RE.r.exercises[+el.dataset.k], f = el.dataset.f;
   if (f === "sets") e.sets = parseSets(el.value);
@@ -1007,6 +1103,7 @@ async function dataView(c) {
   <label>Día de check-in<select name="checkinDay"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}" ${c.checkinDay !== "" && c.checkinDay != null && +c.checkinDay === d ? "selected" : ""}>${DAYS[d]}</option>`).join("")}</select></label>
   ${f("city", "Ciudad / país (zona horaria)")}
   ${f("payDate", "Próximo pago", "date")}<label>Se renueva cada<select name="payEvery">${[["", "—"], ["30", "1 mes"], ["90", "3 meses"], ["180", "6 meses"]].map(([v, l]) => `<option value="${v}" ${String(c.payEvery ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+  ${f("fee", "Valor de cada pago ($)", "number")}
   ${c.payDate ? `<label>Pago${(() => { const ps = payState(c); return ps === "vencido" ? ' <span class="badge r">vencido</span>' : ps === "hoy" ? ' <span class="badge y">hoy</span>' : ps === "pospuesto" ? ` <span class="badge">pospuesto al ${fmtDate(c.payGrace)}</span>` : ""; })()}<span class="row gap"><button type="button" class="btn small" data-a="payDone" title="Registra el pago y pasa la fecha al próximo período">✓ Pagó</button><button type="button" class="btn small ghost" data-a="payLater" title="Mueve la fecha del pago (no le aparece el aviso hasta ese día)">Posponer…</button></span></label>` : ""}
   ${c.sheetUrl ? `<label>Planilla anterior<a class="btn small" target="_blank" href="${esc(c.sheetUrl)}">Abrir planilla</a></label>` : ""}</div>
   ${c.payDate ? `<div class="note small"><b>Así le llega el recordatorio de pago</b> (le aparece en el inicio el mismo día; si pasa la fecha, le sale el segundo en rojo). A ti te avisa 3 días antes. Tus datos para transferir se editan en Biblioteca → Datos para transferir:<div class="paycard mt">${payMsg(c, PAYD)}</div><div class="paycard late mt">${payMsg(c, PAYD, true)}</div></div>` : ""}
@@ -1051,7 +1148,7 @@ async function saveData(redraw) {
   try {
   const fd = Object.fromEntries(new FormData(F)), c0 = await getClient(CW.cid);
   if (fd.startDate && fd.startDate !== c0.startDate && c0.startDate) toast(`Inicio cambiado al ${fmtDate(fd.startDate)}: la semana 1 parte ese día y las semanas y etapas se cuentan desde ahí`, 4000);
-  const n = ["height", "kcal", "cho", "fat", "prot", "steps", "water", "sleep", "rest", "checkinDay", "payEvery"];
+  const n = ["height", "kcal", "cho", "fat", "prot", "steps", "water", "sleep", "rest", "checkinDay", "payEvery", "fee"];
   const data = {};
   for (const [k, v] of Object.entries(fd)) if (!["planUrl", "planNotes", "dates", "email", "todo", "checkinForm"].includes(k)) data[k] = n.includes(k) ? num(v) : v;
   data.todo = (fd.todo || "").split("\n").map((x) => x.trim()).filter(Boolean);
@@ -1077,7 +1174,7 @@ act("payDone", async () => {
   const c = await getClient(CW.cid), every = +c.payEvery || 0;
   // La fecha es fija: avanza exactamente un período desde la fecha que tocaba (aunque haya pagado atrasado)
   const next = every ? (every === 30 ? addMonths(c.payDate, 1) : addDays(c.payDate, every)) : null;
-  await db.set("clients/" + CW.cid, { payDate: next, payGrace: null, paidAt: Date.now(), lastPaid: c.payDate }); resetAlerts();
+  await db.set("clients/" + CW.cid, { payDate: next, payGrace: null, paidAt: Date.now(), lastPaid: c.payDate, payLog: [...(c.payLog || []), { due: c.payDate, at: Date.now(), amount: +c.fee || 0 }] }); resetAlerts();
   toast(next ? `Pago registrado. Próximo pago: ${fmtDate(next)}` : "Pago registrado (sin próxima fecha)", 3500); refresh();
 });
 act("payLater", async () => {

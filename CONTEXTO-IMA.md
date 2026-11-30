@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.64.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.65.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -42,6 +42,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/offchile.js | **5.076 productos envasados chilenos** de Open Food Facts (ODbL), verificados (kcal cuadran con macros). Se carga al buscar/escanear; el escáner lo revisa antes de ir a internet (funciona sin señal) |
 | scripts/base-alimentos/ | Transcripción de la tabla INTA, scripts para regenerar ambas bases y LEEME con el proceso |
 | js/seed-plan.js | Plan de ejemplo de Joaquín (4 alternativas: Entreno AM, Entreno PM, Con legumbres, Entreno · 4 comidas; pauta ≈ P 120 · C 380 · G 60). Se carga una vez en "Mi registro" si no tiene opciones (`planDemo1911`) |
+| js/templates.js | Plantillas de rutinas de fábrica (`BUILTIN_TEMPLATES`, v1.65) con los nombres de ejercicios de la rutina de Joaquín |
 | js/seed-jr.js | Rutina de Joaquín (Lun–Sáb, LD/PG; serie 1 8 reps @RIR1, serie 2 6 reps @RIR1) |
 | scripts/reminders.mjs + .github/workflows/reminders.yml | "Reloj" de avisos cada 15 min (GitHub Actions + firebase-admin + FCM). Necesita el secreto `FIREBASE_SERVICE_ACCOUNT` y la variable `PUSH_ON=1` (ya configurados). Borra tokens caducados y solo marca un aviso como enviado si llegó. Ojo: GitHub corre el cron más o menos cada hora, no cada 15 min |
 | firestore.rules | Plantilla (las reglas reales están publicadas en la consola con el correo del coach, incluida `barcodes`) |
@@ -596,11 +597,21 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Aproximación** (botón "Aproximación" junto a "+ Serie", no en extras): hoja con el peso de la 1ª serie (lo anotado hoy → peso sugerido → última vez; editable) y 50 % × 8 · 70 % × 5 · 85 % × 3 redondeado a `ex.inc` (2,5 por defecto), sin repetir ni pasar el peso de trabajo. No se anotan.
 - Decisiones de Joaquín (30-nov) sobre la lista de ideas: **sí** a biserie solo como opción del coach (no superseries), series por grupo muscular a la semana en el panel, comidas guardadas, aviso a todos por servicio (1-1 / entrenamiento / nutrición) y resumen del negocio. **No**: calculadora de discos, proteína por comida, pasos automáticos (requiere Google Play, sin presupuesto). **Por ver**: hábitos (le preocupa recargar la app: "la idea era facilitar la vida"), plantillas de rutinas/planes (no entendió a qué se refería), ajuste de metas por mantención real (implicaría ajustar el plan seguido en déficit).
 
+## v1.65.0 (30-nov) — Plantillas, biserie, series por músculo, Mis comidas, avisos y resumen del negocio
+- **Plantillas de rutinas** (panel → Entrenamiento → ② botón "Plantillas"): de fábrica en js/templates.js — Torso/Pierna 4 días (Lun/Mar/Jue/Vie), Anterior/Posterior 4 días, Full body 3 días (Lun/Mié/Vie) y Split 5 días (Empuje, Tracción, Pierna, Tren superior, Tren inferior: Lun/Mar/Mié/Vie/Sáb); 2 series 6-8 RIR 1 (abdominales 8-12). Propias en `library/templates` ({items}). "Cargar" reemplaza las rutinas del cliente (mismo código que Importar: `loadRoutineSet(data, verb)`, asigna días y `order`; ejercicios nuevos entran a la biblioteca con `guessMuscle`). "⭐ Guardar las rutinas actuales de X como plantilla" (guarda días, rotación, series, notas, uni, pair, tempo, descanso). **Una propia con el mismo nombre que una de fábrica la reemplaza** (así Joaquín las ajusta: cargar → editar → guardar con el mismo nombre); borrarla vuelve la de fábrica.
+- **Biserie** (opción del coach, Joaquín dice que probablemente no la use): casilla "Biserie con el siguiente" bajo "Unilateral" en la tabla semana a semana (`exercise.pair`; no cuenta como modificación; `routineFor` la copia de la versión actual; `newSession` copia `pair`). Cliente: insignia "Biserie con X" en Ver rutina y en la sesión + indicación "pasa directo a X, sin descanso / ahora sí descansa". Sin superseries.
+- **Series por grupo muscular a la semana** (panel → ② arriba de la tabla, plegado, `muscleCard`): series de cada rutina × veces que toca (días del calendario; en rotación perWeek / n° de rutinas). Grupo = el de la Biblioteca (por `libId` o nombre) o `guessMuscle`; sin Cardio. Resumen en una línea + barras.
+- **Mis comidas** (antes "Recetas"): pestaña "⭐ Mis comidas" 2ª en Agregar alimento, con lo que trae cada comida, kcal, ✕ para borrar y orden por uso (`used`). "⋯ → ⭐ Guardar esta comida". Atajos (chips, las 3 más usadas) solo en la **próxima comida vacía** de hoy/ayer (`nextEmpty`), para no llenar la pantalla. Preparaciones caseras quedan abajo en la misma pestaña.
+- **Aviso a clientes** (panel → Clientes → "📣 Aviso a clientes"): `library/announcements` = {items: [{id, text, svc: [completa|entrenamiento|nutricion], from, until, push, at}]}. Al cliente le sale "📣 Mensaje de tu coach" arriba en el inicio entre esas fechas si su servicio está marcado; lo cierra con ✕ (localStorage `ima-ann-{id}`). Con push: `scripts/reminders.mjs` manda una notificación por cliente entre 9:00 y 21:00 (registro en `clients/{id}/settings/annlog`). Se borran solos de la lista los terminados hace más de 60 días.
+- **Resumen del negocio** (panel → Clientes, plegado `bizCard`): activos por servicio (sin ejemplos ni los que ya terminaron `endDate`), usan la app, nuevos del mes y los que terminan en 14 días, **ingreso mensual estimado** (Σ `fee` × 30 / `payEvery`), cobrado este mes (`payLog` del mes), por cobrar este mes y vencidos, renovaron (≥ 2 pagos registrados). Campo nuevo en Datos: **"Valor de cada pago ($)"** (`client.fee`). "✓ Pagó" ahora agrega `{due, at, amount}` a `client.payLog` (solo hay historial desde v1.65).
+- Sin probar en navegador (el entorno de esta sesión no dejó levantar la app de prueba): revisado el código y la sintaxis.
+
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
 - "Cambios sin guardar" en las rutinas de Marian: resuelto en v1.39.0 (ya no existe el aviso; todo se guarda solo).
 
 PENDIENTE:
+0. (30-nov) Llenar "Valor de cada pago ($)" en Datos de cada cliente para que el resumen del negocio calcule ingresos. Ideas por decidir: hábitos asignados (Joaquín no está seguro: no quiere recargar la app) y aviso cuando el peso no va donde dice la etapa (sin cambiar el plan solo).
 1. Verificar en el celular la primera semana de rotación (Marian/Gabriel): "Próximo" / "Sugerido" / "Opcional" y que el check-in del domingo 29 sea la semana 1.
 2. Vicente (ya tiene acceso desde 26-nov): falta armar el día con legumbres como opción propia y revisar los avisos de su plan (Alternativa 4: lípidos −9; porciones distintas a la pauta en Alt. 1–3).
 

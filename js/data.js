@@ -292,7 +292,7 @@ export function routineFor(r, weekKey, sessions) {
   const wk = changesWeek(r, sessions); if (!wk || wk <= weekKey) return r;
   let ex; try { ex = JSON.parse(ch.base); } catch (e) { return r; }
   // Lo fijo del ejercicio (unilateral) se toma siempre de la versión actual
-  ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); return cur && cur.uni != null ? { ...o, uni: cur.uni } : o; });
+  ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); return cur ? { ...o, ...(cur.uni != null ? { uni: cur.uni } : {}), pair: !!cur.pair } : o; });
   return { ...r, exercises: ex, note: ch.baseNote ?? r.note, changes: null, pending: wk };
 }
 export function routineMods(r, weekKey, sessions) {
@@ -339,7 +339,7 @@ export function newSession(client, routine0, date = ymd(), sessions = null) {
       const sides = e.uni ?? isUniName(e.name), tg = e.sets || [];
       return {
         exId: e.id, name: e.name, video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
-        target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), chg: mx[e.id] || [], sides,
+        target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), chg: mx[e.id] || [], sides, pair: !!e.pair,
         sets: sides ? splitSides(tg.map(blankSet), blankSet) : tg.map(blankSet), tech: ""
       };
     })

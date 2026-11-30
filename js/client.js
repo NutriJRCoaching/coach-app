@@ -101,6 +101,7 @@ async function home() {
   ${date === today && today < appStart(c) ? `<div class="card startcard"><div class="card-t">${I.info}Tu plan parte ${diffDays(appStart(c), today) === 1 ? "mañana" : "el " + fmtDate(appStart(c), true)}</div><p class="small">Ese día empieza tu semana 1. Mientras, puedes recorrer la app: revisa <a href="#plan">Mi plan</a>, tus rutinas en <a href="#entreno">Entreno</a> y ajusta tus recordatorios en Más → Ajustes.</p></div>` : ""}
   ${date === today ? `<details class="pendbox ${pend.length ? "" : "ok"}"><summary>${pend.length ? I.info : I.check}${pend.length ? `Tienes ${pend.length} pendiente${pend.length > 1 ? "s" : ""}` : "Todo al día"}${pend.length ? I.chevDown : ""}</summary>
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
+  ${date === today ? await annCards() : ""}
   ${date === today && has("home_kcal") ? await streakCard(hasFood(day)) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
@@ -227,6 +228,9 @@ async function food() {
   const c = S.client, day = await getDay(S.date), tot = dayTotals(day);
   const water = sum(day.water || [], (x) => x.ml);
   const photos = (await db.list(P() + "/photos")).filter((p) => p.kind === "comida" && p.date === S.date);
+  const saved = (await db.list(P() + "/foods")).filter((f) => f.type === "receta").sort((a, b) => (b.used || 0) - (a.used || 0)).slice(0, 3);
+  // Atajos a Mis comidas solo en la próxima comida vacía (la primera vacía después de la última con algo), para no llenar todo
+  const ML = mealList(day), lastFull = ML.reduce((a, m, i) => ((day.meals?.[m] || []).length ? i : a), -1), nextEmpty = ML.slice(lastFull + 1).find((m) => !(day.meals?.[m] || []).length);
   return `${head("Alimentación")}${dayStrip()}
   <div class="card sticky-macros">${bar("Calorías", tot.kcal, c.kcal, "kcal", "c-k")}${bar("CHO", tot.cho, c.cho, "g", "c-c")}${bar("Lípidos", tot.fat, c.fat, "g", "c-l")}${bar("Proteína", tot.prot, c.prot, "g", "c-p")}</div>
   ${mealList(day).map((m) => {
@@ -235,6 +239,7 @@ async function food() {
     return `<div class="card meal ${items.length ? "" : "empty"}"><div class="mh"><div><b>${m}</b><small>${r0(mt.kcal)} kcal · C ${r0(mt.cho)} · L ${r0(mt.fat)} · P ${r0(mt.prot)}</small></div>
     <div class="row"><button class="icon-btn" data-a="mealMenu" data-m="${m}">⋯</button><button class="icon-btn add" data-a="addFood" data-m="${m}">${I.plus}</button></div></div>
     ${items.map((it, i) => `<div class="fi" data-a="editItem" data-m="${m}" data-i="${i}">${(() => { const x = itemMacros(it); return `<span>${esc(it.name)}<small>${r0(it.g)} g</small><small class="imac"><i class="mc">C ${r1(x.cho)}</i><i class="ml">L ${r1(x.fat)}</i><i class="mp">P ${r1(x.prot)}</i></small></span><span>${r0(x.kcal)} kcal</span>`; })()}</div>`).join("")}
+    ${m === nextEmpty && saved.length && S.date >= addDays(ymd(), -1) ? `<div class="qsaved">⭐ ${saved.map((r) => `<button class="chip" data-a="addRecipe" data-id="${r.id}" data-m="${m}">${esc(r.name)}</button>`).join("")}</div>` : ""}
     ${day.mealNotes?.[m] ? `<div class="note">📝 ${esc(day.mealNotes[m])}</div>` : ""}
     ${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}</div>` : ""}</div>`;
   }).join("")}
@@ -249,7 +254,7 @@ act("mealMenu", (el) => {
   sheet(m, `<button class="btn block" data-a="mealNote" data-m="${m}">📝 Añadir nota</button>
   <label class="btn block">📷 Añadir foto<input type="file" accept="image/*" hidden data-a-change="mealPhoto" data-m="${m}"></label>
   <button class="btn block" data-a="mealCopy" data-m="${m}">⧉ Copiar desde ayer</button>
-  <button class="btn block" data-a="mealRecipe" data-m="${m}">⭐ Guardar como receta</button>
+  <button class="btn block" data-a="mealRecipe" data-m="${m}">⭐ Guardar esta comida <small class="muted">(para repetirla con un toque)</small></button>
   <button class="btn block danger" data-a="mealClear" data-m="${m}">Vaciar comida</button>`);
 });
 act("mealNote", async (el) => {
@@ -270,8 +275,8 @@ act("mealCopy", async (el) => {
 act("mealClear", async (el) => { if (!(await confirmBox("¿Vaciar " + el.dataset.m + "?"))) return; const d = await getDay(S.date); await setDay(S.date, { meals: { ...(d.meals || {}), [el.dataset.m]: [] } }); closeSheet(); refresh(); });
 act("mealRecipe", async (el) => {
   const d = await getDay(S.date), items = d.meals?.[el.dataset.m] || []; if (!items.length) return toast("La comida está vacía");
-  const name = await promptBox("Nombre de la receta"); if (!name) return;
-  await db.set(`${P()}/foods/${uid()}`, { type: "receta", name, items }); closeSheet(); toast("Receta guardada");
+  const name = await promptBox("Nombre de esta comida (ej: Desayuno de siempre)"); if (!name) return;
+  await db.set(`${P()}/foods/${uid()}`, { type: "receta", name, items: items.map(({ t, ...it }) => it), at: Date.now() }); closeSheet(); toast("Guardada en ⭐ Mis comidas");
 });
 act("viewPhoto", async (el) => { const p = await db.get(`${P()}/photos/${el.dataset.id}`); sheet("Foto", `<img class="full" src="${p.data}"><button class="btn danger" data-a="delPhoto" data-id="${el.dataset.id}">Eliminar</button>`); });
 act("delPhoto", async (el) => { if (!(await confirmBox("¿Eliminar foto?"))) return; await db.del(`${P()}/photos/${el.dataset.id}`); closeSheet(); refresh(); });
@@ -281,7 +286,7 @@ act("delPhoto", async (el) => { if (!(await confirmBox("¿Eliminar foto?"))) ret
 const BARCODE = `<svg viewBox="0 0 26 20" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="2" height="16"/><rect x="5" y="2" width="1" height="16"/><rect x="8" y="2" width="3" height="16"/><rect x="13" y="2" width="1" height="16"/><rect x="16" y="2" width="2" height="16"/><rect x="20" y="2" width="1" height="16"/><rect x="23" y="2" width="2" height="16"/></svg>`;
 // Agregar alimento: pantalla completa, buscador siempre arriba (así lo que aparece no queda tapado por el teclado)
 let FS = { meal: "", tab: "frec", q: "", sel: null, results: [] };
-const FTABS = [["frec", "Frecuentes"], ["fav", "Favoritos"], ["recetas", "Recetas"], ["voz", "🎤 Por voz"], ["rapido", "Añadir rápido"], ["supl", "Suplementos"], ["crear", "Crear"]];
+const FTABS = [["frec", "Frecuentes"], ["recetas", "⭐ Mis comidas"], ["fav", "Favoritos"], ["voz", "🎤 Por voz"], ["rapido", "Añadir rápido"], ["supl", "Suplementos"], ["crear", "Crear"]];
 act("addFood", (el) => { rescueScanned(); FS = { meal: el.dataset.m, tab: "frec", q: "", sel: null, results: [], planG: 0 }; openFoodSheet(); });
 // Pestaña "Mi plan": atajo a los alimentos de las opciones del plan (solo si el cliente tiene opciones)
 const planMenus = () => (has("plan_menus") && S.client?.menus?.length ? S.client.menus : null);
@@ -316,9 +321,12 @@ async function renderFoodTab() {
     box.innerHTML = favs.length ? favs.map((f) => resRow(f)).join("") : `<p class="muted center pad">Toca el ♡ en un alimento para guardarlo aquí.</p>`;
     FS.results = favs;
   } else if (FS.tab === "recetas") {
-    const rec = custom.filter((f) => f.type === "receta");
+    // v1.65: "Mis comidas" = comidas completas guardadas (type receta) que se agregan con un toque + preparaciones caseras
+    const rec = custom.filter((f) => f.type === "receta").sort((a, b) => (b.used || 0) - (a.used || 0) || a.name.localeCompare(b.name));
     const preps = custom.filter((f) => f.prep); FS.results = preps;
-    box.innerHTML = (preps.length ? `<div class="shop-g">Preparaciones caseras</div>${preps.map((f) => resRow(f)).join("")}<div class="shop-g">Recetas (comidas guardadas)</div>` : "") + (rec.length ? rec.map((r) => `<div class="fi" data-a="addRecipe" data-id="${r.id}"><span>${esc(r.name)}<small>${r.items.length} alimentos</small></span><span>${r0(sum(r.items, (it) => itemMacros(it).kcal))} kcal ＋</span></div>`).join("") : `<p class="muted center pad">Arma una comida y usa “⋯ → Guardar como receta”. Para algo que cocinas en casa (ej. lentejas) usa Crear → Preparación casera.</p>`);
+    box.innerHTML = `<div class="shop-g">Comidas guardadas</div>${rec.length ? rec.map((r) => `<div class="fi savedm"><span data-a="addRecipe" data-id="${r.id}">${esc(r.name)}<small>${esc(r.items.map((it) => `${it.name} ${r0(it.g)} g`).join(" · "))}</small></span><span class="row gap"><b data-a="addRecipe" data-id="${r.id}">${r0(sum(r.items, (it) => itemMacros(it).kcal))} kcal ＋</b><button class="icon-btn" data-a="recipeDel" data-id="${r.id}" title="Borrar">✕</button></span></div>`).join("")
+      : `<p class="muted small pad">Para algo que comes seguido (tu desayuno de siempre, tu colación): anótalo una vez y en esa comida toca <b>⋯ → Guardar esta comida</b>. Después la agregas completa con un toque, desde aquí o desde el inicio de la comida vacía.</p>`}
+      ${preps.length ? `<div class="shop-g">Preparaciones caseras</div>${preps.map((f) => resRow(f)).join("")}` : `<p class="muted small pad">Para algo que cocinas en casa (ej. lentejas) usa Crear → Preparación casera.</p>`}`;
   } else if (FS.tab === "supl") {
     const sup = custom.filter((f) => f.type === "supl");
     FS.results = sup;
@@ -513,7 +521,8 @@ act("favToggle", async () => {
   else { f.fav = !f.fav; await db.set(`${P()}/foods/${f.id}`, { fav: f.fav }); }
   toast(FS.sel.fav ? "Guardado en favoritos" : "Quitado de favoritos"); renderFoodTab();
 });
-act("addRecipe", async (el) => { const r = await db.get(`${P()}/foods/${el.dataset.id}`); await addItems(r.items); });
+act("addRecipe", async (el) => { const r = await db.get(`${P()}/foods/${el.dataset.id}`); if (el.dataset.m) FS = { meal: el.dataset.m, tab: "recetas", q: "", sel: null, results: [], planG: 0 }; db.set(`${P()}/foods/${el.dataset.id}`, { used: (r.used || 0) + 1 }); await addItems(r.items.map(({ t, ...it }) => it)); });
+act("recipeDel", async (el) => { const r = await db.get(`${P()}/foods/${el.dataset.id}`); if (!(await confirmBox(`¿Borrar “${r?.name || "esta comida"}” de tus comidas guardadas?`, "Borrar"))) return; await db.del(`${P()}/foods/${el.dataset.id}`); renderFoodTab(); });
 act("qCheck", () => {
   const k = num($("#qK").value), c = num($("#qC").value) || 0, f = num($("#qF").value) || 0, p = num($("#qP").value) || 0;
   const exp = 4 * c + 4 * p + 9 * f, msg = $("#qMsg"); if (!k || !exp) return (msg.innerHTML = "");
@@ -1165,6 +1174,13 @@ async function yesterdayReport(y, checked) {
 }
 act("yFoodOk", async (el) => { await setDay(el.dataset.d, { foodOk: true }); closeSheet(); setTimeout(() => yesterdayReport(el.dataset.d, true), 300); });
 act("yFoodFix", (el) => { closeSheet(); S.date = el.dataset.d; go("comida"); toast("Estás en el registro de ayer: agrega lo que faltó"); });
+// ---------- Avisos del coach a todos (v1.65): library/announcements, por tipo de asesoría y fechas; se pueden cerrar
+async function annCards() {
+  const L = (await db.get("library/announcements").catch(() => null))?.items || [], today = ymd(), svc = S.client?.service || "completa";
+  const on = L.filter((a) => a.from <= today && a.until >= today && (a.svc || []).includes(svc) && !LS.get("ima-ann-" + a.id));
+  return on.map((a) => `<div class="card annc"><div class="row between"><b>📣 Mensaje de tu coach</b><button class="icon-btn" data-a="annClose" data-id="${a.id}" title="Cerrar">✕</button></div><p class="small">${esc(a.text).replace(/\n/g, "<br>")}</p></div>`).join("");
+}
+act("annClose", (el) => { LS.set("ima-ann-" + el.dataset.id, 1); el.closest(".annc")?.remove(); });
 // ---------- Racha de días registrando comida (v1.64, pedido de Joaquín): "🔥 N días seguidos" en el inicio, "mantén tu racha" si hoy
 // aún no anota, y celebración (una vez, con confeti) cada vez que completa otra semana seguida registrando (7, 14, 21…).
 export function streakOf(days, today = ymd()) {
