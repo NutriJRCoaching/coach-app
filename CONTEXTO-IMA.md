@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.65.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -613,6 +613,16 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.65.2 (30-nov) — "Última vez" de la misma rutina (pedido de Joaquín)
 - `lastEx` (data.js) ahora busca primero la última sesión terminada de **la misma rutina** (`routineId`) en que se hizo el ejercicio — ej. en "Posterior A (LD)" del lunes muestra lo del lunes anterior, no lo del miércoles en otra rutina. Solo si el ejercicio nunca se hizo en esa rutina, usa la última vez en cualquier rutina (como v1.45). Aplica a la sesión, "Ver rutina", resumen, progreso y panel del coach (todos usan `prevFor`/`lastEx`). Reemplazos SOS: misma regla. Los récords personales siguen mirando todo el historial.
 - Sin probar en navegador: revisado código y sintaxis.
+
+## v1.66.0 (30-nov) — Check-in en una sola página (pedido de Joaquín para el 1er check-in de Felipe)
+- **Pestaña "Check-in"** (antes "Check-ins", `checkinsView(c, w)`), con navegación por semana: todo lo de la semana en orden — ① tabla de la semana (`weekTable`, la misma del Timeline, ahora agrupada: Peso → Peso corregido → Pesaje · Alimentación · Pasos → Cardio · Agua · Sueño → Calidad sueño → Cafeína PM) ② macros del día a día (`macroTable`: se toca un día y se despliega lo que comió; marca el día más bajo y el % del promedio vs la meta) ③ peso (`weightCard`, "Último pesaje" ahora con su fecha) ④ entrenamiento breve (`ciTraining`: cada sesión con progresó/se mantuvo/bajó, ejercicios, dolor articular y estado de revisión de rutinas para la semana siguiente, link "Ajustar rutinas") ⑤ fotos (esta semana vs la última anterior con fotos; abre el comparador grande) ⑥ su check-in (`ciKey` en tarjetas + `ciAnswers`: secciones con color, escalas con TODAS las opciones y la elegida en verde/amarillo/rojo según `IDEAL`, la ideal punteada; tendencia de consumo con color por grupo (`FOOD_COL`), barra de 7 días y meta por grupo `FOOD_GOAL`) ⑦ preanálisis (solo coach). Botón "● Grabar retro" en la cabecera: al terminar lleva a Retroalimentación para subir.
+- `.coach-only` (nota "Antes de responder…", botones, preanálisis) se oculta al grabar (`body.rec-on`).
+- **Preanálisis rehecho**: mismo orden que la página (números → alimentación → peso → entrenamiento → fotos → su check-in → responder → foco), cada punto con su color (verde destacar, rojo trabajar, azul responder, gris normal). Ahora evalúa los 4 macros (CHO y grasas fuera de ±15 % = rojo) y día más bajo/alto.
+- **Alimentación**: días clicables en "Macros del día a día" y se quitó la lista de días de abajo; "Lo más consumido" sin gramaje (solo frecuencia).
+- **Entrenamiento**: en "Semana N · lo que va a hacer" se pinta en rojo lo que cambia respecto de lo indicado la semana anterior (nº de series, reps o RIR de cada serie; se actualiza al editar con `data-base`). `planStr` escribe "2×8-10 RIR 1/0" (nunca "@").
+- **Calendario**: la excepción de una semana ahora es un desplegable "¿Una semana distinta? → Esta / La próxima · semana N (fechas)" (`wsAddSel`), y el bloque se titula "Excepción · semana N … después vuelve el calendario de siempre".
+- **Grabación**: el comparador de fotos a pantalla completa (`#pvov`) queda dentro del escenario (no bajo los botones ni el guion). Videos webm sin duración: listener global en ui.js (`loadedmetadata` → salta al final y vuelve) para que se vea la duración total y se pueda elegir el minuto (panel y app del cliente).
+- Probado en modo demo (Chrome headless): check-in, alimentación, entrenamiento y calendario sin errores.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

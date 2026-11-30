@@ -134,3 +134,12 @@ export async function notify(title, body) {
     else new Notification(title, { body, icon: "icons/icon-192.png?v=ima2", badge: "icons/badge-96.png?v=ima2" });
   } catch {}
 }
+// v1.66: los videos grabados en el navegador (webm) no traen su duración: Chrome la va "descubriendo" mientras se reproduce y la barra
+// no deja saltar a cualquier minuto. Al cargar se adelanta al final un instante para que Chrome calcule la duración total y se vuelve a 0.
+document.addEventListener("loadedmetadata", (e) => {
+  const v = e.target; if (!(v instanceof HTMLMediaElement) || isFinite(v.duration) || v._durFix) return;
+  v._durFix = true; const t0 = v.currentTime || 0, rate = v.playbackRate;
+  const back = () => { if (!isFinite(v.duration)) return; v.removeEventListener("durationchange", back); v.removeEventListener("timeupdate", back); v.currentTime = t0; v.playbackRate = rate; };
+  v.addEventListener("durationchange", back); v.addEventListener("timeupdate", back);
+  try { v.currentTime = 1e101; } catch {}
+}, true);
