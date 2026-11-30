@@ -5,7 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
 import { I } from "./icons.js";
 import { has } from "./features.js";
 
@@ -28,18 +28,18 @@ export async function trainView() {
   const [routines0, sessions] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), routines = routinesInOrder(S.client, routines0);
   const plan = weekPlan(S.client, routines, sessions);
   const cur = sessions.find((s) => s.status === "curso");
-  const changed = routines.map((r) => ({ r, l: routineMods(r, plan.week.key, sessions).list })).filter((x) => x.l.length);
+  const modded = new Set(routines.filter((r) => routineMods(r, plan.week.key, sessions).list.length).map((r) => r.id));
   const today = ymd();
   const day = (d) => { const dt = parseYmd(d); return `<span class="sd2"><b>${D3[dt.getDay()]}</b>${dt.getDate()}</span>`; };
   return `${head("Entrenamiento")}
   <div class="card"><div class="row between"><div><div class="card-t" style="margin:0">Semana ${plan.week.n}</div><div class="muted small">${fmtDate(plan.week.first)} – ${fmtDate(plan.week.last)}</div></div><div class="big">${plan.doneCount}<small>/${plan.total}</small></div></div>
   <div class="progress"><i style="width:${plan.total ? Math.min(100, (plan.doneCount / plan.total) * 100) : 0}%"></i></div></div>
   ${cur ? `<div class="card row between" style="border-color:var(--acc)"><span><small class="muted">Sesión en curso${cur.date !== today ? " · desde el " + fmtDate(cur.date) : ""}</small><br><b>${esc(cur.routineName)}</b></span><span class="row gap"><button class="btn tiny ghost" data-a="discardById" data-id="${cur.id}">Descartar</button><a class="btn primary small" href="#sesion/${cur.id}">Continuar</a></span></div>` : ""}
-  ${changed.length ? `<div class="card mod"><b>Esta semana hubo modificaciones en tu rutina</b><ul>${changed.flatMap(({ r, l }) => l.map((x) => `<li><b>${esc(r.name)}:</b> ${esc(x)}</li>`)).join("")}</ul></div>` : ""}
+  ${modded.size ? `<div class="modline">Tu coach ajustó ${modded.size === 1 ? "una rutina" : "algunas rutinas"} esta semana: lo ves en cada ejercicio al tocar <b>Ver</b> o <b>Empezar</b>.</div>` : ""}
   ${plan.rotation ? rotCard(plan, today) : ""}
   <div class="slots">${plan.slots.map((s) => s.rest
     ? `<div class="slot rest ${s.date === today ? "today" : ""}">${day(s.date)}<span class="rest-t">${s.date === today ? "Hoy · " : ""}Descanso${s.freeToday ? " <small>(puedes entrenar si quieres)</small>" : ""}</span>${s.freeToday && plan.next ? `<button class="btn tiny" data-a="startRoutine" data-r="${plan.next.rid}">Empezar</button>` : ""}</div>`
-    : `<div class="slot ${s.status}">${day(s.date)}<span class="grow"><b>${esc(s.name)}</b><span class="badge ${s.status}${s.rot && s.status === "proximo" ? " sugd" : ""}">${s.extra && s.status !== "hecho" ? "Opcional" : s.rot && s.status === "proximo" ? (s.sug ? "Sugerido" : "Para completar") : STATUS[s.status]}</span></span>
+    : `<div class="slot ${s.status}">${day(s.date)}<span class="grow"><b>${esc(s.name)}</b>${s.status !== "hecho" && modded.has(s.rid) ? '<span class="badge r adj">Ajustada</span>' : ""}<span class="badge ${s.status}${s.rot && s.status === "proximo" ? " sugd" : ""}">${s.extra && s.status !== "hecho" ? "Opcional" : s.rot && s.status === "proximo" ? (s.sug ? "Sugerido" : "Para completar") : STATUS[s.status]}</span></span>
       ${s.status === "hecho" ? `<a class="btn tiny" href="#resumen/${s.session.id}">Ver</a>` : `<span class="row gap"><button class="btn tiny ghost" data-a="viewRoutine" data-r="${s.rid}">Ver</button><button class="btn tiny ${s.status === "hoy" || s.status === "atrasado" ? "primary" : ""}" data-a="startRoutine" data-r="${s.rid}">Empezar</button></span>`}</div>`).join("")}</div>
   ${has("train_self")
     ? `<div class="card"><div class="card-t">Mis rutinas</div><p class="muted small">Tu asesoría es de nutrición: tú diseñas tus rutinas con los ejercicios de la biblioteca y sus tips. Elige qué días toca cada una y registra tus entrenamientos aquí.</p>
@@ -92,15 +92,18 @@ act("mrSave", async () => {
   closeSheet(); toast("Rutina guardada ✓"); refresh();
 });
 act("mrRemove", async () => { if (!(await confirmBox("¿Eliminar esta rutina? Tus entrenamientos ya registrados se mantienen."))) return; await db.del(`${P()}/routines/${MR.id}`); closeSheet(); refresh(); });
+// Ajustes de esta semana de un ejercicio (v1.63)
+const chgHtml = (l) => (l?.length ? `<div class="chgnote"><b>Ajuste de esta semana</b>${l.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : "");
 // Ver la rutina sin empezarla: ejercicios, series, reps, RIR e indicaciones
 act("viewRoutine", async (el) => {
   const r0 = (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r); if (!r0) return;
   const sessions = await getSessions(S.cid), r = routineFor(r0, weekInfo(S.client, ymd()).key, sessions), last = sessions.filter((x) => x.routineId === r.id && x.status === "fin").sort((a, b) => b.startedAt - a.startedAt)[0];
-  const mids = routineMods(r, weekInfo(S.client, ymd()).key, sessions).ids;
-  sheet(r.name, `${r.note ? `<div class="coachnote rnote"><b>Tu coach:</b> ${esc(r.note)}</div>` : ""}${(r.exercises || []).map((e, k) => {
+  const mods = routineMods(r, weekInfo(S.client, ymd()).key, sessions), mids = mods.ids, MX = exModMap(r, mods);
+  sheet(r.name, `${r.note ? `<div class="coachnote rnote"><b>Tu coach:</b> ${esc(r.note)}</div>` : ""}${MX.removed.length ? `<div class="chgnote">Se quitó de esta rutina: ${MX.removed.map(esc).join(", ")}</div>` : ""}${(r.exercises || []).map((e, k) => {
     const lx = lastEx(sessions, { id: "", startedAt: Infinity }, { exId: e.id, name: e.name })?.ex, done = (lx?.sets || []).filter((x) => x.w !== "" || x.r !== "");
     return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(e.name)}</b>${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
     <div class="small">${(e.sets || []).map((t, j) => `<span class="rvset">S${j + 1}: ${planTxt(t)}</span>`).join("") || '<span class="muted">Series libres</span>'}</div>
+    ${chgHtml(MX.map[e.id])}
     ${e.notes ? `<ul class="tiplist small">${String(e.notes).split(/\n|•/).map((x) => x.trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${done.length ? `<div class="muted small">Última vez: ${done.map((x) => `${x.w || "–"}×${x.r || "–"}`).join(" · ")}</div>` : ""}</div>`;
   }).join("") || `<p class="muted">Esta rutina aún no tiene ejercicios.</p>`}
@@ -142,7 +145,7 @@ export async function sessionView(id) {
     <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
     <button class="tips" data-a="tips"><span class="ti-ic">${I.play}</span><span><b>Tips de ejecución</b><small>${[ex.video && has("train_videos") ? "Video" : "", ex.notes ? "Indicaciones" : "", "Configuración", ex.alts?.length ? "Reemplazos SOS" : ""].filter(Boolean).join(" · ")}${exNote.text ? " ●" : ""}</small></span>${I.chev}</button>
     ${ex.weekNote || ex.wSug || ex.weekVideo?.url ? `<div class="coachnote">${ex.weekNote ? `<b>Joacoach:</b> ${esc(ex.weekNote)}` : ""}${ex.wSug ? `${ex.weekNote ? "<br>" : ""}<b>Peso sugerido:</b> ${esc(ex.wSug)} kg` : ""}${ex.weekVideo?.url ? `${ex.weekNote || ex.wSug ? "<br>" : ""}<button class="btn tiny" data-a="exCoachVid">🎥 Ver video de Joacoach</button>` : ""}</div>` : ""}
-    ${!has("train_targets") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${ex.tempo || ex.rest ? `<small class="muted">${ex.tempo ? `Tempo ${esc(ex.tempo)} (bajada-pausa-subida-pausa)` : ""}${ex.tempo && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
+    ${!has("train_targets") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${ex.tempo || ex.rest ? `<small class="muted">${ex.tempo ? `Tempo ${esc(ex.tempo)} (bajada-pausa-subida-pausa)` : ""}${ex.tempo && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
     <div class="sets"><div class="sh"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>RIR</span>${has("train_tech") ? "<span>Técnica</span>" : ""}</div>
     ${ex.sets.map((st, j) => setRow(ex, i, j)).join("")}</div>
     <div class="row gap"><button class="btn tiny" data-a="addSet">${I.plus} Serie</button>${ex.sets.length > (ex.target.length || 0) ? `<button class="btn tiny ghost" data-a="delSet">Quitar serie</button>` : ""}<span class="grow"></span>${has("train_tech") ? '<span class="muted small">Técnica vs. semana pasada</span>' : ""}</div>

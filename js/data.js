@@ -289,6 +289,21 @@ export function routineMods(r, weekKey, sessions) {
   return { list: [...new Set([...pre, ...m.list])], ids: m.ids };
 }
 
+// v1.63: los cambios de la semana separados por ejercicio (el cliente los ve en cada ejercicio al tocar Ver o Empezar,
+// no en una lista larga en la pantalla de la semana). Devuelve { [exId]: ["Serie 1: 8-10 → 6-8 reps", …] } y los quitados.
+export function exModMap(r, mods) {
+  const map = {}, cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  for (const e of r?.exercises || []) {
+    const out = [];
+    for (const t of mods.list) {
+      if (t.startsWith(e.name + ": ")) out.push(cap(t.slice(e.name.length + 2)));
+      else if (t === "Nuevo ejercicio: " + e.name) out.push("Ejercicio nuevo en tu rutina");
+      else if (t.endsWith(" → " + e.name) && !t.includes(": ")) out.push("Reemplaza a " + t.slice(0, -(e.name.length + 3)));
+    }
+    if (out.length) map[e.id] = out;
+  }
+  return { map, removed: mods.list.filter((t) => t.startsWith("Se quitó: ")).map((t) => t.slice(10)) };
+}
 // Crea una sesión nueva a partir de la rutina
 // Ejercicios unilaterales: cada serie se anota por lado (izquierdo y derecho)
 export const isUniName = (n) => /\buni(lateral)?\b/i.test(n || "");
@@ -297,7 +312,7 @@ export const setLabel = (ex, j) => (ex.sides ? `Serie ${Math.floor(j / 2) + 1} $
 const blankSet = () => ({ w: "", r: "", rir: "", note: "", done: false });
 export function newSession(client, routine0, date = ymd(), sessions = null) {
   const wk = weekInfo(client, date).key, routine = routineFor(routine0, wk, sessions);
-  const mods = routineMods(routine, wk, sessions);
+  const mods = routineMods(routine, wk, sessions), mx = exModMap(routine, mods).map;
   return {
     id: uid(), routineId: routine.id, routineName: routine.name, date, weekKey: weekInfo(client, date).key,
     startedAt: Date.now(), status: "curso", coachNote: routine.note || "",
@@ -305,7 +320,7 @@ export function newSession(client, routine0, date = ymd(), sessions = null) {
       const sides = e.uni ?? isUniName(e.name), tg = e.sets || [];
       return {
         exId: e.id, name: e.name, video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
-        target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), sides,
+        target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), chg: mx[e.id] || [], sides,
         sets: sides ? splitSides(tg.map(blankSet), blankSet) : tg.map(blankSet), tech: ""
       };
     })
