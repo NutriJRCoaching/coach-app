@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.63.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.64.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -589,6 +589,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Se quitó la tarjeta roja "Esta semana hubo modificaciones en tu rutina" (listaba todo, de todas las rutinas). Ahora en Entreno: una línea corta ("Tu coach ajustó algunas rutinas esta semana: lo ves en cada ejercicio al tocar Ver o Empezar") + insignia roja **"Ajustada"** en los días cuya rutina cambió.
 - `exModMap(r, mods)` en data.js separa `routineMods(...).list` por ejercicio → `{ map: {exId: ["Serie 1: 8-10 → 6-8 reps", …]}, removed: [...] }` ("Reemplaza a X", "Ejercicio nuevo en tu rutina").
 - "Ver rutina": recuadro **"Ajuste de esta semana"** bajo las series de cada ejercicio cambiado (+ "Se quitó de esta rutina: …" arriba). Sesión: el mismo recuadro arriba de "Lo que tienes que hacer hoy" (`newSession` guarda `exercise.chg`; sesiones creadas antes no lo tienen). Sigue la insignia "Modificado". CSS `.modline`, `.chgnote`.
+
+## v1.64.0 (30-nov) — Racha, récords personales y aproximación
+- **Racha de registro** (inicio del cliente, si tiene `home_kcal`): `streakOf(days)` en client.js = días seguidos con comida anotada hasta hoy (o hasta ayer si hoy aún no anota) + mejor racha. Tarjeta "🔥 N días seguidos registrando · faltan X para otra semana completa"; si hoy no ha anotado, en amarillo "¡Mantén tu racha! Anota lo de hoy"; sin racha y mejor ≥ 3: "Empieza una racha nueva". Cada 7 días (7, 14, 21…) celebración una sola vez con confeti (`streakParty`, guarda `ima-streak-{cid}-{semanas}` en localStorage; no en vista previa; texto en femenino si `sex == F`).
+- **Récords personales** (`exHistory` + `prCheck` en data.js): "Nuevo peso" = más kg que nunca en ese ejercicio; "Rep extra" = más reps que nunca con ese peso o uno mayor. Sin mirar el RIR, la 1ª vez no es récord, otro gimnasio no cuenta, cuenta también lo hecho antes en la misma sesión. En la sesión "🏆 …" bajo la serie terminada; en el resumen chip 🏆 por serie y recuadro "🏆 N récords personales hoy".
+- **Aproximación** (botón "Aproximación" junto a "+ Serie", no en extras): hoja con el peso de la 1ª serie (lo anotado hoy → peso sugerido → última vez; editable) y 50 % × 8 · 70 % × 5 · 85 % × 3 redondeado a `ex.inc` (2,5 por defecto), sin repetir ni pasar el peso de trabajo. No se anotan.
+- Decisiones de Joaquín (30-nov) sobre la lista de ideas: **sí** a biserie solo como opción del coach (no superseries), series por grupo muscular a la semana en el panel, comidas guardadas, aviso a todos por servicio (1-1 / entrenamiento / nutrición) y resumen del negocio. **No**: calculadora de discos, proteína por comida, pasos automáticos (requiere Google Play, sin presupuesto). **Por ver**: hábitos (le preocupa recargar la app: "la idea era facilitar la vida"), plantillas de rutinas/planes (no entendió a qué se refería), ajuste de metas por mantención real (implicaría ajustar el plan seguido en déficit).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

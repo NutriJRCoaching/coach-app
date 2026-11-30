@@ -196,6 +196,25 @@ export function lastEx(sessions, s, e) {
   for (const x of before) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y) && exCounts(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; }
   return null;
 }
+// ---------- Récords personales (v1.64, pedido de Joaquín): "nuevo peso" = más kg que nunca en ese ejercicio;
+// "rep extra" = más reps que nunca con ese peso (o con uno mayor). Sin importar el RIR. La primera vez no es récord.
+// Historial = series de sesiones terminadas anteriores que cuentan (no otro gimnasio) + series anteriores de la misma sesión.
+export function exHistory(sessions, s, e) {
+  const t0 = s.startedAt || Infinity, out = [];
+  for (const x of sessions || []) if (x.status === "fin" && x.id !== s.id && (x.startedAt || 0) < t0)
+    for (const y of x.exercises || []) if (sameEx(y, e) && exCounts(x, y)) for (const z of y.sets || []) if (+z.w > 0 && +z.r > 0) out.push({ w: +z.w, r: +z.r });
+  return out;
+}
+export function prCheck(hist, ex, j) {
+  const x = ex.sets[j]; if (!x || !(+x.w > 0) || !(+x.r > 0)) return null;
+  const H = [...hist, ...ex.sets.slice(0, j).filter((z) => +z.w > 0 && +z.r > 0).map((z) => ({ w: +z.w, r: +z.r }))];
+  if (!hist.length) return null;
+  const w = +x.w, r = +x.r, fmt = (v) => String(v).replace(".", ",");
+  if (w > Math.max(...H.map((z) => z.w))) return { k: "peso", t: `Nuevo peso: ${fmt(w)} kg` };
+  const atW = H.filter((z) => z.w >= w);
+  if (atW.length && r > Math.max(...atW.map((z) => z.r))) return { k: "reps", t: `Récord: ${r} reps con ${fmt(w)} kg` };
+  return null;
+}
 // Sesión "virtual" de referencia: por cada ejercicio de s, sus series de la última vez (se usa igual que prevSession con refSet)
 export function prevFor(sessions, s) {
   if (!s) return null;

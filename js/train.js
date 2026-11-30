@@ -5,7 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
 import { I } from "./icons.js";
 import { has } from "./features.js";
 
@@ -148,7 +148,7 @@ export async function sessionView(id) {
     ${!has("train_targets") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${ex.tempo || ex.rest ? `<small class="muted">${ex.tempo ? `Tempo ${esc(ex.tempo)} (bajada-pausa-subida-pausa)` : ""}${ex.tempo && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
     <div class="sets"><div class="sh"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>RIR</span>${has("train_tech") ? "<span>Técnica</span>" : ""}</div>
     ${ex.sets.map((st, j) => setRow(ex, i, j)).join("")}</div>
-    <div class="row gap"><button class="btn tiny" data-a="addSet">${I.plus} Serie</button>${ex.sets.length > (ex.target.length || 0) ? `<button class="btn tiny ghost" data-a="delSet">Quitar serie</button>` : ""}<span class="grow"></span>${has("train_tech") ? '<span class="muted small">Técnica vs. semana pasada</span>' : ""}</div>
+    <div class="row gap"><button class="btn tiny" data-a="addSet">${I.plus} Serie</button>${ex.extra ? "" : `<button class="btn tiny ghost" data-a="warmOpen">Aproximación</button>`}${ex.sets.length > (ex.target.length || 0) ? `<button class="btn tiny ghost" data-a="delSet">Quitar serie</button>` : ""}<span class="grow"></span>${has("train_tech") ? '<span class="muted small">Técnica vs. semana pasada</span>' : ""}</div>
     ${has("train_setvideo") ? `<div class="vidrem">🎥 Recuerda mandarle a tu coach el video de tu ejecución por WhatsApp, para asegurarte de que estás cumpliendo con la técnica e intensidad programada.</div>` : ""}
     <div id="sug-${i}">${sugHtml(ex)}</div>
   </div>
@@ -167,6 +167,8 @@ function setRow(ex, i, j) {
   ${!has("train_tech") ? "" : `<button class="techb ${st.tech || ""}" data-a="techPick" data-j="${j}">${TECH_L[st.tech || ""]}</button>`}
   <div class="setinfo" id="si-${i}-${j}">${setInfo(ex, j)}</div></div>`;
 }
+// Récord de una serie (solo series terminadas y que cuentan para el progreso)
+const prOf = (s, ex, j) => exCounts(s, ex) ? prCheck(exHistory(S.allSess || [], s, ex), ex, j) : null;
 // Diferencia entre lados de una misma serie: se comparan las reps "efectivas" (reps + RIR).
 // Ej.: izq. 7 reps RIR 1 (= 8) vs der. 7 reps RIR 7 (= 14) → 6 reps de diferencia, NO están parejos. Hasta 1 rep de diferencia cuenta como parejo.
 function pairDiff(ex, p) {
@@ -181,6 +183,7 @@ function setInfo(ex, j) {
   const st = ex.sets[j], ref = refSet(prev, ex.exId, j), ri = refInfo(prev, ex.exId), t = ex.target[j] || {};
   const okRef = ref && (ref.w !== "" || ref.r !== "");
   let h = "";
+  const pr = st.done && S.session ? prOf(S.session, ex, j) : null; if (pr) h += `<div class="prtag">🏆 ${esc(pr.t)}</div>`;
   if (okRef) {
     h += `<div class="lastv">Última vez${ri?.date ? " (" + fmtDate(ri.date) + ")" : ""}: <b>${ref.w || "–"} × ${ref.r || "–"}</b>${ref.rir !== "" && ref.rir != null ? ` · ${ref.rir === "F" ? "Fallo" : "RIR " + ref.rir}` : ""}${ref.tech ? ` · <span class="tc ${ref.tech}">téc. ${ref.tech}</span>` : ""}</div>`;
     if (st.w !== "" && st.r !== "" && has("train_suggest")) { const pg = setProgress(st, ref); if (pg && pg.k !== "new") h += `<div class="prog ${pg.k}">Hoy: ${esc(pg.t.charAt(0).toLowerCase() + pg.t.slice(1))}</div>`; }
@@ -228,6 +231,19 @@ act("setDone", (el) => {
   if (!st.done && st.w === "" && st.r === "") { const ref = refSet(prev, ex.exId, j); if (!ref) return toast("Anota peso y repeticiones"); st.w = ref.w; st.r = ref.r; }
   st.done = !st.done; save(); refresh();
 });
+// ---------- Series de aproximación sugeridas (v1.64): a partir del peso de trabajo de la 1ª serie
+// (lo anotado hoy, si no el peso sugerido por el coach, si no el de la última vez). 50 % × 8 · 70 % × 5 · 85 % × 3, redondeado al incremento.
+const warmSets = (w, inc = 2.5) => { const rd = (v) => Math.round(v / inc) * inc, out = [];
+  for (const [p, r] of [[0.5, 8], [0.7, 5], [0.85, 3]]) { const k = rd(w * p); if (k > 0 && k < w && !out.some((x) => x.k === k)) out.push({ p, k, r }); }
+  return out; };
+const warmHtml = (w, inc) => { const L = w > 0 ? warmSets(w, inc) : [];
+  return L.length ? `<div class="warm">${L.map((x, i) => `<div><span class="muted">Aprox. ${i + 1}</span><b>${String(x.k).replace(".", ",")} kg × ${x.r}</b><small class="muted">${Math.round(x.p * 100)} %</small></div>`).join("")}<div class="wk"><span>Serie de trabajo</span><b>${String(w).replace(".", ",")} kg</b></div></div>
+    <p class="muted small">Sin llegar a cansarte: descansa ~1 min entre cada una. No se anotan en el registro.</p>` : `<p class="muted small">Anota el peso de tu primera serie para ver la aproximación.</p>`; };
+act("warmOpen", () => {
+  const ex = cur(), ref = refSet(prev, ex.exId, 0), w = +ex.sets[0]?.w || parseFloat(String(ex.wSug || "").replace(",", ".")) || +ref?.w || 0;
+  sheet(`Aproximación · ${ex.name}`, `<label>Peso de tu primera serie (kg)<input type="number" inputmode="decimal" step="0.5" value="${w || ""}" data-a-input="warmW"></label><div id="warmOut">${warmHtml(w, +ex.inc || 2.5)}</div>`);
+});
+act("warmW", (el) => { const o = document.getElementById("warmOut"); if (o) o.innerHTML = warmHtml(+el.value || 0, +cur().inc || 2.5); });
 act("addSet", () => {
   const ex = cur(), l = ex.sets[ex.sets.length - 1] || {}, mk = (side) => ({ w: l.w ?? "", r: "", rir: "", note: "", tech: "", done: false, ...(side ? { side } : {}) });
   if (ex.sides) ex.sets.push(mk("I"), mk("D")); else ex.sets.push(mk()); save(); refresh();
@@ -470,6 +486,7 @@ export async function summaryView(id) {
   return `${head("Resumen de la sesión", "entreno")}
   <div class="card"><h3>${esc(s.routineName)}</h3><div class="muted small">${fmtDate(s.date, true)}${mins ? ` · ${mins} min` : ""}</div>
   <div class="stats3 mt"><div><b>${s.exercises.filter((e) => e.sets.some((x) => x.w !== "" || x.done)).length}</b><small>Ejercicios</small></div><div><b>${sets}</b><small>Series</small></div><div><b>${sv.intensidad ?? sv.dureza ?? "—"}</b><small>Intensidad /10</small></div></div>
+  ${(() => { const L = s.exercises.flatMap((e) => e.sets.map((_, j) => prOf(s, e, j)).filter(Boolean).map((p) => `${esc(e.name)}: ${esc(p.t.replace(/^Nuevo peso: /, "nuevo peso, ").replace(/^Récord: /, ""))}`)); return L.length ? `<div class="prcard"><b>🏆 ${L.length} récord${L.length > 1 ? "s" : ""} personal${L.length > 1 ? "es" : ""} hoy</b>${L.map((t) => `<span>${t}</span>`).join("")}</div>` : ""; })()}
   ${sr?.text ? `<div class="card coachnote"><b>💬 Tu coach:</b> ${esc(sr.text)}</div>` : ""}
   <label class="card ogcli"><span><b>🏋️ Entrené en otro gimnasio</b><small class="muted">Con otras máquinas: estos pesos no se usan como referencia ni para tu progreso${s.otherGym && (s.otherGym.keep || []).length ? " (salvo los ejercicios que tu coach dejó)" : ""}.</small></span><input type="checkbox" ${s.otherGym ? "checked" : ""} data-a-change="ogCli"></label></div>
   ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), xp = has("train_suggest") && !og ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${og ? `<small class="muted vsd">🏋️ Otro gimnasio: no se compara</small>` : refInfo(prev, e.exId)?.date ? `<small class="muted vsd">vs ${fmtDate(refInfo(prev, e.exId).date)}</small>` : ""}
@@ -480,7 +497,7 @@ export async function summaryView(id) {
       const v = (y) => `${y.w || "–"} × ${y.r || "–"}${y.rir !== "" && y.rir != null ? ` <i>${y.rir === "F" ? "Fallo" : "RIR " + y.rir}</i>` : ""}`;
       return `<div class="srow"><span class="sl">${e.sides ? `S${Math.floor(j / 2) + 1}${j % 2 ? "D" : "I"}` : "S" + (j + 1)}</span>
         <span class="sv">${okRef ? `<span class="old">${v(ref)}</span><span class="arr">→</span>` : ""}<b>${v(x)}</b>${x.tech ? ` <span class="badge tech-${x.tech}">${{ mejor: "↑", igual: "=", peor: "↓" }[x.tech] || ""} téc.</span>` : ""}</span>
-        <span class="chips">${okRef ? deltaChips(x, ref) : has("train_suggest") ? '<span class="chip">1ª vez</span>' : ""}</span></div>
+        <span class="chips">${(() => { const pr = prOf(s, e, j); return pr ? `<span class="chip prc">🏆 ${pr.k === "peso" ? "Nuevo peso" : "Rep extra"}</span>` : ""; })()}${okRef ? deltaChips(x, ref) : has("train_suggest") ? '<span class="chip">1ª vez</span>' : ""}</span></div>
         ${x.rir === "F" && e.target?.[j] && e.target[j].rir !== "F" && e.target[j].rir !== "" && e.target[j].rir != null ? `<div class="hint y">Tu plan no pedía llegar al fallo: la próxima vez deja al menos 1 rep en reserva</div>` : ""}`; }).join("")}</div>`; }).join("")}
   ${nComp ? `<div class="card progcard"><b>${nUp} de ${nComp} ejercicio${nComp > 1 ? "s" : ""} con progreso</b><small class="muted">${[SP.part.length && `${SP.part.length} ejercicio${SP.part.length > 1 ? "s" : ""} con progreso en una serie`, SP.mix.length && `${SP.mix.length} mixto${SP.mix.length > 1 ? "s" : ""} (técnica peor en una serie)`, SP.same.length && `${SP.same.length} se mantuvo${SP.same.length > 1 ? "ron" : ""}`, SP.down.length && `${SP.down.length} bajó${SP.down.length > 1 ? "ron" : ""}`, SP.bad.length && `${SP.bad.length} con técnica peor`].filter(Boolean).join(" · ")}${SP.part.length || SP.mix.length || SP.same.length || SP.down.length || SP.bad.length ? "<br>" : ""}Comparado con la última vez que hiciste cada ejercicio. Un ejercicio progresa si mejora la primera serie (más peso, más reps o las mismas reps con más en reserva) sin empeorar la técnica.</small></div>` : ""}
   ${s.comment ? `<div class="card note">${esc(s.comment)}</div>` : ""}

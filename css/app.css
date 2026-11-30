@@ -818,3 +818,15 @@ body.pv-on { overflow: hidden; }
 .badge.adj { margin-right: 4px; }
 .chgnote { margin: 6px 0; padding: 7px 10px; border-radius: 8px; background: var(--r-s); border-left: 3px solid var(--r); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
 .chgnote b { color: var(--r); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+/* v1.64: racha de registro */
+.streak { margin: 8px 14px; display: flex; align-items: center; gap: 10px; background: var(--surf); border: 1px solid var(--line, var(--surf2)); border-radius: 12px; padding: 8px 12px; font-size: 13px; }
+.streak > b { font-size: 18px; white-space: nowrap; } .streak > span { flex: 1; } .streak > small { white-space: nowrap; }
+.streak.warn { border-color: var(--y); background: var(--y-s); } .streak.off { opacity: .85; }
+.party { text-align: center; padding: 6px 4px 2px; } .party-n { font-size: 44px; font-weight: 800; } .party h3 { margin: 6px 0; }
+/* v1.64: récords personales */
+.prtag { color: #fbbf24; font-weight: 700; font-size: 12px; } [data-theme="light"] .prtag { color: #a15c07; }
+.chip.prc { background: rgba(251, 191, 36, .18); color: #d69e2e; border-color: transparent; font-weight: 700; }
+.prcard { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(251, 191, 36, .14); border-left: 3px solid #fbbf24; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+/* v1.64: aproximación */
+.warm { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; } .warm > div { display: grid; grid-template-columns: 80px 1fr auto; align-items: center; gap: 8px; background: var(--surf2); border-radius: 10px; padding: 8px 12px; }
+.warm > .wk { grid-template-columns: 1fr auto; border: 1px solid var(--acc); background: var(--acc-s); }
