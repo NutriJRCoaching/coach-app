@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -652,6 +652,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Barra de grabación: **↺ Reiniciar** (confirma, borra lo grabado, capítulos y transcripción y parte de nuevo con la misma pantalla y cámara, sin volver a pedir permisos: nuevo `MediaRecorder` sobre `R.out`) y **🗑 Descartar** (confirma, corta todo y no guarda nada). Las confirmaciones salen encima del grabador (`body.rec-on .sheet-bg` z-index 500).
 - Cuenta regresiva de **5 segundos** (1 s cada número; antes 3 × 0,8 s).
 - Sin probar grabando (el entorno no tiene pantalla/cámara): revisado código y sintaxis.
+
+## v1.67.2 (30-nov) — Acomodar la burbuja antes de grabar
+- Después de elegir qué compartir, la grabación ya NO parte sola: la barra muestra "Acomoda tu cámara…" con Espejo, Cámara, 🗑 Cancelar y **● Empezar** (`waitStart` / `recGo`). Recién al tocar Empezar corre la cuenta regresiva de 5 s. Lo mismo al ↺ Reiniciar.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
