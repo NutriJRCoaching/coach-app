@@ -181,7 +181,8 @@ export function prevSession(sessions, s) {
   return sessions.filter((x) => x.routineId === s.routineId && x.status === "fin" && x.weekKey < s.weekKey).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0] || null;
 }
 export const refSet = (prev, exId, j) => prev?.exercises?.find((e) => e.exId === exId)?.sets?.[j] || null;
-// "Última vez" de cada ejercicio (v1.45): se busca la última sesión terminada en que se hizo ESE ejercicio, en cualquier rutina.
+// "Última vez" de cada ejercicio (v1.45): se busca la última sesión terminada en que se hizo ESE ejercicio.
+// v1.65.2: se prefiere la misma rutina; si ahí no está, cualquier rutina.
 // · Ejercicio original: solo cuenta cuando se hizo el original (no un reemplazo SOS que quedó en su lugar).
 // · Reemplazo SOS (e.replaced): la última vez que se hizo ese reemplazo (por nombre), aunque haya sido en otra semana o como extra.
 const normN = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -193,8 +194,10 @@ export const exCounts = (s, y) => !s?.otherGym || (s.otherGym.keep || []).includ
 export function lastEx(sessions, s, e) {
   const t0 = s.startedAt || Infinity;
   const before = sessions.filter((x) => x.status === "fin" && x.id !== s.id && (x.startedAt || 0) < t0).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
-  for (const x of before) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y) && exCounts(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; }
-  return null;
+  const pick = (list) => { for (const x of list) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y) && exCounts(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; } return null; };
+  // v1.65.2 (pedido de Joaquín): primero la última sesión de ESTA MISMA rutina (ej. el lunes pasado para "Posterior A");
+  // solo si en esta rutina nunca se hizo el ejercicio, la última vez en cualquier rutina.
+  return (s.routineId ? pick(before.filter((x) => x.routineId === s.routineId)) : null) || pick(before);
 }
 // ---------- Récords personales (v1.64, pedido de Joaquín): "nuevo peso" = más kg que nunca en ese ejercicio;
 // "rep extra" = más reps que nunca con ese peso (o con uno mayor). Sin importar el RIR. La primera vez no es récord.

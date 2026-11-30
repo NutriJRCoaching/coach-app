@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.65.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.65.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -609,6 +609,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.65.1 (30-nov) — "Hoy" vuelve a ser el día real (corrección de Joaquín)
 - Se revirtió v1.61: a la 1:07 del lunes la app decía "Estás registrando el lunes 30 (futuro) · Volver a hoy" porque contaba el día desde las 6:00. Joaquín: ya es lunes; la espera hasta las 6 era **solo para el mensaje sobre el día anterior**.
 - `ymd()` = fecha real otra vez. `dayStarted()` en util.js (hora ≥ `DAY_START_H` = 6): `askYesterdaySteps` (pasos de ayer → "¿Anotaste todo lo de ayer?" → informe de ayer) no se abre antes de las 6:00 y no marca la clave del día, así sale al abrir la app después de las 6. Lo anotado de madrugada cuenta para el día real.
+
+## v1.65.2 (30-nov) — "Última vez" de la misma rutina (pedido de Joaquín)
+- `lastEx` (data.js) ahora busca primero la última sesión terminada de **la misma rutina** (`routineId`) en que se hizo el ejercicio — ej. en "Posterior A (LD)" del lunes muestra lo del lunes anterior, no lo del miércoles en otra rutina. Solo si el ejercicio nunca se hizo en esa rutina, usa la última vez en cualquier rutina (como v1.45). Aplica a la sesión, "Ver rutina", resumen, progreso y panel del coach (todos usan `prevFor`/`lastEx`). Reemplazos SOS: misma regla. Los récords personales siguen mirando todo el historial.
+- Sin probar en navegador: revisado código y sintaxis.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
