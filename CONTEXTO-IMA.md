@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.6**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.7**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -667,6 +667,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - La última grabación de retro se guarda en IndexedDB del navegador (`ima-rec`, clave `last`: cid, week, blob, secs, transcript, cues, marks, link) apenas termina (`recSave`), y se recupera al abrir el Check-in (`recRestore`). Se borra al publicar o al descartar. Probado en modo demo (recargar → vuelve el video y el link).
 - Mientras grabas (recorder.js) o con una grabación libre sin mandar (`FREEREC`), Chrome pregunta antes de recargar/cerrar la pestaña.
 - Subtítulos: los videos de Drive se ven en el reproductor propio (con `driveKey`), así que al publicar con la grabación recién hecha van los subtítulos de la transcripción de Chrome Calidad limitada. v1.67.6: parten APAGADOS; el cliente los prende con "CC" (se recuerda en LS `fbCC`="1").
+
+## v1.67.7 (30-nov) — Duración escrita en el video grabado
+- Chrome graba webm sin duración: el truco de v1.66 (saltar al final al cargar) en un video remoto grande de Drive (la retro de Felipe: 310 MB) no terminaba en 15 s y podía trabar el inicio. Ahora `stopRecording` escribe la duración en el archivo con `js/vendor/fix-webm-duration.js` (MIT, `window.ysFixWebmDuration`) antes de guardarlo/subirlo (probado en Chrome headless: Infinity → 3 s). El truco de ui.js quedó solo para videos `blob:` locales.
+- Las retros grabadas ANTES de esta versión (ej. Felipe semana 1) siguen sin duración en el reproductor del cliente: se reproducen, pero la barra se va completando mientras avanza.
+- Peso: ~1 MB por minuto a 1080p son ~100 MB cada 3 min en la práctica (la de Felipe pesó 310 MB): ojo con el espacio de Drive.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

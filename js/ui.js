@@ -138,6 +138,7 @@ export async function notify(title, body) {
 // no deja saltar a cualquier minuto. Al cargar se adelanta al final un instante para que Chrome calcule la duración total y se vuelve a 0.
 document.addEventListener("loadedmetadata", (e) => {
   const v = e.target; if (!(v instanceof HTMLMediaElement) || isFinite(v.duration) || v._durFix) return;
+  if (!/^blob:/.test(v.currentSrc || v.src)) return; // v1.67.7: solo videos locales; en uno remoto grande (Drive) el salto al final demoraba o trababa el inicio
   v._durFix = true; const t0 = v.currentTime || 0, rate = v.playbackRate;
   const back = () => { if (!isFinite(v.duration)) return; v.removeEventListener("durationchange", back); v.removeEventListener("timeupdate", back); v.currentTime = t0; v.playbackRate = rate; };
   v.addEventListener("durationchange", back); v.addEventListener("timeupdate", back);

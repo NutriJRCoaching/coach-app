@@ -223,10 +223,14 @@ act("recCancel", async () => {
 export function stopRecording() {
   if (!R || R.rec.state === "inactive") return;
   const r = R;
-  r.rec.onstop = () => {
+  r.rec.onstop = async () => {
     r.stopAll(); clearInterval(r.iv); endUI();
     try { r.sr?.stop(); } catch {}
-    const blob = new Blob(r.chunks, { type: "video/webm" }), secs = Math.round(((r.pausedAt || Date.now()) - r.t0 - r.paused) / 1000);
+    const secs = Math.round(((r.pausedAt || Date.now()) - r.t0 - r.paused) / 1000);
+    let blob = new Blob(r.chunks, { type: "video/webm" });
+    // v1.67.7: Chrome graba el webm SIN duración (por eso el video "iba cargando" y no se podía saltar al minuto que quieres).
+    // Se escribe la duración en el archivo antes de guardarlo/subirlo, así sirve en el panel, en Drive y en la app del cliente.
+    try { toast("Preparando el video…"); await import("./vendor/fix-webm-duration.js"); if (window.ysFixWebmDuration) blob = await window.ysFixWebmDuration(blob, secs * 1000, { logger: false }); } catch (e) { console.warn("Sin duración", e); }
     R = null; r.onDone?.({ blob, secs, transcript: (r.transcript + (r.interim ? " " + r.interim : "")).trim(), cues: r.cues, marks: r.marks });
   };
   r.rec.stop();
