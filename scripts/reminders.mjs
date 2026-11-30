@@ -22,6 +22,7 @@ function weekOf(start, date) {
 
 async function run() {
   const clients = await db.collection("clients").get();
+  const anns = ((await db.doc("library/announcements").get()).data()?.items || []).filter((a) => a.push);
   let sent = 0;
   for (const cdoc of clients.docs) {
     const cid = cdoc.id, c = cdoc.data();
@@ -41,6 +42,20 @@ async function run() {
         }
         if (ok) await v.ref.set({ notified: Date.now() }, { merge: true });
       }
+    }
+    // v1.65: avisos del coach a todos (library/announcements con push), una vez por cliente, entre 9:00 y 21:00 de su día "desde"
+    if (anns.length && !c.archived && vnow.nm >= 9 * 60 && vnow.nm < 21 * 60) {
+      const aRef = db.doc(`clients/${cid}/settings/annlog`), aDone = new Set((await aRef.get()).data()?.ids || []), svc = c.service || "completa", got = [];
+      for (const a of anns) {
+        if (aDone.has(a.id) || !(a.svc || []).includes(svc) || a.from > vnow.date || a.until < vnow.date) continue;
+        let ok = false;
+        for (const token of tokens) {
+          try { await fcm.send({ token, data: { title: "📣 Mensaje de tu coach", body: a.text.slice(0, 180), url: "#inicio", tag: "ann-" + a.id }, webpush: { headers: { Urgency: "high", TTL: "86400" } } }); ok = true; sent++; }
+          catch (e) { console.log(cid, "aviso, token inválido:", e.code); }
+        }
+        if (ok) got.push(a.id);
+      }
+      if (got.length) await aRef.set({ ids: [...aDone, ...got].slice(-50) });
     }
     if (!r?.on) continue;
     const { date, nm, dow } = localNow(r.tz || "America/Santiago");

@@ -830,3 +830,20 @@ body.pv-on { overflow: hidden; }
 /* v1.64: aproximación */
 .warm { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; } .warm > div { display: grid; grid-template-columns: 80px 1fr auto; align-items: center; gap: 8px; background: var(--surf2); border-radius: 10px; padding: 8px 12px; }
 .warm > .wk { grid-template-columns: 1fr auto; border: 1px solid var(--acc); background: var(--acc-s); }
+/* v1.65: plantillas */
+.tplrow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line, var(--surf2)); } .tplrow details { margin-top: 4px; }
+/* v1.65: biserie y series por músculo */
+.badge.pair { background: var(--acc-s); color: var(--acc); }
+.pairhint { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: var(--acc-s); font-size: 13px; }
+.pairtag { display: block; color: var(--acc); font-size: 11px; }
+.mus summary small { font-weight: 400; margin-left: 6px; }
+.musg { display: grid; gap: 4px; margin: 8px 0; max-width: 560px; } .musg > div { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 8px; font-size: 13px; }
+.musg i { display: block; height: 8px; border-radius: 4px; background: var(--acc); opacity: .75; } .musg b { text-align: right; }
+/* v1.65: mis comidas */
+.qsaved { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0 4px; font-size: 12px; } .qsaved .chip { font-size: 12px; padding: 4px 10px; }
+.savedm small { white-space: normal; }
+/* v1.65: avisos y resumen del negocio */
+.annc { border-left: 3px solid var(--acc); } .annc p { margin: 6px 0 0; }
+.biz summary small { font-weight: 400; margin-left: 6px; }
+.bizg { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
+.bizg > div { background: var(--surf2); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; } .bizg b { font-size: 20px; } .bizg span { font-size: 12px; color: var(--muted); }
