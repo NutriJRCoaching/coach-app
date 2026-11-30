@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -623,6 +623,14 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Calendario**: la excepción de una semana ahora es un desplegable "¿Una semana distinta? → Esta / La próxima · semana N (fechas)" (`wsAddSel`), y el bloque se titula "Excepción · semana N … después vuelve el calendario de siempre".
 - **Grabación**: el comparador de fotos a pantalla completa (`#pvov`) queda dentro del escenario (no bajo los botones ni el guion). Videos webm sin duración: listener global en ui.js (`loadedmetadata` → salta al final y vuelve) para que se vea la duración total y se pueda elegir el minuto (panel y app del cliente).
 - Probado en modo demo (Chrome headless): check-in, alimentación, entrenamiento y calendario sin errores.
+
+## v1.66.1 (30-nov) — Check-in: correcciones de Joaquín
+- **Comparaciones solo sesión vs sesión de la misma rutina** (`lastEx` en data.js): un ejercicio original ya NO cae a la última vez en otra rutina; la primera vez de una rutina no tiene comparación ("Primera vez de esta rutina…"). Solo los reemplazos SOS buscan en cualquier rutina. Aplica a sesión, resumen, panel y preanálisis.
+- Sección 1 "La semana en números": fila **Entrenamiento · Rutina del día** (`weekTable(..., plan, extra)`): ✓ verde si la hizo el día que tocaba, amarillo "(tocaba X)" si la hizo otro día, "→ día" donde tocaba, ✗ rojo si no la hizo; 🏋️ = otro gimnasio; total y "N el día que tocaba" (también en el Timeline). El **gráfico de peso** pasó a un desplegable dentro de la sección 1 (`CI_W`); ya no hay sección de Peso aparte (secciones: 1 números, 2 alimentación, 3 entrenamiento, 4 fotos, 5 check-in, 6 preanálisis).
+- Entrenamiento del check-in: las sesiones en otro gimnasio dicen "🏋️ Hecho en otro gimnasio · no se compara" (si se marcó en la pestaña Entrenamiento); **Ajustes para la semana N** plegados por rutina con la lista de `routineMods` (orden, ejercicios, series, reps, RIR).
+- **Tendencia de consumo sin colores inventados**: se quitó el texto de abajo y la meta fija por grupo; el color sale solo si Joaquín define lo ideal para ESE cliente (botón "⚙ Definir lo ideal": por grupo "al menos / como mucho" N×/sem → `client.freqGoals` = {grupo: [">"|"<", n]}). Motivo: ej. jamón de pavo (embutido) y azúcar están en el plan de Felipe.
+- Preanálisis: peso justo después de los números; agrega entrenos hechos en otro día y los de otro gimnasio.
+- Pendiente por confirmar con Joaquín: las escalas del check-in (ej. dolor articular, digestión) usan ideales propuestos por Claude (`IDEAL` en coach.js), no definidos por él.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

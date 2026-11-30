@@ -14,7 +14,7 @@ import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCo
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported } from "./recorder.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
+import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
 import { REAL_FOODS } from "./realfoods.js";
@@ -211,7 +211,7 @@ const dayVal = (x, k) => { if (!x) return null; if (["kcal", "cho", "fat", "prot
 const ma7 = (vals) => vals.map((_, i) => { const w = vals.slice(Math.max(0, i - 6), i + 1).filter((v) => v != null); return w.length >= 2 ? avg(w) : null; });
 // Tabla de la semana día a día (Timeline y Check-in). v1.66: cada dato junto a lo suyo — pesaje bajo el peso, cardio bajo los pasos,
 // calidad de sueño y cafeína bajo el sueño.
-function weekTable(c, w, days, pdays, prevW) {
+function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
   const ph = c.phase || "";
   const R = w.days.map((d) => { const x = days[d] || {}; return { d, x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
   const pR = prevW.days.map((d) => { const x = pdays[d] || {}; return { x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
@@ -221,14 +221,25 @@ function weekTable(c, w, days, pdays, prevW) {
   const num = ([k, l, f, goal, fmt]) => { const a = agg(R, f), pa = agg(pR, f); return `<tr><td><b>${l}</b></td>${R.map((r) => cell(k, f(r), goal, fmt)).join("")}<td class="${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b></td><td class="muted">${goal ? fmt(goal) : ""}</td><td>${cmp(a, pa, ["weight", "wcorr", "sleep"].includes(k), k === "weight" || k === "wcorr")}</td></tr>`; };
   const sub = (l, f) => `<tr class="subrow"><td>${l}</td>${R.map((r) => `<td class="small">${f(r)}</td>`).join("")}<td colspan="3"></td></tr>`;
   const sep = (t) => `<tr class="secrow"><td colspan="${R.length + 4}">${t}</td></tr>`;
+  // v1.66.1: fila de entrenamiento — qué rutina tocaba cada día y si la hizo ESE día (verde), otro día (amarillo) o no la hizo (rojo)
+  const trainRow = !plan ? "" : (() => { const today = ymd(), D3 = (d) => fmtDate(d).split(" ")[0];
+    const cellT = (d) => { const out = [];
+      for (const sl of plan.slots.filter((x) => x.date === d && !x.rest)) { const ss = sl.session, og = ss?.otherGym ? " 🏋️" : "";
+        if (ss && ss.date === d) out.push(`<span class="g">✓ ${esc(sl.name)}${og}</span>`);
+        else if (ss) out.push(`<span class="muted">${esc(sl.name)} → ${D3(ss.date)}</span>`);
+        else out.push(d < today ? `<span class="r">✗ ${esc(sl.name)}</span>` : `<span class="muted">${esc(sl.name)}</span>`); }
+      for (const sl of plan.slots.filter((x) => x.session && x.session.date === d && x.date !== d)) out.push(`<span class="y">✓ ${esc(sl.name)}${sl.session.otherGym ? " 🏋️" : ""} <small>(tocaba ${D3(sl.date)})</small></span>`);
+      return out.join("<br>") || '<span class="muted">—</span>'; };
+    const onTime = plan.slots.filter((x) => !x.rest && x.session && x.session.date === x.date).length;
+    return `${sep("Entrenamiento")}<tr class="trrow"><td><b>Rutina del día</b></td>${R.map((r) => `<td class="small">${cellT(r.d)}</td>`).join("")}<td><b>${plan.doneCount}/${plan.total}</b></td><td colspan="2" class="small muted">${onTime} el día que tocaba</td></tr>`; })();
   return `<div class="card scroll-x"><table class="tbl tl"><tr><th></th>${R.map((r) => `<th>${fmtDate(r.d)}</th>`).join("")}<th>Promedio</th><th>Objetivo</th><th>vs sem. ant.</th></tr>
-  ${sep("Peso")}${num(["weight", "Peso (kg)", (r) => r.x.weight, null, r1])}${num(["wcorr", "Peso corregido (kg)", (r) => weightCorr(r.x), null, r1])}
+  ${trainRow}${sep("Peso")}${num(["weight", "Peso (kg)", (r) => r.x.weight, null, r1])}${num(["wcorr", "Peso corregido (kg)", (r) => weightCorr(r.x), null, r1])}
   ${sub("Pesaje", (r) => r.x.weight ? `${r.x.weightFast === false ? '<span class="r">sin ayuno</span>' : '<span class="g">ayunas</span>'}${r.x.weightBath === false ? '<br><span class="y">sin baño</span>' : ""}` : "—")}
   ${sep("Alimentación")}${[["kcal", "Calorías", (r) => r.t.kcal, c.kcal, r0], ["cho", "CHO (g)", (r) => r.t.cho, c.cho, r0], ["fat", "Lípidos (g)", (r) => r.t.fat, c.fat, r0], ["prot", "Proteína (g)", (r) => r.t.prot, c.prot, r0]].map(num).join("")}
   ${sep("Actividad")}${num(["steps", "Pasos", (r) => r.x.steps, c.steps, (v) => r0(v).toLocaleString("es-CL")])}${num(["cardio", "Cardio (min)", (r) => r.cardio, null, r0])}
   ${sep("Hidratación y descanso")}${num(["water", "Agua (ml)", (r) => r.water, c.water, r0])}${num(["sleep", "Sueño (h)", (r) => r.sl, c.sleep, r1])}
   ${sub("Calidad sueño", (r) => r.x.sleep?.quality || "—")}${sub("Cafeína PM (día anterior)", (r) => (r.x.cafPM == null ? "—" : r.x.cafPM ? '<span class="y">Sí</span>' : '<span class="g">No</span>'))}
-  </table><div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span><span class="muted">Pasarse en pasos, agua, sueño o proteína no se marca como malo. Peso corregido = si se pesó sin ir al baño, se restan ${STOOL_KG * 1000} g (una deposición promedio).</span></div></div>`;
+  </table><div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span><span class="muted">Pasarse en pasos, agua, sueño o proteína no se marca como malo. Peso corregido = si se pesó sin ir al baño, se restan ${STOOL_KG * 1000} g (una deposición promedio).${plan ? " 🏋️ = otro gimnasio." : ""}</span></div>${extra}</div>`;
 }
 async function tlView(c0, w) {
   const c = applyStage(c0, w.first), ph = c.phase || "";
@@ -890,10 +901,9 @@ const SEC_COL = { "Entrenamiento": "#ef4444", "Nutrición": "#22c55e", "Encuesta
 // Opción(es) ideales de cada escala: la elegida va en verde si es ideal, amarillo si está a un paso y rojo si está más lejos
 const IDEAL = { entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], suenoVs: [1, 2], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4] };
 const FOOD_COL = { "Frutas": "#f43f5e", "Verduras": "#22c55e", "Lácteos": "#e2e8f0", "Carne/Pollo/Cerdo": "#b45309", "Pescado/Mariscos": "#0ea5e9", "Legumbres": "#a16207", "Huevo": "#facc15", "Frutos secos": "#d97706", "Semillas": "#84cc16", "Ultraprocesados": "#a855f7", "Mayo/Mantequilla/Margarina": "#fde68a", "Azúcar de mesa": "#f9a8d4", "Embutidos": "#ef4444", "Alcohol": "#8b5cf6" };
-// Veces a la semana que conviene: "más" = ideal al menos tantas; "menos" = ideal como mucho tantas
-const FOOD_GOAL = { "Frutas": [">", 5], "Verduras": [">", 6], "Lácteos": [">", 4], "Pescado/Mariscos": [">", 2], "Legumbres": [">", 2], "Frutos secos": [">", 3], "Ultraprocesados": ["<", 1], "Mayo/Mantequilla/Margarina": ["<", 2], "Azúcar de mesa": ["<", 1], "Embutidos": ["<", 1], "Alcohol": ["<", 1] };
 const freqN = (v) => (v === "Todos los días" ? 7 : parseInt(v, 10) || 0);
-function ciAnswers(ci) {
+function ciAnswers(ci, c) {
+  const FG = c.freqGoals || {};
   const show = (v) => v != null && v !== "" && !(Array.isArray(v) && !v.length);
   const det = (k) => (ci[k + "Det"] ? `<div class="qdet">↳ ${esc(ci[k + "Det"])}</div>` : "");
   const scale = (k, label, opts) => { const i = opts.indexOf(ci[k]), id = IDEAL[k], dist = id && i >= 0 ? Math.min(...id.map((x) => Math.abs(x - i))) : null, col = dist == null ? "a" : dist === 0 ? "g" : dist === 1 ? "y" : "r";
@@ -902,8 +912,12 @@ function ciAnswers(ci) {
   const secs = CHECKIN.filter((sec) => !sec.open).map((sec) => {
     const col = SEC_COL[sec.t] || "var(--acc)";
     if (sec.freq) { const qs = sec.q.filter(([k]) => show(ci[k])); if (!qs.length) return "";
-      return `<div class="cisec" style="--sc:${col}"><h4>${esc(sec.t)}</h4><div class="freq">${qs.map(([k, l]) => { const n = freqN(ci[k]), g = FOOD_GOAL[l], j = !g ? "" : g[0] === ">" ? (n >= g[1] ? "g" : n >= g[1] - 2 ? "y" : "r") : n <= g[1] ? "g" : n <= g[1] + 2 ? "y" : "r";
-        return `<div class="fr" style="--fc:${FOOD_COL[l] || "#888"}"><span class="fn"><i></i>${esc(l)}</span><span class="fbar">${[1, 2, 3, 4, 5, 6, 7].map((x) => `<b class="${x <= n ? "on" : ""}"></b>`).join("")}</span><span class="fv ${j}">${n === 7 ? "Todos los días" : n === 0 ? "0" : n + "×/sem"}</span></div>`; }).join("")}</div><p class="muted small">Barra = días por semana. El número va en verde/amarillo/rojo según lo recomendable (más es mejor en frutas, verduras, legumbres, pescado…; menos es mejor en ultraprocesados, azúcar, embutidos, alcohol).</p></div>`; }
+      // v1.66.1: el color solo sale si Joaquín definió lo ideal para ESE cliente (c.freqGoals), porque depende de su plan
+      // (ej. el jamón de pavo es embutido pero está en el plan de Felipe). Sin ideal, el número va neutro.
+      const goalTxt = (g) => (g ? (g[0] === ">" ? `ideal: ${g[1] === 7 ? "todos los días" : "al menos " + g[1] + "×"}` : `ideal: ${g[1] === 0 ? "nunca" : "máx. " + g[1] + "×"}`) : "");
+      return `<div class="cisec" style="--sc:${col}"><div class="row between"><h4>${esc(sec.t)}</h4><button class="btn tiny ghost coach-only" data-a="fgEdit">${CI_FG ? "Listo" : "⚙ Definir lo ideal"}</button></div><div class="freq">${qs.map(([k, l]) => { const n = freqN(ci[k]), g = FG[l], j = !g ? "" : g[0] === ">" ? (n >= g[1] ? "g" : n >= g[1] - 2 ? "y" : "r") : n <= g[1] ? "g" : n <= g[1] + 2 ? "y" : "r";
+        const ed = CI_FG ? `<span class="fged"><select data-a-change="fgSet" data-g="${esc(l)}" data-f="op"><option value="">sin ideal</option><option value=">" ${g?.[0] === ">" ? "selected" : ""}>al menos</option><option value="<" ${g?.[0] === "<" ? "selected" : ""}>como mucho</option></select><select data-a-change="fgSet" data-g="${esc(l)}" data-f="n">${[0, 1, 2, 3, 4, 5, 6, 7].map((x) => `<option value="${x}" ${g && g[1] === x ? "selected" : ""}>${x === 7 ? "todos los días" : x + "×/sem"}</option>`).join("")}</select></span>` : "";
+        return `<div class="fr" style="--fc:${FOOD_COL[l] || "#888"}"><span class="fn"><i></i>${esc(l)}${g && !CI_FG ? ` <small class="muted">${goalTxt(g)}</small>` : ""}</span><span class="fbar">${[1, 2, 3, 4, 5, 6, 7].map((x) => `<b class="${x <= n ? "on" : ""}"></b>`).join("")}</span><span class="fv ${j}">${n === 7 ? "Todos los días" : n === 0 ? "0" : n + "×/sem"}</span>${ed}</div>`; }).join("")}</div></div>`; }
     const qs = sec.q.flatMap((x) => (x[2] === "list3" ? [[x[0], x[1], "list3"]] : [x])).filter(([k, , t]) => (t === "list3" ? [1, 2, 3].some((n) => show(ci[k + n])) : show(ci[k])));
     if (!qs.length) return "";
     return `<div class="cisec" style="--sc:${col}"><h4>${esc(sec.t)}</h4>${qs.map(([k, label, t]) => t === "list3" ? `<div class="qt"><div class="ql">${esc(label)}</div><ol class="qa2 top3">${[1, 2, 3].filter((n) => show(ci[k + n])).map((n) => `<li>${esc(ci[k + n])}</li>`).join("")}</ol></div>`
@@ -920,16 +934,30 @@ function ciKey(ci) {
 async function ciTraining(c, w, sessions, routines) {
   const wk = sessions.filter((x) => x.status === "fin" && x.weekKey === w.key).sort((a, b) => a.startedAt - b.startedAt), plan = weekPlan(c, routines, sessions, w.first);
   const PGI = { up: "▲", down: "▼", bad: "⚠", part: "▲", mix: "↕", same: "=" };
-  const rows = wk.map((x) => { const pv = prevFor(sessions, x), cnt = {}, names = { up: [], down: [] };
-    for (const e of x.exercises) { if (!exCounts(x, e) || !e.sets.some((y) => y.w !== "" || y.r !== "")) continue; const pg = exProgress(e, pv); if (!pg || pg.k === "new") continue; cnt[pg.k] = (cnt[pg.k] || 0) + 1; if (pg.k === "up" || pg.k === "part") names.up.push(e.name); if (["down", "bad", "mix"].includes(pg.k)) names.down.push(e.name); }
-    const sv = x.survey || {};
-    return `<div class="cit"><div class="row between"><b>${esc(x.routineName || "Entrenamiento")}</b><small class="muted">${fmtDate(x.date)}</small></div><div class="small">${Object.entries(cnt).map(([k, n]) => `<span class="prog ${k}">${PGI[k] || ""} ${n} ${{ up: "progresó", part: "progresó en parte", same: "se mantuvo", down: "bajó", bad: "técnica peor", mix: "mixto" }[k] || k}</span>`).join(" ") || '<span class="muted">Sin comparación aún</span>'}</div>
+  // Cada ejercicio se compara con la sesión anterior de SU MISMA rutina (v1.66.1); la primera vez de una rutina no tiene comparación
+  const rows = wk.map((x) => { const pv = prevFor(sessions, x), cnt = {}, names = { up: [], down: [] }, og = x.otherGym;
+    if (!og || (og.keep || []).length) for (const e of x.exercises) { if (!exCounts(x, e) || !e.sets.some((y) => y.w !== "" || y.r !== "")) continue; const pg = exProgress(e, pv); if (!pg || pg.k === "new") continue; cnt[pg.k] = (cnt[pg.k] || 0) + 1; if (pg.k === "up" || pg.k === "part") names.up.push(e.name); if (["down", "bad", "mix"].includes(pg.k)) names.down.push(e.name); }
+    const sv = x.survey || {}, first = !sessions.some((y) => y.status === "fin" && y.routineId === x.routineId && y.id !== x.id && (y.startedAt || 0) < (x.startedAt || 0));
+    return `<div class="cit ${og ? "og" : ""}"><div class="row between"><b>${esc(x.routineName || "Entrenamiento")}</b><small class="muted">${fmtDate(x.date)}</small></div>
+      ${og ? `<div class="small ogtag">🏋️ Hecho en otro gimnasio${og.name ? ": " + esc(og.name) : ""} · no se compara</div>` : ""}
+      <div class="small">${Object.entries(cnt).map(([k, n]) => `<span class="prog ${k}">${PGI[k] || ""} ${n} ${{ up: "progresó", part: "progresó en parte", same: "se mantuvo", down: "bajó", bad: "técnica peor", mix: "mixto" }[k] || k}</span>`).join(" ") || (og ? "" : `<span class="muted">${first ? "Primera vez de esta rutina: aún no hay con qué comparar" : "Sin comparación"}</span>`)}</div>
       ${names.up.length ? `<div class="small g">▲ ${names.up.map(esc).join(", ")}</div>` : ""}${names.down.length ? `<div class="small r">▼ ${names.down.map(esc).join(", ")}</div>` : ""}${sv.articular === "si" ? `<div class="small y">Dolor articular: ${esc(sv.articularDet || "sí")}</div>` : ""}</div>`; }).join("");
-  const T = targetWeek(c, sessions), rv = routines.map((r) => [r, routineReview(r, T, sessions)]).filter(([, x]) => x.k !== "wait");
+  // Ajustes para la semana siguiente, plegados por rutina: orden, ejercicios, series, reps y RIR (lo mismo que ve el cliente como "modificaciones")
+  const T = targetWeek(c, sessions), rv = routines.map((r) => [r, routineReview(r, T, sessions), routineMods(r, T.key, sessions).list]).filter(([, x]) => x.k !== "wait");
+  const adj = rv.length ? `<div class="ciadj"><div class="small"><b>Ajustes para la semana ${T.n}</b></div>${rv.map(([r, x, L]) => `<details class="adjd"><summary><span class="badge ${x.k === "ok" ? "g" : "y"}">${esc(r.name)} · ${x.k === "ok" ? (L.length ? "ajustada ✓" : "sin cambios ✓") : "por revisar"}</span> <small class="muted">${L.length ? `${L.length} cambio${L.length === 1 ? "" : "s"}` : "sin cambios"}</small></summary>${L.length ? `<ul class="small">${L.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="small muted">Sin cambios en orden, ejercicios, series, reps ni RIR.</p>'}</details>`).join("")}</div>` : "";
   return `<div class="card"><div class="row between"><div class="card-t">Entrenamiento · ${plan.doneCount} de ${plan.total} hechos</div><a class="btn tiny ghost" href="#coach/c/${c.id}/entrenos">Ajustar rutinas →</a></div>
-    ${rows ? `<div class="cits">${rows}</div>` : '<p class="muted small">Sin entrenamientos esta semana.</p>'}
-    ${rv.length ? `<p class="small mt">Rutinas para la semana ${T.n}: ${rv.map(([r, x]) => `<span class="badge ${x.k === "ok" ? "g" : "y"}">${esc(r.name)} · ${x.k === "ok" ? (x.same ? "sin cambios ✓" : "ajustada ✓") : "por revisar"}</span>`).join(" ")}</p>` : ""}</div>`;
+    ${rows ? `<div class="cits">${rows}</div>` : '<p class="muted small">Sin entrenamientos esta semana.</p>'}${adj}</div>`;
 }
+let CI_FG = false; // editando lo ideal de la tendencia de consumo
+act("fgEdit", () => { CI_FG = !CI_FG; refresh(); });
+act("fgSet", async (el) => {
+  const c = await getClient(CW.cid), G = { ...(c.freqGoals || {}) }, g = el.dataset.g, cur = G[g] || [">", 3];
+  if (el.dataset.f === "op") { if (!el.value) delete G[g]; else G[g] = [el.value, cur[1]]; } else G[g] = [cur[0], +el.value];
+  // con merge, Firestore mezcla los mapas: se borra el mapa y se vuelve a escribir completo para que un "sin ideal" sí se quite
+  await db.set("clients/" + CW.cid, { freqGoals: null }); await db.set("clients/" + CW.cid, { freqGoals: Object.keys(G).length ? G : null }); refresh();
+});
+let CI_W = false; // el gráfico de peso plegado queda abierto o cerrado al refrescar
+act("ciWTog", (el) => { CI_W = !el.parentElement.open; });
 async function checkinsView(c0, w) {
   const c = applyStage(c0, w.first), prevW = weekInfo(c, addDays(w.first, -7)), cid = c.id;
   const [ci, fbs, days, pdays, allDays, sessions, routines, photosAll] = await Promise.all([db.get(`clients/${cid}/checkins/${w.key}`), db.list(`clients/${cid}/feedbacks`), getDays(w.first, w.last, cid), getDays(prevW.first, prevW.last, cid), getDays(addDays(ymd(), -120), ymd(), cid), getSessions(cid), getRoutines(cid), db.list(`clients/${cid}/photos`).catch(() => [])]);
@@ -946,13 +974,13 @@ async function checkinsView(c0, w) {
     <span class="row gap coach-only">${recSupported() ? `<button class="btn primary" data-a="recStart" data-w="${w.key}">● Grabar retro</button>` : ""}${ci && !done ? `<button class="btn small" data-a="ciAnswer" data-n="${w.n}">Ir a Retroalimentación</button><button class="btn small ghost" data-a="ciMark" data-w="${w.key}">Marcar respondido</button>` : ""}</span></div>
     <p class="small muted coach-only">Antes de responder: busca el progreso, las barreras y lo que viene, y acuerda <b>una sola acción</b> para la semana. El preanálisis (abajo) sigue el mismo orden de esta página y al grabar aparece en tu guion, no en el video.</p></div>`;
   const sec = (n, t) => `<h2 class="cist"><span>${n}</span>${t}</h2>`;
-  return head + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW)
+  const wDet = `<details class="wdet" ${CI_W ? "open" : ""}><summary data-a="ciWTog">📈 Ver cómo se movió el peso</summary>${weightCard(allDays)}</details>`;
+  return head + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet)
     + sec(2, "Alimentación · macros del día a día") + `<div class="card">${macroTable(c, days, regDays, foodPh)}</div>`
-    + sec(3, "Peso") + weightCard(allDays)
-    + sec(4, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
-    + sec(5, "Fotos") + `<div class="card">${fotos}</div>`
-    + sec(6, "Su check-in") + (ci ? `${ciKey(ci)}${ci.entrenos ? `<p class="small muted">Entrenamientos según él: <b>${esc(ci.entrenos)}</b> · días con registro de comida: ${ci.diasRegistrados ?? "—"}/7</p>` : ""}${ciAnswers(ci)}` : `<div class="card"><p class="muted">Aún no envía el check-in de esta semana.</p></div>`)
-    + `<details class="predet coach-only" open><summary>${sec(7, "Preanálisis <small class=\"muted\">(solo para ti)</small>")}</summary>${await preanalysis(c0, w)}</details>`;
+    + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
+    + sec(4, "Fotos") + `<div class="card">${fotos}</div>`
+    + sec(5, "Su check-in") + (ci ? `${ciKey(ci)}${ci.entrenos ? `<p class="small muted">Entrenamientos según él: <b>${esc(ci.entrenos)}</b> · días con registro de comida: ${ci.diasRegistrados ?? "—"}/7</p>` : ""}${ciAnswers(ci, c)}` : `<div class="card"><p class="muted">Aún no envía el check-in de esta semana.</p></div>`)
+    + `<details class="predet coach-only" open><summary>${sec(6, "Preanálisis <small class=\"muted\">(solo para ti)</small>")}</summary>${await preanalysis(c0, w)}</details>`;
 }
 
 act("ciAnswer", (el) => { CW.n = +el.dataset.n; go(`coach/c/${CW.cid}/feedback`); });
@@ -970,7 +998,7 @@ async function preanalysis(c0, w) {
   const wk = sessions.filter((x) => x.status === "fin" && x.weekKey === w.key);
   let up = 0, comp = 0; const gains = [];
   for (const x of wk) { const pv = prevFor(sessions, x); for (const e of x.exercises) { if (!exCounts(x, e)) continue; const pg = exProgress(e, pv); if (pg && pg.k !== "new") { comp++; if (pg.k === "up") { up++; gains.push(e.name); } } } }
-  const SEC = [["num", "La semana en números"], ["food", "Alimentación"], ["peso", "Peso"], ["ent", "Entrenamiento"], ["fotos", "Fotos"], ["ci", "Su check-in"], ["resp", "Responder"]], L = Object.fromEntries(SEC.map(([k]) => [k, []]));
+  const SEC = [["num", "La semana en números"], ["peso", "Peso"], ["food", "Alimentación"], ["ent", "Entrenamiento"], ["fotos", "Fotos"], ["ci", "Su check-in"], ["resp", "Responder"]], L = Object.fromEntries(SEC.map(([k]) => [k, []]));
   const add = (sec, k, t) => L[sec].push([k, t]);
   const pct = (v, m) => { const x = Math.round((Math.abs(v - m) / m) * 100); return x ? `${v >= m ? "+" : "−"}${x} %` : "≈ meta"; };
   // números de la semana
@@ -996,6 +1024,8 @@ async function preanalysis(c0, w) {
   else if (wA) add("peso", "m", `Peso promedio: <b>${r1(wA)} kg</b>`);
   // entrenamiento
   if (plan.total) add("ent", plan.doneCount >= plan.total ? "g" : "r", `Entrenamientos: <b>${plan.doneCount} de ${plan.total}</b>`);
+  { const late = plan.slots.filter((x) => !x.rest && x.session && x.session.date !== x.date).length; if (late) add("ent", "m", `${late} entrenamiento${late === 1 ? "" : "s"} en otro día del que tocaba`); }
+  { const og = wk.filter((x) => x.otherGym).map((x) => x.routineName); if (og.length) add("ent", "m", `En otro gimnasio: ${og.map(esc).join(", ")} (no se compara)`); }
   if (comp) add("ent", up / comp >= 0.3 ? "g" : "m", `Progresó en <b>${up} de ${comp}</b> ejercicios${gains.length ? ` (${[...new Set(gains)].slice(0, 3).map(esc).join(", ")})` : ""}`);
   if (wk.some((x) => x.survey?.articular === "si") || /Leve|Moderado|Alto/.test(ci?.articular || "")) add("ent", /Moderado|Alto/.test(ci?.articular || "") || wk.some((x) => x.survey?.articular === "si") ? "r" : "m", `Molestia articular${ci?.articular ? " " + esc(ci.articular).toLowerCase() : ""}: ${esc(ci?.articularDet || wk.find((x) => x.survey?.articularDet)?.survey?.articularDet || "revisar")}`);
   const peor = [...new Set(wk.flatMap((x) => x.exercises.filter((e) => e.tech === "peor" || e.sets.some((y) => y.tech === "peor")).map((e) => e.name)))];

@@ -182,7 +182,7 @@ export function prevSession(sessions, s) {
 }
 export const refSet = (prev, exId, j) => prev?.exercises?.find((e) => e.exId === exId)?.sets?.[j] || null;
 // "Última vez" de cada ejercicio (v1.45): se busca la última sesión terminada en que se hizo ESE ejercicio.
-// v1.65.2: se prefiere la misma rutina; si ahí no está, cualquier rutina.
+// v1.66.1: solo la misma rutina (salvo reemplazos SOS, que buscan en cualquier rutina).
 // · Ejercicio original: solo cuenta cuando se hizo el original (no un reemplazo SOS que quedó en su lugar).
 // · Reemplazo SOS (e.replaced): la última vez que se hizo ese reemplazo (por nombre), aunque haya sido en otra semana o como extra.
 const normN = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -197,7 +197,10 @@ export function lastEx(sessions, s, e) {
   const pick = (list) => { for (const x of list) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y) && exCounts(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; } return null; };
   // v1.65.2 (pedido de Joaquín): primero la última sesión de ESTA MISMA rutina (ej. el lunes pasado para "Posterior A");
   // solo si en esta rutina nunca se hizo el ejercicio, la última vez en cualquier rutina.
-  return (s.routineId ? pick(before.filter((x) => x.routineId === s.routineId)) : null) || pick(before);
+  // v1.66.1 (Joaquín: "las comparaciones son de una sesión vs otra"): un ejercicio original se compara SOLO con la sesión anterior de su
+  // misma rutina — si en esta rutina es la primera vez, no hay comparación. Solo un reemplazo SOS busca su última vez en cualquier rutina.
+  if (s.routineId) { const same = pick(before.filter((x) => x.routineId === s.routineId)); if (same || !e.replaced) return same; }
+  return pick(before);
 }
 // ---------- Récords personales (v1.64, pedido de Joaquín): "nuevo peso" = más kg que nunca en ese ejercicio;
 // "rep extra" = más reps que nunca con ese peso (o con uno mayor). Sin importar el RIR. La primera vez no es récord.
