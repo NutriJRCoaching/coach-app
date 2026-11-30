@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.66.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -634,6 +634,14 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.66.2 (30-nov) — Escalas del check-in revisadas con Joaquín
 - "Fuerza y rendimiento" usa la escala de la disposición: Muy baja · Baja · Normal · Alta · Muy alta (ideal Normal–Muy alta; pide "¿a qué lo asocias?" en Muy baja/Baja). Las respuestas antiguas (Muy malos…Muy buenos) se traducen al mostrarlas.
 - Confirmado por Joaquín: DOMS sin dolor/molestias leves = verde, adolorido = amarillo, muy adolorido e incapacitante = rojo; dolor articular nada = verde, leve = amarillo (precaución); energía en las sesiones OK. "Sueño vs la semana anterior" queda NEUTRO (depende de cómo fue la anterior). El resto de `IDEAL` sigue siendo propuesta de Claude: revisar con él si pide cambios.
+
+## v1.66.3 (30-nov) — Cada dato en un solo lugar (pedido de Joaquín: "falta que la app converse más consigo misma")
+- **Cardio**: una sola fuente = Entrenamiento → Configuración (`c.cardio`: perWeek, minutes, days, type, desc). La fila de cardio de la tabla semanal (Timeline y Check-in) ahora usa eso: minutos por día, día sugerido sin cardio = "✗ sugerido" (rojo) o "sugerido" (futuro), total "N× · M min" vs objetivo "N× M min". Se quitó la columna Cardio de Etapas (`stage.cardio` ya no se edita).
+- "vs sem. ant." con diferencia 0 sale gris "=" (antes "0" en rojo).
+- **Datos y objetivos**: si el cliente tiene planes por etapa (`hasPlans`), ya no muestra calorías, macros ni la pauta por porciones (viven solo en Plan alimentación) ni el selector de etapa si hay etapas; quedan pasos, agua y sueño. `saveData` solo toca `pauta` si los campos existen.
+- **Descanso entre series por defecto** (`c.rest`) se movió de Datos a Entrenamiento → Configuración (`restSet`).
+- **Progreso**: se quitó el resumen por rutina repetido (está en Entrenamiento).
+- Propuestas conversadas, pendientes de su decisión: juntar Retroalimentación dentro de Check-in; quitar la tabla día a día del Timeline (ya está en Check-in); mover link del PDF e indicaciones del plan a Plan alimentación; pasos base (Datos) vs pasos por etapa (Etapas).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
