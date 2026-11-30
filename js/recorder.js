@@ -1,7 +1,7 @@
 // Grabador de retroalimentación tipo Loom: graba esta pestaña (o la pantalla) con la cara del coach en una burbuja,
 // transcribe en vivo lo que dice (reconocimiento de voz de Chrome, gratis) y sube el video a su Google Drive.
 import { CONFIG } from "./config.js";
-import { act, toast, $ } from "./ui.js";
+import { act, toast, $, confirmBox } from "./ui.js";
 import { esc, LS } from "./util.js";
 
 let R = null; // grabación en curso
@@ -61,10 +61,11 @@ export async function startRecording({ onDone, guideHtml }) {
   }
   const out = new MediaStream([videoTrack, ...cam.getAudioTracks()]);
   const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
-  const rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 3_000_000, // 1080p nítido (antes 720p a 1,2 Mbps); ≈ 22 MB por minuto
-    audioBitsPerSecond: 96_000 });
+  const opts = { mimeType: mime, videoBitsPerSecond: 3_000_000, // 1080p nítido (antes 720p a 1,2 Mbps); ≈ 22 MB por minuto
+    audioBitsPerSecond: 96_000 };
+  const rec = new MediaRecorder(out, opts);
   const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  R = { rec, chunks, t0: Date.now(), paused: 0, pausedAt: 0, transcript: "", interim: "", cues: [], marks: [], uStart: null, mirror: LS.get("bubMirror") !== "0", onDone, cam, color: "#ef4444", stopAll: () => { stopTick(); screen.getTracks().forEach((t) => t.stop()); cam.getTracks().forEach((t) => t.stop()); } };
+  R = { rec, chunks, out, opts, t0: Date.now(), paused: 0, pausedAt: 0, transcript: "", interim: "", cues: [], marks: [], uStart: null, mirror: LS.get("bubMirror") !== "0", onDone, cam, color: "#ef4444", stopAll: () => { stopTick(); screen.getTracks().forEach((t) => t.stop()); cam.getTracks().forEach((t) => t.stop()); } };
   vt.onended = () => stopRecording(); // si toca "Dejar de compartir" en Chrome
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) {
@@ -149,7 +150,7 @@ act("drawTog", () => { const c = $("#recdraw"); if (!c || !R) return; R.drawing 
 act("drawColor", (el) => { if (!R) return; R.color = el.dataset.c; R.drawing = true; $("#recdraw")?.classList.add("on"); bar(); });
 act("drawClear", () => R?.clearDraw?.());
 function countdown() {
-  return new Promise((res) => { const d = document.createElement("div"); d.className = "reccount"; document.body.appendChild(d); let n = 3; const tick = () => { if (!n) { d.remove(); return res(); } d.textContent = n--; setTimeout(tick, 800); }; tick(); });
+  return new Promise((res) => { const d = document.createElement("div"); d.className = "reccount"; document.body.appendChild(d); let n = 5; const tick = () => { if (!n) { d.remove(); return res(); } d.textContent = n--; setTimeout(tick, 1000); }; tick(); // v1.67.1: 5 s para alcanzar a acomodarte });
 }
 function cleanupUI(keepStage) { ["recbub", "recdraw", "recbar", ...(keepStage ? [] : ["recstage", "recguide"])].forEach((id) => document.getElementById(id)?.remove()); }
 function endUI() { cleanupUI(); document.body.classList.remove("rec-on", "rec-guide"); }
@@ -175,6 +176,8 @@ function bar() {
     <button class="rb ${R.camOff ? "on" : ""}" data-a="bubHide" title="Ocultar cámara">${R.camOff ? "🙈" : "📷"}<small>Cámara</small></button>
     ${guide ? `<button class="rb ${gOn ? "on" : ""}" data-a="guideTog" title="Mostrar u ocultar tu guion">📋<small>Guion</small></button>` : ""}
     <span class="grow"></span>
+    <button class="rb" data-a="recRestart" title="Borra lo grabado y parte de nuevo (sin volver a elegir pantalla)">↺<small>Reiniciar</small></button>
+    <button class="rb" data-a="recCancel" title="Descarta la grabación y cierra todo">🗑<small>Descartar</small></button>
     <button class="rb stop" data-a="recStop" title="Terminar">■<small>Terminar</small></button>`;
   clearInterval(R.iv); R.iv = setInterval(() => { const t = document.getElementById("recT"); if (t) t.textContent = fmt(secs()); }, 500);
 }
@@ -184,6 +187,27 @@ act("recPause", () => {
   bar();
 });
 act("recStop", () => stopRecording());
+// v1.67.1: descartar y reiniciar mientras grabas. Reiniciar usa la misma pantalla y cámara (no vuelve a pedir permisos): borra lo grabado,
+// los capítulos y la transcripción, y parte otra vez con la cuenta regresiva.
+const killRec = (r) => { r.rec.ondataavailable = null; r.rec.onstop = null; try { if (r.rec.state !== "inactive") r.rec.stop(); } catch {} };
+act("recRestart", async () => {
+  if (!R || !R.started) return;
+  if (!(await confirmBox("¿Borrar lo grabado y empezar de nuevo?", "Reiniciar"))) return;
+  if (!R) return;
+  killRec(R);
+  const rec = new MediaRecorder(R.out, R.opts); R.chunks = []; rec.ondataavailable = (e) => e.data.size && R.chunks.push(e.data);
+  Object.assign(R, { rec, transcript: "", interim: "", cues: [], marks: [], uStart: null, paused: 0, pausedAt: 0, started: false });
+  R.clearDraw?.(); bar();
+  await countdown(); if (!R) return;
+  rec.start(1000); R.t0 = Date.now(); R.started = true; bar();
+  try { R.sr?.start(); } catch {}
+});
+act("recCancel", async () => {
+  if (!R) return;
+  if (!(await confirmBox("¿Descartar esta grabación? No se guarda nada.", "Descartar"))) return;
+  const r = R; if (!r) return; R = null;
+  killRec(r); r.stopAll(); clearInterval(r.iv); try { r.sr?.stop(); } catch {} endUI(); toast("Grabación descartada");
+});
 export function stopRecording() {
   if (!R || R.rec.state === "inactive") return;
   const r = R;
