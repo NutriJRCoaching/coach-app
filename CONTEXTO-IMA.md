@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.9**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.68.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -681,6 +681,15 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Grabación a 2 Mbps** (antes 3): ≈ 15 MB por minuto; una retro de 15 min ≈ 225 MB.
 - **Borrar retros de más de 4 semanas**: en Clientes sale un aviso amarillo "🗑 N videos de retro con más de 4 semanas" (`oldVidsCard`, usa `x.feedbacks` de loadCtx: `videoUrl` de Drive y `at` > 28 días) → "Borrar de Drive" (`vidPurge`, `deleteFromDrive` en recorder.js con permiso drive.file: solo archivos que subió la app). La retro queda en la app del cliente sin video (`videoUrl: ""`, `videoDeleted`). No es automático: necesita que él toque el botón (el permiso de Drive es desde su navegador).
 - Joaquín: sus retros suelen durar ~15 min; quiere acortarlas guiándose con el preanálisis.
+
+## v1.68.0 (1-dic) — Retro de Felipe semana 3: colores con RIR, alertas, kg por semana, video que sigue donde quedó
+- **Tabla semana a semana, colores por serie contando el RIR** (`blockSetK` en data.js, usa `perfText`): 16×9 RIR 0 vs 16×8 RIR 1 = neutro (antes rojo). Unilaterales miran los dos lados (`rir2` nuevo en `routineBlock`; si el RIR de cada lado difiere se muestran ambos). "vs 1ª vez" también cuenta el RIR (`repsDelta`; el fallo no suma ni resta).
+- **Regla confirmada por Joaquín:** si la serie 1 se mantiene y la 2 progresa (sin que ninguna baje) el ejercicio **progresó** (ya estaba así en `exProgress`, que usan resumen, check-in y preanálisis).
+- **Alertas solo para el coach** (`setFlags` en data.js): círculo amarillo "?" junto a la serie (tocar = explicación en un aviso, `flagInfo`): (1) unilateral con el mismo peso y **3+ reps de diferencia** entre lados contando el RIR (ej. elevaciones laterales 6,8×10 | 6,8×13); (2) una serie con **más peso y más reps** (reps o reps+RIR) que la serie anterior (ej. 55×8 RIR 1 → 57,5×10): falta de foco, técnica distinta o sin calentar. 55×8 RIR 1 → 57,5×8 RIR 0 NO es alerta. El cliente no ve nada de esto.
+- **Kg sugerido por semana** (`routine.wWeek`): al escribir un kg se guarda la semana destino (`RE.T`). Cuando la semana destino pasa a la siguiente y esa semana ya se usó (hizo la rutina esa semana o la semana ya pasó), `wWeekCheck` (coach.js) borra todos los kg sugeridos de la rutina y guarda (se puede deshacer). Rutinas antiguas sin `wWeek`: se asume la semana que se ajusta ahora. En la app del cliente, `newSession` ignora los kg si `wWeek` no es su semana.
+- **El "305" del Jalón de Felipe**: casi seguro era el kg de la **Pantorrilla en Prensa** (ejercicio n° 4 de la otra rutina; hizo 300 y 305 kg). El campo con foco no se re-dibujaba (morphdom lo saltaba) y conservaba `data-k` de la otra rutina al cambiar de pestaña, así que al salir del campo se escribía en la rutina abierta. Arreglo: inputs de la tabla con `data-rid` + `wrongR(el)` en `setF/exF/gSets/exUni/exPair` (si es de otra rutina no se guarda y avisa); `paint` (app.js) ya no protege un campo con foco si ahora corresponde a otro dato (lo saca de foco).
+- **"Tiene una duda sobre tu retro" falso** (`emptyAnswer` en util.js): si todas las palabras son del tipo "ninguna duda / todo bien / no / nada / gracias", no cuenta como duda (ni como "faltó algo"); "no entendí lo del jalón" o cualquier "?" sí cuenta. Si no queda nada, sale en gris "Vio tu retro: sin dudas".
+- **Video de retro sigue donde quedó** (player.js `resumeSetup`): guarda el minuto en el celular (LS `fbPos-{cid}-{semana}`, cada 2 s, al pausar, al salir de la app/ocultar) y en `fbreplies/{semana}.pos` (cada 30 s y al salir, por si cambia de celular). Al volver a abrir: salta a ese minuto con "Sigues desde 3:12, donde quedaste · ↺ Ver desde el inicio". Al terminar vuelve a 0. Solo en el reproductor propio (archivos/Drive con `driveKey`), no en iframes de YouTube. Probado en modo demo.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

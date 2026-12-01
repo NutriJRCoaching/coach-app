@@ -10,7 +10,7 @@ import { keyPhrases } from "./transcribe.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
-import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, planStr, setStr, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
+import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
@@ -589,7 +589,11 @@ function blockGrid(c, r, sessions, rv) {
   // Semana a la que van los cambios (igual que al guardar): la siguiente si ya se abrió la revisión; si no, la actual (o la 1 si aún no parte)
   const T = targetWeek(c, sessions), nextN = T.n, rs = routineReview(r, T, sessions);
   migrateWSug(r);
-  const prog = (y, p) => { if (!y || !p) return ""; const dw = (+y.w || 0) - (+p.w || 0), dr = (+y.r || 0) - (+p.r || 0); return dw > 0 || (dw === 0 && dr > 0) ? "up" : dw < 0 || (dw === 0 && dr < 0) ? "down" : ""; };
+  wWeekCheck(r, T, sessions, c);
+  // v1.68: verde/rojo contando el RIR (16×9 RIR 0 = 16×8 RIR 1 → neutro); unilateral mira los dos lados
+  const prog = (y, p) => blockSetK(y, p);
+  const rirS = (v) => (v === "" || v == null ? "" : v === "F" ? "Fallo" : "RIR " + esc(v));
+  const flagI = (t) => (t.length ? ` <span class="flag" data-a="flagInfo" title="${esc(t.join("\n"))}">?</span>` : "");
   const repsTxt = (e) => (e.sets || []).map((x) => x.reps ?? "").join(", "), rirTxt = (e) => [...new Set((e.sets || []).map((x) => x.rir ?? ""))].join(", ");
   const dirty = exDiff(r.exercises, RE.orig) || (r.note || "") !== (RE.origNote || "") || r.isNew;
   const hasCh = changesWeek(r, sessions) === T.key;
@@ -603,20 +607,20 @@ function blockGrid(c, r, sessions, rv) {
     // v1.66 (pedido de Joaquín): lo que cambia respecto de lo indicado la semana anterior (series, reps o RIR) se pinta en rojo
     const bw = B.weeks.filter((wk) => wk < T.key && cs[wk]?.plan?.length).pop(), base = bw ? cs[bw].plan : null;
     const bv = (j, f) => (base?.[j] ? String(base[j][f] ?? "") : null), dif = (v, j, f) => base && (bv(j, f) === null || String(v ?? "") !== bv(j, f)) ? "chg" : "";
-    return `<tr><td class="exc"><b>${k + 1}. ${esc(e.name || "—")}</b><label class="unick" title="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-k="${k}"> Unilateral (izq/der)</label>${k < r.exercises.length - 1 || e.pair ? `<label class="unick" title="Se hace seguido con el siguiente ejercicio y el descanso va después de los dos"><input type="checkbox" ${e.pair ? "checked" : ""} data-a-change="exPair" data-k="${k}"> Biserie con el siguiente</label>` : ""}${k && r.exercises[k - 1]?.pair ? `<small class="pairtag">↳ en biserie con el anterior</small>` : ""}</td>${weeks.map((wk, i) => { const cl = cs[wk], pv = i ? cs[weeks[i - 1]] : null; if (!cl) return `<td class="muted center nodata" data-l="Semana ${+wk.slice(1)}">—</td>`;
+    return `<tr><td class="exc"><b>${k + 1}. ${esc(e.name || "—")}</b><label class="unick" title="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-rid="${r.id}" data-k="${k}"> Unilateral (izq/der)</label>${k < r.exercises.length - 1 || e.pair ? `<label class="unick" title="Se hace seguido con el siguiente ejercicio y el descanso va después de los dos"><input type="checkbox" ${e.pair ? "checked" : ""} data-a-change="exPair" data-rid="${r.id}" data-k="${k}"> Biserie con el siguiente</label>` : ""}${k && r.exercises[k - 1]?.pair ? `<small class="pairtag">↳ en biserie con el anterior</small>` : ""}</td>${weeks.map((wk, i) => { const cl = cs[wk], pv = i ? cs[weeks[i - 1]] : null; if (!cl) return `<td class="muted center nodata" data-l="Semana ${+wk.slice(1)}">—</td>`;
       const pl = planStr(cl.plan), chg = pv && planStr(pv.plan) !== pl;
-      return `<td class="wkc" data-l="Semana ${+wk.slice(1)}"><div class="pl ${chg ? "chg" : ""}">${esc(pl || "libre")}${cl.tech ? ` <span class="badge tech-${cl.tech}" title="Técnica ${cl.tech}">${{ mejor: "↑", igual: "=", peor: "↓" }[cl.tech] || ""}</span>` : ""}${cl.notes.length ? ` <span class="nt" title="${esc(cl.notes.join(" · "))}">💬</span>` : ""}${cl.replaced ? ` <span class="nt" title="Usó un reemplazo">⇄</span>` : ""}</div>${cl.sets.map((y, j) => `<div class="dn ${prog(y, pv?.sets?.[j])}">${esc(setStr(y))}${y.rir !== "" && y.rir != null ? `<small> ${y.rir === "F" ? "Fallo" : "RIR " + esc(y.rir)}</small>` : ""}</div>`).join("") || '<div class="muted small">sin datos</div>'}</td>`; }).join("")}
+      return `<td class="wkc" data-l="Semana ${+wk.slice(1)}"><div class="pl ${chg ? "chg" : ""}">${esc(pl || "libre")}${cl.tech ? ` <span class="badge tech-${cl.tech}" title="Técnica ${cl.tech}">${{ mejor: "↑", igual: "=", peor: "↓" }[cl.tech] || ""}</span>` : ""}${cl.notes.length ? ` <span class="nt" title="${esc(cl.notes.join(" · "))}">💬</span>` : ""}${cl.replaced ? ` <span class="nt" title="Usó un reemplazo">⇄</span>` : ""}</div>${(() => { const fl = setFlags(cl.sets); return cl.sets.map((y, j) => `<div class="dn ${prog(y, pv?.sets?.[j])}">${esc(setStr(y))}${rirS(y.rir) ? `<small> ${rirS(y.rir)}${y.w2 !== undefined && rirS(y.rir2) && rirS(y.rir2) !== rirS(y.rir) ? " | " + rirS(y.rir2) : ""}</small>` : ""}${flagI(fl[j])}</div>`).join(""); })() || '<div class="muted small">sin datos</div>'}</td>`; }).join("")}
       ${(() => { const ks = B.weeks.filter((wk) => cs[wk]?.sets?.length); if (ks.length < 2) return `<td class="vs1 muted center nodata" data-l="vs 1ª vez">—</td>`; const f = cs[ks[0]].sets, l = cs[ks[ks.length - 1]].sets;
-        return `<td class="vs1" data-l="vs 1ª vez">${l.slice(0, 2).map((y, j) => { const a = f[j]; if (!a) return ""; const dw = r1((+y.w || 0) - (+a.w || 0)), dr = (+y.r || 0) - (+a.r || 0); return `<div><small class="muted">S${j + 1}</small> <b class="${dw > 0 ? "g" : dw < 0 ? "r" : ""}">${dw > 0 ? "+" : ""}${String(dw).replace(".", ",")} kg</b> <span class="${dr > 0 ? "g" : dr < 0 ? "r" : "muted"}">${dr > 0 ? "+" : ""}${dr} reps</span></div>`; }).join("")}</td>`; })()}
-      <td class="nx" data-l="Semana ${nextN} · series"><input type="number" min="0" max="10" value="${(e.sets || []).length}" data-a-change="gSets" data-k="${k}" style="width:52px" class="${base && base.length !== (e.sets || []).length ? "chg" : ""}" ${base ? `title="La semana anterior: ${base.length} series"` : ""}></td>
-      <td class="nx" data-l="Cada serie: reps · RIR · kg sugerido"><div class="psets">${(e.sets || []).map((x, j) => `<span class="ps"><small>S${j + 1}</small><input class="${dif(x.reps, j, "reps")}" ${base ? `data-base="${esc(bv(j, "reps") ?? "\u0000")}"` : ""} value="${esc(x.reps ?? "")}" data-a-change="setF" data-k="${k}" data-j="${j}" data-f="reps" placeholder="8-10" title="Repeticiones de la serie ${j + 1}${base && bv(j, "reps") !== null ? ` (semana anterior: ${esc(bv(j, "reps") || "–")})` : ""}"><select class="${dif(x.rir, j, "rir")}" ${base ? `data-base="${esc(bv(j, "rir") ?? "\u0000")}"` : ""} data-a-change="setF" data-k="${k}" data-j="${j}" data-f="rir" title="RIR de la serie ${j + 1}">${["", "F", 0, 1, 2, 3, 4, 5].map((v) => `<option value="${v}" ${String(x.rir ?? "") === String(v) ? "selected" : ""}>${v === "" ? "RIR –" : v === "F" ? "Fallo" : "RIR " + v}</option>`).join("")}</select><input class="kgs" value="${esc(x.w ?? "")}" data-a-change="setF" data-k="${k}" data-j="${j}" data-f="w" placeholder="kg" inputmode="decimal" title="Kg sugerido de la serie ${j + 1} (opcional)"></span>`).join("") || '<span class="muted small">Pon cuántas series</span>'}</div></td>
-      <td class="nx" data-l="Comentario del ejercicio"><input value="${esc(e.weekNote || "")}" data-a-change="exF" data-k="${k}" data-f="weekNote" placeholder="Ej: controla la bajada" style="min-width:200px">${exVidCell(e, k)}</td></tr>`; }).join("")}</table></div>
-  <p class="muted small">Cada semana muestra lo indicado (series×reps RIR; en rojo si cambió respecto de la semana anterior) y en la semana que viene se pinta en <b class="r">rojo</b> lo que cambiaste (series, reps o RIR) y lo hecho por serie (verde = subió peso o reps, rojo = bajó). En reps puedes poner una por serie separadas por coma (“8, 6”) o una sola para todas. ${weeks.length ? "" : "Aún no hay entrenamientos de esta rutina."}</p></div>`;
+        return `<td class="vs1" data-l="vs 1ª vez">${l.slice(0, 2).map((y, j) => { const a = f[j]; if (!a) return ""; const dw = r1((+y.w || 0) - (+a.w || 0)), dr = repsDelta(y, a); return `<div title="Reps contando las que quedaron en reserva (RIR)"><small class="muted">S${j + 1}</small> <b class="${dw > 0 ? "g" : dw < 0 ? "r" : ""}">${dw > 0 ? "+" : ""}${String(dw).replace(".", ",")} kg</b> <span class="${dr > 0 ? "g" : dr < 0 ? "r" : "muted"}">${dr > 0 ? "+" : ""}${dr} reps</span></div>`; }).join("")}</td>`; })()}
+      <td class="nx" data-l="Semana ${nextN} · series"><input type="number" min="0" max="10" value="${(e.sets || []).length}" data-a-change="gSets" data-rid="${r.id}" data-k="${k}" style="width:52px" class="${base && base.length !== (e.sets || []).length ? "chg" : ""}" ${base ? `title="La semana anterior: ${base.length} series"` : ""}></td>
+      <td class="nx" data-l="Cada serie: reps · RIR · kg sugerido"><div class="psets">${(e.sets || []).map((x, j) => `<span class="ps"><small>S${j + 1}</small><input class="${dif(x.reps, j, "reps")}" ${base ? `data-base="${esc(bv(j, "reps") ?? "\u0000")}"` : ""} value="${esc(x.reps ?? "")}" data-a-change="setF" data-rid="${r.id}" data-k="${k}" data-j="${j}" data-f="reps" placeholder="8-10" title="Repeticiones de la serie ${j + 1}${base && bv(j, "reps") !== null ? ` (semana anterior: ${esc(bv(j, "reps") || "–")})` : ""}"><select class="${dif(x.rir, j, "rir")}" ${base ? `data-base="${esc(bv(j, "rir") ?? "\u0000")}"` : ""} data-a-change="setF" data-rid="${r.id}" data-k="${k}" data-j="${j}" data-f="rir" title="RIR de la serie ${j + 1}">${["", "F", 0, 1, 2, 3, 4, 5].map((v) => `<option value="${v}" ${String(x.rir ?? "") === String(v) ? "selected" : ""}>${v === "" ? "RIR –" : v === "F" ? "Fallo" : "RIR " + v}</option>`).join("")}</select><input class="kgs" value="${esc(x.w ?? "")}" data-a-change="setF" data-rid="${r.id}" data-k="${k}" data-j="${j}" data-f="w" placeholder="kg" inputmode="decimal" title="Kg sugerido de la serie ${j + 1} (opcional)"></span>`).join("") || '<span class="muted small">Pon cuántas series</span>'}</div></td>
+      <td class="nx" data-l="Comentario del ejercicio"><input value="${esc(e.weekNote || "")}" data-a-change="exF" data-rid="${r.id}" data-k="${k}" data-f="weekNote" placeholder="Ej: controla la bajada" style="min-width:200px">${exVidCell(e, k)}</td></tr>`; }).join("")}</table></div>
+  <p class="muted small">Cada semana muestra lo indicado (series×reps RIR; en rojo si cambió respecto de la semana anterior) y en la semana que viene se pinta en <b class="r">rojo</b> lo que cambiaste (series, reps o RIR) y lo hecho por serie (verde = subió peso o reps contando el RIR, rojo = bajó; 16×9 RIR 0 y 16×8 RIR 1 es lo mismo). <span class="flag">?</span> = algo raro para mirar con cuidado (lados muy distintos o más peso y más reps que la serie anterior). El kg sugerido se borra solo cuando pasas a ajustar la semana siguiente. En reps puedes poner una por serie separadas por coma (“8, 6”) o una sola para todas. ${weeks.length ? "" : "Aún no hay entrenamientos de esta rutina."}</p></div>`;
 }
 act("rDetail", (el) => { RE.openDetail = !el.parentElement.open; });
 act("rCfg", (el) => { if (RE) RE.openCfg = !el.parentElement.open; });
 act("rNote", (el) => { RE.r.note = el.value; });
-act("gSets", (el) => { const e = RE.r.exercises[+el.dataset.k], n = Math.max(0, Math.min(10, num(el.value) || 0)); e.sets ||= []; while (e.sets.length < n) e.sets.push({ ...(e.sets[e.sets.length - 1] || { reps: "8-10", rir: 1 }) }); e.sets.length = n; refresh(); });
+act("gSets", (el) => { if (wrongR(el)) return; const e = RE.r.exercises[+el.dataset.k], n = Math.max(0, Math.min(10, num(el.value) || 0)); e.sets ||= []; while (e.sets.length < n) e.sets.push({ ...(e.sets[e.sets.length - 1] || { reps: "8-10", rir: 1 }) }); e.sets.length = n; refresh(); });
 act("gReps", (el) => { const e = RE.r.exercises[+el.dataset.k], v = el.value.split(",").map((x) => x.trim()).filter(Boolean); if (!v.length) return; (e.sets || []).forEach((x, j) => (x.reps = v[Math.min(j, v.length - 1)])); refresh(); });
 act("gRir", (el) => { const e = RE.r.exercises[+el.dataset.k], v = el.value.split(",").map((x) => x.trim()); if (!v.length) return; (e.sets || []).forEach((x, j) => { const t = v[Math.min(j, v.length - 1)]; x.rir = t === "" ? "" : t.toUpperCase() === "F" ? "F" : +t; }); refresh(); });
 function routineEditor(r, lib) {
@@ -634,7 +638,26 @@ function routineEditor(r, lib) {
       <button class="btn tiny" data-a="altAdd" data-k="${k}">＋ Reemplazo</button></details></div>`; }).join("")}
   <button class="btn" data-a="exAdd">＋ Añadir ejercicio</button></div>`;
 }
-act("setF", (el) => { const x = RE.r.exercises[+el.dataset.k].sets[+el.dataset.j]; const v = el.value.trim(), f = el.dataset.f; if (el.dataset.base != null) el.classList.toggle("chg", v !== el.dataset.base); if (f === "w") { if (v === "") delete x.w; else x.w = v.replace(",", "."); } else x[f] = f === "rir" ? (v === "" ? "" : v.toUpperCase() === "F" ? "F" : +v) : v; const d = $("#rDirty"); if (d) d.hidden = false; });
+// v1.68: si el campo pertenece a otra rutina (se cambió de pestaña con el campo aún activo), no se escribe en la rutina abierta.
+// Así apareció "305" en el Jalón de Felipe: era el kg de la Pantorrilla en Prensa (mismo n° de ejercicio en la otra rutina).
+const wrongR = (el) => { if (el.dataset.rid && el.dataset.rid !== RE?.r?.id) { toast("Ese cambio era de otra rutina: no se guardó. Vuelve a escribirlo en su rutina.", 4000); return true; } return false; };
+act("flagInfo", (el) => toast(el.title, 7000));
+// v1.68: el kg sugerido vale para una semana (r.wWeek). Al pasar a ajustar la semana siguiente se borra, siempre que esa
+// semana ya se usó (hizo la rutina esa semana o la semana ya pasó). Rutinas antiguas sin wWeek: se asume la semana que se ajusta ahora.
+function wWeekCheck(r, T, sessions, c) {
+  if (RE?.r !== r) return;
+  RE.T = T.key;
+  const hasW = r.exercises.some((e) => (e.sets || []).some((x) => x.w != null && x.w !== ""));
+  if (!r.wWeek) { r.wWeek = T.key; if (hasW && !r.isNew) db.set(`clients/${RE.cid}/routines/${r.id}`, { wWeek: T.key }); return; }
+  if (r.wWeek >= T.key) return;
+  const used = weekInfo(c, ymd()).key > r.wWeek || sessions.some((s) => s.routineId === r.id && s.status === "fin" && s.weekKey >= r.wWeek);
+  if (!used) return;
+  r.wWeek = T.key;
+  if (!hasW) { db.set(`clients/${RE.cid}/routines/${r.id}`, { wWeek: T.key }); return; }
+  r.exercises.forEach((e) => (e.sets || []).forEach((x) => delete x.w));
+  const R = RE; setTimeout(() => saveRoutine(R, true).catch(console.error), 0);
+}
+act("setF", (el) => { if (wrongR(el)) return; const x = RE.r.exercises[+el.dataset.k].sets[+el.dataset.j]; const v = el.value.trim(), f = el.dataset.f; if (el.dataset.base != null) el.classList.toggle("chg", v !== el.dataset.base); if (f === "w") { if (v === "") delete x.w; else x.w = v.replace(",", "."); if (RE.T) RE.r.wWeek = RE.T; } else x[f] = f === "rir" ? (v === "" ? "" : v.toUpperCase() === "F" ? "F" : +v) : v; const d = $("#rDirty"); if (d) d.hidden = false; });
 // ¿Hay cambios sin guardar en los ejercicios? Compara el contenido (sin importar el orden de las claves, números vs texto,
 // campos vacíos ni la marca interna "changed"): Firestore puede devolver los mismos datos con otra forma.
 const canonX = (v) => Array.isArray(v) ? v.map(canonX) : v && typeof v === "object" ? Object.keys(v).sort().filter((k) => k !== "changed" && v[k] !== "" && v[k] != null && !(Array.isArray(v[k]) && !v[k].length)).map((k) => [k, canonX(v[k])]) : String(v);
@@ -686,10 +709,10 @@ act("exVidUp", async () => { // con clic directo: si la subida parte sola, Chrom
 act("exVidLink", async (el) => { const u = await promptBox("Link del video (Drive, YouTube…)"); if (!u) return; const e = RE.r.exercises[+el.dataset.k]; e.weekVideo = { url: u.trim(), name: "Video", at: Date.now() }; refresh(); });
 act("exVidDel", (el) => { const e = RE.r.exercises[+el.dataset.k]; delete e.weekVideo; e.weekVideo = null; refresh(); });
 // Unilateral (izq/der) definido por el coach (v1.55): e.uni = true/false; si no se define, se adivina por el nombre ("uni", "unilateral")
-act("exUni", (el) => { RE.r.exercises[+el.dataset.k].uni = el.checked; refresh(); });
+act("exUni", (el) => { if (wrongR(el)) return; RE.r.exercises[+el.dataset.k].uni = el.checked; refresh(); });
 // Biserie (v1.65): e.pair = true → este ejercicio y el siguiente se hacen seguidos (no cuenta como modificación para el cliente)
-act("exPair", (el) => { RE.r.exercises[+el.dataset.k].pair = el.checked; refresh(); });
-act("exF", async (el) => {
+act("exPair", (el) => { if (wrongR(el)) return; RE.r.exercises[+el.dataset.k].pair = el.checked; refresh(); });
+act("exF", async (el) => { if (wrongR(el)) return;
   const e = RE.r.exercises[+el.dataset.k], f = el.dataset.f;
   if (f === "sets") e.sets = parseSets(el.value);
   else if (f === "alts") e.alts = el.value.split(";").map((x) => x.trim()).filter(Boolean).map((x) => { const [name, video] = x.split("|").map((y) => y.trim()); return { name, video: video || "" }; });
@@ -715,7 +738,7 @@ async function saveRoutine(R, silent) {
   let list = [];
   if (!r.isNew) { const m = modsBetween(old, r.exercises); list = m.list; r.exercises.forEach((e) => (e.changed = m.ids.has(e.id))); }
   const all = [...pre, ...list];
-  const data = { name: r.name, exercises: r.exercises, note: r.note || "", order: r.order ?? 0, updatedAt: Date.now() };
+  const data = { name: r.name, exercises: r.exercises, note: r.note || "", order: r.order ?? 0, updatedAt: Date.now(), ...(r.wWeek ? { wWeek: r.wWeek } : {}) };
   if (all.length) data.changes = { week: w.key, list: all, pre, base: JSON.stringify(old), baseNote: oldNote, at: Date.now() };
   else if (sameWk) data.changes = null; // deshiciste todo: el cliente no ve aviso de modificaciones
   // v1.67.9: historial de ajustes semana a semana (r.changesHist = { S02: [...], S03: [...] }) para verlos en el check-in de cada semana
