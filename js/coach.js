@@ -12,7 +12,8 @@ import { PAY_FIELDS } from "./data.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
 import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, planStr, setStr, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
-import { startRecording, uploadToDrive, driveReady, recSupported } from "./recorder.js";
+import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
+import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
 import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
@@ -104,6 +105,7 @@ async function overview(clients, ALL) {
   const active = (r) => r.x.access?.ok || r.c.example;
   return `<div class="row between"><h1>Clientes</h1><div class="row gap"><button class="btn small primary" data-a="annOpen">📣 Aviso a clientes</button><button class="btn small ghost" data-a="exampleClient">Crear cliente de ejemplo</button></div></div>
   ${bizCard(clients.filter((c) => !c.example), rows)}
+  ${oldVidsCard(rows)}
   <div class="ov-sum"><div class="ov r"><b>${nR}</b><span>con algo urgente</span></div><div class="ov y"><b>${nY}</b><span>con pendientes</span></div><div class="ov g"><b>${rows.length - nR - nY}</b><span>al día</span></div><div class="ov"><b>${rows.filter(active).length}/${rows.length}</b><span>con acceso a la app</span></div></div>
   <p class="muted small">${fmtDate(today, true)} · <span class="badge r">rojo</span> urgente · <span class="badge y">amarillo</span> pendiente · <span class="badge">gris</span> informativo. Toca los puntos de un cliente para ver sus pendientes y luego uno para ir directo a resolverlo.</p>
   <table class="tbl big ovt"><tr><th></th><th>Cliente</th><th>Asesoría</th><th>Semana</th><th>Check-in</th><th>Entrenos</th><th>Comida</th><th>Pesajes</th><th>Pendientes</th></tr>
@@ -119,6 +121,25 @@ async function overview(clients, ALL) {
 // ---------- Resumen del negocio (v1.65): clientes por servicio, altas y términos, pagos e ingresos.
 // Ingresos: valor de cada pago (client.fee) y su período (payEvery). Cobrado = registro de "✓ Pagó" (client.payLog) del mes.
 let BIZ_OPEN = false;
+// v1.67.9 (Joaquín): las retros en video se borran de Drive pasadas 4 semanas, para no llenar los 15 GB gratis.
+// Solo las que subió la app (permiso drive.file); al borrar, la retro sigue en la app del cliente pero sin video.
+const OLD_MS = 28 * 86400000;
+const oldVids = (rows) => rows.flatMap(({ c, x }) => (x.feedbacks || []).filter((f) => f.videoUrl && driveFileId(f.videoUrl) && f.at && Date.now() - f.at > OLD_MS).map((f) => ({ cid: c.id, name: c.name, f })));
+let OLDV = [];
+function oldVidsCard(rows) {
+  OLDV = oldVids(rows); if (!OLDV.length) return "";
+  return `<div class="card warnn"><div class="row between"><span>🗑 <b>${OLDV.length} video${OLDV.length === 1 ? "" : "s"} de retro con más de 4 semanas</b> en tu Drive <small class="muted">(${[...new Set(OLDV.map((v) => v.name))].map(esc).join(", ")})</small></span><button class="btn small" data-a="vidPurge">Borrar de Drive</button></div><p class="small muted">Liberas espacio en tu Drive. La retro sigue en su app (resumen, mensaje y foco), pero ya sin el video.</p></div>`;
+}
+act("vidPurge", async (el) => {
+  if (!OLDV.length || !(await confirmBox(`¿Borrar ${OLDV.length} video(s) de más de 4 semanas de tu Drive? No se pueden recuperar.`, "Borrar"))) return;
+  el.disabled = true; let ok = 0;
+  for (const v of OLDV) {
+    try { await deleteFromDrive(driveFileId(v.f.videoUrl)); await db.set(`clients/${v.cid}/feedbacks/${v.f.id}`, { videoUrl: "", cues: null, videoDeleted: Date.now() });
+      const c = await getClient(v.cid); if (c.feedback?.week === v.f.id && c.feedback.videoUrl) await db.set("clients/" + v.cid, { feedback: { ...c.feedback, videoUrl: "", cues: null } }); ok++; }
+    catch (e) { toast("No se pudo borrar uno: " + e.message, 4000); }
+  }
+  toast(`Listo: ${ok} video(s) borrados de tu Drive`); resetAlerts(); refresh();
+});
 const clp = (n) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 function bizCard(cl, rows) {
   const today = ymd(), mo = today.slice(0, 7), actv = cl.filter((c) => !c.endDate || c.endDate >= today);
@@ -697,8 +718,14 @@ async function saveRoutine(R, silent) {
   const data = { name: r.name, exercises: r.exercises, note: r.note || "", order: r.order ?? 0, updatedAt: Date.now() };
   if (all.length) data.changes = { week: w.key, list: all, pre, base: JSON.stringify(old), baseNote: oldNote, at: Date.now() };
   else if (sameWk) data.changes = null; // deshiciste todo: el cliente no ve aviso de modificaciones
+  // v1.67.9: historial de ajustes semana a semana (r.changesHist = { S02: [...], S03: [...] }) para verlos en el check-in de cada semana
+  // antes de pisar los ajustes guardados de otra semana, quedan en el historial
+  const prevWk = r.changes ? changesWeek(r, ss) : null, H0 = { ...(r.changesHist || {}) };
+  if (prevWk && prevWk !== w.key && !H0[prevWk]) H0[prevWk] = routineMods(r, prevWk, ss).list;
+  if (data.changes !== undefined || Object.keys(H0).length !== Object.keys(r.changesHist || {}).length) data.changesHist = { ...H0, ...(data.changes !== undefined ? { [w.key]: data.changes ? routineMods({ ...r, ...data }, w.key).list : null } : {}) };
   await db.set(`clients/${cid}/routines/${r.id}`, data);
   if (data.changes !== undefined) r.changes = data.changes;
+  if (data.changesHist) r.changesHist = data.changesHist;
   // v1.53: la rutina ya NO se marca revisada sola al guardar; el coach la marca con "Revisada · ajustes listos"
   R.orig = JSON.stringify(r.exercises); R.origNote = r.note || ""; r.isNew = false;
   if (!silent) { toast(all.length ? `Guardado · ${all.length} cambio(s) marcados para el cliente` : "Guardado"); refresh(); }
@@ -941,7 +968,7 @@ async function ciTraining(c, w, sessions, routines) {
   // Ajustes para la semana siguiente, plegados por rutina: orden, ejercicios, series, reps y RIR (lo mismo que ve el cliente como "modificaciones")
   // v1.67.8: los ajustes que se muestran son los de la semana SIGUIENTE a la del check-in que estás viendo (antes: la semana destino de hoy,
   // así que al empezar la semana 2 el check-in de la semana 1 mostraba "ajustes para la semana 3" y se perdían los que hiciste)
-  const T = weekInfo(c, addDays(w.last, 1)), rv = routines.map((r) => [r, routineReview(r, T, sessions), routineMods(r, T.key, sessions).list]).filter(([, x]) => x.k !== "wait");
+  const T = weekInfo(c, addDays(w.last, 1)), rv = routines.map((r) => [r, routineReview(r, T, sessions), (changesWeek(r, sessions) === T.key ? routineMods(r, T.key, sessions).list : r.changesHist?.[T.key] || [])]).filter(([, x]) => x.k !== "wait");
   const adj = rv.length ? `<div class="ciadj"><div class="small"><b>Ajustes para la semana ${T.n}</b></div>${rv.map(([r, x, L]) => `<details class="adjd"><summary><span class="badge ${x.k === "ok" ? "g" : "y"}">${esc(r.name)} · ${x.k === "ok" ? (L.length ? "ajustada ✓" : "sin cambios ✓") : "por revisar"}</span> <small class="muted">${L.length ? `${L.length} cambio${L.length === 1 ? "" : "s"}` : "sin cambios"}</small></summary>${L.length ? `<ul class="small">${L.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="small muted">Sin cambios en orden, ejercicios, series, reps ni RIR.</p>'}</details>`).join("")}</div>` : "";
   return `<div class="card"><div class="row between"><div class="card-t">Entrenamiento · ${plan.doneCount} de ${plan.total} hechos</div><a class="btn tiny ghost" href="#coach/c/${c.id}/entrenos">Ajustar rutinas →</a></div>
     ${rows ? `<div class="cits">${rows}</div>` : '<p class="muted small">Sin entrenamientos esta semana.</p>'}${adj}</div>`;
