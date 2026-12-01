@@ -1169,7 +1169,7 @@ function replyCard(r) {
   if (!r || !(r.rating || r.duda || r.falto)) return "";
   return `<div class="card fbreply ${r.seen ? "" : "new"}"><div class="row between"><div class="card-t">💬 Respuesta del cliente a tu retro</div>${r.seen ? `<span class="badge">Leída</span>` : `<button class="btn small" data-a="replySeen" data-w="${r.id}">Marcar leída</button>`}</div>
   ${r.rating ? `<p>Calificación: <b class="stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</b></p>` : ""}
-  ${r.duda ? `<p><b>Duda o consulta:</b> ${esc(r.duda)}</p>` : ""}${r.falto ? `<p><b>Sintió que faltó:</b> ${esc(r.falto)}</p>` : ""}
+  ${r.duda ? `<p><b>Duda o consulta:</b> ${esc(r.duda)}</p>` : r.dudaYN === "no" ? `<p class="muted">Sin dudas</p>` : ""}${r.falto ? `<p><b>Sintió que faltó:</b> ${esc(r.falto)}</p>` : r.faltoYN === "no" ? `<p class="muted">No sintió que faltara nada</p>` : ""}
   ${r.viewed ? `<p class="small muted">Vio el ${Math.round(r.viewed)} % del video</p>` : ""}</div>`;
 }
 act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.dataset.w}`, { seen: true }); resetAlerts(); refresh(); });

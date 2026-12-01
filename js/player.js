@@ -92,10 +92,15 @@ function resumeSetup(v, fb, prev) {
 function survey(r = P?.prev || {}) {
   return `<div class="fbsv"><h3>¿Qué te pareció?</h3>
   <label>Califica esta retroalimentación</label><div class="stars-in">${[1, 2, 3, 4, 5].map((n) => `<button data-a="fbStar" data-n="${n}" class="${n <= (r.rating || 0) ? "on" : ""}">★</button>`).join("")}</div>
-  <label>¿Tienes alguna duda o consulta?<textarea id="svDuda" rows="2" placeholder="Opcional">${esc(r.duda || "")}</textarea></label>
-  <label>¿Sientes que me faltó mencionar algo?<textarea id="svFalto" rows="2" placeholder="Opcional">${esc(r.falto || "")}</textarea></label>
+  ${yn("duda", "¿Tienes alguna duda o consulta?", "Escríbeme tu duda aquí", r)}
+  ${yn("falto", "¿Sientes que me faltó mencionar algo?", "Cuéntame qué faltó", r)}
   <button class="btn primary block" data-a="fbSend">Enviar a mi coach</button></div>`;
 }
+// v1.68.1 (Joaquín): Sí / No; el cuadro de texto aparece solo con "Sí" (antes escribían "ninguna duda" y le llegaba como duda)
+const ynVal = (k, r) => r[k + "YN"] || (r[k] ? "si" : "");
+const yn = (k, q, ph, r) => { const v = ynVal(k, r); return `<div class="fbyn" data-k="${k}"><label>${q}</label><div class="row gap">${[["si", "Sí"], ["no", "No"]].map(([x, l]) => `<button type="button" class="chip ${v === x ? "on" : ""}" data-a="fbYN" data-k="${k}" data-v="${x}">${l}</button>`).join("")}</div>
+  <textarea id="sv_${k}" rows="2" placeholder="${ph}" ${v === "si" ? "" : "hidden"}>${esc(r[k] || "")}</textarea></div>`; };
+act("fbYN", (el) => { const box = el.closest(".fbyn"); box.dataset.v = el.dataset.v; box.querySelectorAll("[data-a=fbYN]").forEach((b) => b.classList.toggle("on", b === el)); const t = box.querySelector("textarea"); t.hidden = el.dataset.v !== "si"; if (!t.hidden) t.focus(); });
 const thanks = () => `<div class="fbthanks">✅ Le enviaste tu respuesta a tu coach. <button class="btn ghost small" data-a="fbEdit">Editar</button></div>`;
 async function saveViewed() {
   P?.keep?.();
@@ -109,9 +114,12 @@ act("fbJump", (el) => { const v = $("#fbVid"); if (!v) return; v.currentTime = +
 act("fbStar", (el) => { const n = +el.dataset.n; P.rating = n; $$(".stars-in button").forEach((b) => b.classList.toggle("on", +b.dataset.n <= n)); });
 act("fbEdit", () => { $("#fbSurvey").innerHTML = survey(); });
 act("fbSend", async () => {
-  const rating = P.rating || P.prev.rating || 0, duda = $("#svDuda").value.trim(), falto = $("#svFalto").value.trim();
+  const rating = P.rating || P.prev.rating || 0, ans = (k) => { const box = $(`.fbyn[data-k="${k}"]`), v = box?.dataset.v || ynVal(k, P.prev); return { v, t: v === "si" ? $(`#sv_${k}`).value.trim() : "" }; };
+  const D = ans("duda"), F = ans("falto"), duda = D.t, falto = F.t;
+  if (!D.v || !F.v) return toast("Responde Sí o No en las dos preguntas");
+  if ((D.v === "si" && !duda) || (F.v === "si" && !falto)) return toast("Escribe tu respuesta en el cuadro (o marca No)");
   if (!rating && !duda && !falto) return toast("Pon al menos una calificación");
-  const r = { rating, duda, falto, at: Date.now(), seen: false, viewed: Math.round(Math.max(P.max, P.saved)) };
+  const r = { rating, duda, falto, dudaYN: D.v, faltoYN: F.v, at: Date.now(), seen: false, viewed: Math.round(Math.max(P.max, P.saved)) };
   await db.set(P.path, r); P.prev = { ...P.prev, ...r };
   $("#fbSurvey").innerHTML = thanks(); toast("Enviado a tu coach ✓");
 });

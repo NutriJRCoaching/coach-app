@@ -123,7 +123,7 @@ export function mediaUrl(key, data) {
 
 // v1.68: respuestas que en realidad dicen "no tengo dudas" ("ninguna duda, todo bien", "no", "nada", "todo claro 👍").
 // Solo si TODAS las palabras son de ese tipo (así "no entendí lo del jalón" sí cuenta como duda).
-const NO_DOUBT = new Set("no nop nope nah ninguna ninguno ningun duda dudas consulta consultas comentario comentarios nada na todo toda bien claro clarito ok okay okey oki perfecto perfect super excelente impecable genial buenisimo buenisima buena bueno gracias muchas mil de momento por ahora el la lo sin esta estoy quedo quedó me tengo hay muy y al pelo coach profe joaco retro video todo por ahora".split(" "));
+const NO_DOUBT = new Set("no nop nope nah ninguna ninguno ningun duda dudas consulta consultas comentario comentarios nada na todo toda bien claro clarito ok okay okey oki perfecto perfect super excelente impecable genial buenisimo buenisima buena bueno gracias muchas mil de momento por ahora el la lo sin esta estoy quedo quedó me tengo hay muy y al pelo coach profe joaco retro video completo completa completisimo completisima estuvo esta fue era quedo quedaron explicado explicada entendido todos detallado detallada mencionaste dijiste falto falta nadita igual creo que tal cual asi".split(" "));
 export function emptyAnswer(t) {
   const x = String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9? ]+/g, " ").replace(/\s+/g, " ").trim();
   if (!x) return true;
