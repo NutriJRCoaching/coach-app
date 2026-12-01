@@ -1,7 +1,7 @@
 // Pendientes del coach por cliente: rojo = urgente · amarillo = pendiente · gris = informativo
 import { db } from "./db.js";
 import { S } from "./state.js";
-import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS } from "./util.js";
+import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS, emptyAnswer } from "./util.js";
 import { getRoutines, getSessions, getDays } from "./data.js";
 import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
 import { GROUPS, pautaExtras, pautaMac } from "./foods.js";
@@ -137,9 +137,12 @@ export function alertsFor(c, x) {
   (c.todo || []).forEach((t) => { const u = t.startsWith("!"); add(u ? "r" : "y", u ? t.slice(1).trim() : t); });
 
   // Respuestas a tus videos de retroalimentación
-  for (const r of x.fbreplies || []) if (!r.seen && (r.rating || r.duda || r.falto)) {
-    const n = +r.id.slice(1);
-    if (r.duda) add("r", `Tiene una duda sobre tu retro de la semana ${n}`, "checkins");
+  for (const r0_ of x.fbreplies || []) if (!r0_.seen && (r0_.rating || r0_.duda || r0_.falto)) {
+    const n = +r0_.id.slice(1);
+    // v1.68: "ninguna duda, todo bien" no es una duda (ni "nada" algo que faltó)
+    const r = { ...r0_, duda: emptyAnswer(r0_.duda) ? "" : r0_.duda, falto: emptyAnswer(r0_.falto) ? "" : r0_.falto };
+    if (!r.rating && !r.duda && !r.falto) add("i", `Vio tu retro de la semana ${n}: sin dudas`, "checkins");
+    else if (r.duda) add("r", `Tiene una duda sobre tu retro de la semana ${n}`, "checkins");
     else if (r.falto) add("y", `Sintió que faltó algo en tu retro de la semana ${n}`, "checkins");
     else if (r.rating <= 3) add("y", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "checkins");
     else add("i", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "checkins");

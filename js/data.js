@@ -338,11 +338,13 @@ const blankSet = () => ({ w: "", r: "", rir: "", note: "", done: false });
 export function newSession(client, routine0, date = ymd(), sessions = null) {
   const wk = weekInfo(client, date).key, routine = routineFor(routine0, wk, sessions);
   const mods = routineMods(routine, wk, sessions), mx = exModMap(routine, mods).map;
+  const staleW = routine === routine0 && !!routine0.wWeek && routine0.wWeek !== wk;
   return {
     id: uid(), routineId: routine.id, routineName: routine.name, date, weekKey: weekInfo(client, date).key,
     startedAt: Date.now(), status: "curso", coachNote: routine.note || "",
     exercises: routine.exercises.map((e) => {
-      const sides = e.uni ?? isUniName(e.name), tg = e.sets || [];
+      // v1.68: el kg sugerido es de una semana (routine.wWeek); si es de otra semana no se muestra
+      const sides = e.uni ?? isUniName(e.name), tg = (e.sets || []).map((x) => (staleW && x.w != null ? (({ w, ...o }) => o)(x) : x));
       return {
         exId: e.id, name: e.name, video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
         target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), chg: mx[e.id] || [], sides, pair: !!e.pair,
@@ -759,7 +761,7 @@ export function routineBlock(routine, sessions) {
       if (!x) continue;
       const tg = x.sides ? (x.target || []).filter((_, k) => k % 2 === 0) : x.target || [];
       const sets = [];
-      if (x.sides) for (let j = 0; j * 2 < x.sets.length; j++) { const a = x.sets[2 * j] || {}, b = x.sets[2 * j + 1] || {}; sets.push({ w: a.w, r: a.r, rir: a.rir, w2: b.w, r2: b.r }); }
+      if (x.sides) for (let j = 0; j * 2 < x.sets.length; j++) { const a = x.sets[2 * j] || {}, b = x.sets[2 * j + 1] || {}; sets.push({ w: a.w, r: a.r, rir: a.rir, w2: b.w, r2: b.r, rir2: b.rir }); }
       else for (const a of x.sets || []) sets.push({ w: a.w, r: a.r, rir: a.rir });
       const notes = (x.sets || []).map((a, k) => (a.note ? `S${(x.sides ? Math.floor(k / 2) : k) + 1}: ${a.note}` : "")).filter(Boolean);
       cells[wk] = { plan: tg, sets: sets.filter((y) => y.w !== "" || y.r !== ""), date: s.date, name: x.name, tech: x.tech || (x.sets || []).map((a) => a.tech).find(Boolean) || "", notes, replaced: x.replaced ? x.replacedFrom : "" };
@@ -767,6 +769,45 @@ export function routineBlock(routine, sessions) {
     return { e, cells };
   });
   return { weeks, exs, byWeek };
+}
+// v1.68 (reglas de Joaquín) — Tabla semana a semana del coach.
+// Color de cada serie vs la misma serie de la semana anterior, contando el RIR (16×9 RIR 0 = 16×8 RIR 1 → neutro).
+// Unilateral: se miran los dos lados (sube si alguno sube y ninguno baja).
+const sideOf = (y, k) => (k ? { w: y.w2, r: y.r2, rir: y.rir2 ?? y.rir } : { w: y.w, r: y.r, rir: y.rir });
+const hasWR = (x) => x && x.w !== "" && x.w != null && x.r !== "" && x.r != null;
+export function blockSetK(y, p) {
+  if (!y || !p) return "";
+  const ks = [];
+  for (const k of y.w2 !== undefined && p.w2 !== undefined ? [0, 1] : [0]) {
+    const a = sideOf(y, k), b = sideOf(p, k);
+    if (hasWR(a) && hasWR(b)) ks.push(perfText({ ...a, w: +a.w }, { ...b, w: +b.w }).k);
+  }
+  const up = ks.includes("up"), dn = ks.includes("down");
+  return up && !dn ? "up" : dn && !up ? "down" : "";
+}
+// Cambio de reps contando la reserva (el fallo no es RIR: solo se suma entre dos RIR numéricos)
+export function repsDelta(y, p) {
+  const a = rirN(y.rir), b = rirN(p.rir), both = a != null && b != null && a !== -1 && b !== -1;
+  return (+y.r || 0) - (+p.r || 0) + (both ? a - b : 0);
+}
+// Señales de alerta para el coach (no las ve el cliente): por serie, lista de textos.
+// · Unilateral con lados muy distintos (mismo peso y 3+ reps de diferencia contando el RIR).
+// · Una serie con MÁS peso y más reps que la serie anterior (la anterior era más liviana): ¿falta de foco, técnica distinta, sin calentar?
+export function setFlags(sets) {
+  return (sets || []).map((y, j) => {
+    const out = [];
+    if (y.w2 !== undefined && hasWR(y) && hasWR(sideOf(y, 1)) && +y.w === +y.w2) {
+      const l = repsEff(y), r = repsEff(sideOf(y, 1));
+      if (Math.abs(l - r) >= 3) out.push(`Lados muy distintos: izquierda ${l} vs derecha ${r} reps (contando el RIR)`);
+    }
+    const p = sets[j - 1];
+    if (p) for (const k of y.w2 !== undefined ? [0, 1] : [0]) {
+      const a = sideOf(y, k), b = sideOf(p, k);
+      if (!hasWR(a) || !hasWR(b) || !(+a.w > +b.w)) continue;
+      if (+a.r > +b.r || repsEff(a) > repsEff(b)) out.push(`Serie ${j + 1}${y.w2 !== undefined ? (k ? " derecha" : " izquierda") : ""}: más peso y más reps que la serie ${j} (${b.w}×${b.r} → ${a.w}×${a.r}). ¿Le faltó calentar, cambió la técnica o no estaba concentrado en la anterior?`);
+    }
+    return out;
+  });
 }
 export const planStr = (tg) => (tg?.length ? `${tg.length}×${[...new Set(tg.map((t) => t.reps || "–"))].join("/")}${tg.some((t) => t.rir !== "" && t.rir != null) ? ` RIR ${[...new Set(tg.map((t) => (t.rir === "F" ? "Fallo" : t.rir === "" || t.rir == null ? "–" : t.rir)))].join("/")}` : ""}` : "");
 export const setStr = (y) => (y ? `${y.w || "–"}×${y.r || "–"}${y.w2 !== undefined ? ` | ${y.w2 || "–"}×${y.r2 || "–"}` : ""}` : "–");

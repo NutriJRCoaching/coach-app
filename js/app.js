@@ -211,7 +211,12 @@ function paint(html) {
     onBeforeElUpdated: (from, to) => {
       if (from.isEqualNode(to)) return false;
       if ((from.tagName === "AUDIO" || from.tagName === "VIDEO") && !from.paused && from.getAttribute("src") === to.getAttribute("src")) return false;
-      if (from === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) && from.type !== "checkbox" && from.type !== "radio") return false;
+      // El campo donde se escribe no se toca… salvo que ahora sea otro campo (otra rutina u otro dato): ahí se actualiza (v1.68)
+      if (from === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) && from.type !== "checkbox" && from.type !== "radio") {
+        const same = ["rid", "k", "j", "f", "aChange", "aInput"].every((k) => from.dataset[k] === to.dataset[k]);
+        if (same) return false;
+        from.blur();
+      }
       return true;
     }
   });

@@ -55,9 +55,39 @@ export async function openFeedbackPlayer(fb) {
   const v = $("#fbVid");
   if (v) {
     v.playbackRate = sp;
+    resumeSetup(v, fb, prev);
     v.addEventListener("timeupdate", () => { if (v.duration) P.max = Math.max(P.max, (v.currentTime / v.duration) * 100); if (P.max - P.saved >= 20) saveViewed(); });
     v.addEventListener("ended", () => { P.max = 100; saveViewed(); const box = $("#fbSurvey"); if (box && !box.querySelector(".fbsv, .fbthanks")) { box.innerHTML = survey(); box.scrollIntoView({ behavior: "smooth" }); } });
   }
+}
+// v1.68 (pedido de Joaquín): si sale a la mitad del video, al volver sigue desde donde quedó.
+// Se guarda en el celular (LS, al instante) y en su respuesta (fbreplies.pos, por si cambia de celular).
+const posKey = (fb) => `fbPos-${S.cid}-${fb.week}`;
+function resumeSetup(v, fb, prev) {
+  const saved = Math.max(+LS.get(posKey(fb)) || 0, +prev.pos || 0);
+  let last = 0, lastDb = 0;
+  const keep = (force) => {
+    const t = v.currentTime || 0; if (!t || v.ended) return;
+    if (force || Math.abs(t - last) >= 2) { last = t; LS.set(posKey(fb), String(Math.floor(t))); }
+    if ((force && Math.abs(t - lastDb) >= 5) || Math.abs(t - lastDb) >= 30) { lastDb = t; if (!S.preview) db.set(P.path, { pos: Math.floor(t) }); }
+  };
+  v.addEventListener("timeupdate", () => keep(false));
+  v.addEventListener("pause", () => keep(true));
+  v.addEventListener("ended", () => { LS.set(posKey(fb), "0"); if (!S.preview) db.set(P.path, { pos: 0 }); });
+  const hide = () => { if (document.visibilityState === "hidden") { keep(true); v.pause(); } };
+  document.addEventListener("visibilitychange", hide);
+  window.addEventListener("pagehide", () => keep(true), { once: true });
+  P.keep = () => { keep(true); document.removeEventListener("visibilitychange", hide); };
+  if (saved < 5) return;
+  const go = () => {
+    const d = v.duration; if (isFinite(d) && d > 0 && saved > d - 5) return; // ya lo había terminado: parte de nuevo
+    v.currentTime = saved;
+    const box = document.createElement("div"); box.className = "fbresume";
+    box.innerHTML = `Sigues desde <b>${mmss(saved)}</b>, donde quedaste. <button class="chip" type="button">↺ Ver desde el inicio</button>`;
+    box.querySelector("button").onclick = () => { v.currentTime = 0; LS.set(posKey(fb), "0"); box.remove(); };
+    v.closest(".fbplayer")?.insertBefore(box, v.nextSibling);
+  };
+  if (v.readyState >= 1) go(); else v.addEventListener("loadedmetadata", go, { once: true });
 }
 function survey(r = P?.prev || {}) {
   return `<div class="fbsv"><h3>¿Qué te pareció?</h3>
@@ -68,6 +98,7 @@ function survey(r = P?.prev || {}) {
 }
 const thanks = () => `<div class="fbthanks">✅ Le enviaste tu respuesta a tu coach. <button class="btn ghost small" data-a="fbEdit">Editar</button></div>`;
 async function saveViewed() {
+  P?.keep?.();
   if (!P || P.max <= P.saved) return;
   P.saved = Math.round(P.max);
   try { await db.set(P.path, { viewed: P.saved, viewedAt: Date.now() }); } catch {}
