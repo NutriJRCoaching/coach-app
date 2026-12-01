@@ -63,7 +63,7 @@ export async function startRecording({ onDone, guideHtml }) {
   }
   const out = new MediaStream([videoTrack, ...cam.getAudioTracks()]);
   const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
-  const opts = { mimeType: mime, videoBitsPerSecond: 3_000_000, // 1080p nítido (antes 720p a 1,2 Mbps); ≈ 22 MB por minuto
+  const opts = { mimeType: mime, videoBitsPerSecond: 2_000_000, // v1.67.9: 1080p a 2 Mbps (antes 3): ≈ 15 MB por minuto, un tercio menos y casi igual de nítido
     audioBitsPerSecond: 96_000 };
   const rec = new MediaRecorder(out, opts);
   const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -273,6 +273,11 @@ export async function uploadToDrive(blob, name, onProgress) {
   });
   await api(`https://www.googleapis.com/drive/v3/files/${file.id}/permissions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }) });
   return file.webViewLink || `https://drive.google.com/file/d/${file.id}/view`;
+}
+// v1.67.9: borra de tu Drive un video que subió la app (permiso drive.file: solo puede tocar lo que ella misma subió)
+export async function deleteFromDrive(id) {
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE", headers: { Authorization: "Bearer " + (await getToken()) } });
+  if (!r.ok && r.status !== 404) throw new Error((await r.text()).slice(0, 200));
 }
 export const driveReady = () => !!CONFIG.googleClientId;
 export const recSupported = () => !!(navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder);

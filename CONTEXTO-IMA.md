@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.8**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-nov-2026, versión **1.67.9**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -674,7 +674,13 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Peso: a 3 Mbps son ≈ 22 MB por minuto (la retro de Felipe semana 1 pesó 310 MB): ojo con los 15 GB gratis de Drive.
 
 ## v1.67.8 (30-nov) — Ajustes del check-in de la semana correcta
-- `ciTraining`: "Ajustes para la semana N" usa la semana siguiente a la del check-in que se mira (`weekInfo(c, w.last + 1)`), no `targetWeek` de hoy. Limitación: `routineMods` lee `r.changes`, que guarda solo los últimos cambios; si ya guardaste ajustes para una semana posterior, los de la anterior ya no se pueden listar.
+- `ciTraining`: "Ajustes para la semana N" usa la semana siguiente a la del check-in que se mira (`weekInfo(c, w.last + 1)`), no `targetWeek` de hoy.
+
+## v1.67.9 (30-nov) — Historial de ajustes, videos más livianos y borrado a las 4 semanas (decisiones de Joaquín)
+- **Historial de ajustes por semana**: `saveRoutine` guarda `routine.changesHist = { S02: [lista], S03: [...] }` (lista ya filtrada con `routineMods`; antes de pisar los de otra semana los respalda). El check-in muestra los de la semana siguiente: si es la semana de `r.changes` usa `routineMods`, si no `changesHist`. Los ajustes hechos antes de v1.67.9 solo existen en `r.changes` (se respaldan al guardar la próxima vez).
+- **Grabación a 2 Mbps** (antes 3): ≈ 15 MB por minuto; una retro de 15 min ≈ 225 MB.
+- **Borrar retros de más de 4 semanas**: en Clientes sale un aviso amarillo "🗑 N videos de retro con más de 4 semanas" (`oldVidsCard`, usa `x.feedbacks` de loadCtx: `videoUrl` de Drive y `at` > 28 días) → "Borrar de Drive" (`vidPurge`, `deleteFromDrive` en recorder.js con permiso drive.file: solo archivos que subió la app). La retro queda en la app del cliente sin video (`videoUrl: ""`, `videoDeleted`). No es automático: necesita que él toque el botón (el permiso de Drive es desde su navegador).
+- Joaquín: sus retros suelen durar ~15 min; quiere acortarlas guiándose con el preanálisis.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
