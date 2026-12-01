@@ -140,7 +140,7 @@ export function alertsFor(c, x) {
   for (const r0_ of x.fbreplies || []) if (!r0_.seen && (r0_.rating || r0_.duda || r0_.falto)) {
     const n = +r0_.id.slice(1);
     // v1.68: "ninguna duda, todo bien" no es una duda (ni "nada" algo que faltó)
-    const r = { ...r0_, duda: emptyAnswer(r0_.duda) ? "" : r0_.duda, falto: emptyAnswer(r0_.falto) ? "" : r0_.falto };
+    const r = { ...r0_, duda: r0_.dudaYN === "no" || emptyAnswer(r0_.duda) ? "" : r0_.duda, falto: r0_.faltoYN === "no" || emptyAnswer(r0_.falto) ? "" : r0_.falto };
     if (!r.rating && !r.duda && !r.falto) add("i", `Vio tu retro de la semana ${n}: sin dudas`, "checkins");
     else if (r.duda) add("r", `Tiene una duda sobre tu retro de la semana ${n}`, "checkins");
     else if (r.falto) add("y", `Sintió que faltó algo en tu retro de la semana ${n}`, "checkins");

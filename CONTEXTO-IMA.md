@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.68.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.68.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -690,6 +690,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **El "305" del Jalón de Felipe**: casi seguro era el kg de la **Pantorrilla en Prensa** (ejercicio n° 4 de la otra rutina; hizo 300 y 305 kg). El campo con foco no se re-dibujaba (morphdom lo saltaba) y conservaba `data-k` de la otra rutina al cambiar de pestaña, así que al salir del campo se escribía en la rutina abierta. Arreglo: inputs de la tabla con `data-rid` + `wrongR(el)` en `setF/exF/gSets/exUni/exPair` (si es de otra rutina no se guarda y avisa); `paint` (app.js) ya no protege un campo con foco si ahora corresponde a otro dato (lo saca de foco).
 - **"Tiene una duda sobre tu retro" falso** (`emptyAnswer` en util.js): si todas las palabras son del tipo "ninguna duda / todo bien / no / nada / gracias", no cuenta como duda (ni como "faltó algo"); "no entendí lo del jalón" o cualquier "?" sí cuenta. Si no queda nada, sale en gris "Vio tu retro: sin dudas".
 - **Video de retro sigue donde quedó** (player.js `resumeSetup`): guarda el minuto en el celular (LS `fbPos-{cid}-{semana}`, cada 2 s, al pausar, al salir de la app/ocultar) y en `fbreplies/{semana}.pos` (cada 30 s y al salir, por si cambia de celular). Al volver a abrir: salta a ese minuto con "Sigues desde 3:12, donde quedaste · ↺ Ver desde el inicio". Al terminar vuelve a 0. Solo en el reproductor propio (archivos/Drive con `driveKey`), no en iframes de YouTube. Probado en modo demo.
+
+## v1.68.1 (1-dic) — Encuesta de la retro con Sí / No (pedido de Joaquín)
+- "¿Tienes alguna duda o consulta?" y "¿Sientes que me faltó mencionar algo?" ahora son **Sí / No** (obligatorias); el cuadro de texto aparece solo con "Sí" ("Escríbeme tu duda aquí" / "Cuéntame qué faltó") y si marca Sí tiene que escribir. Se guarda `dudaYN` / `faltoYN` ("si"/"no") en `fbreplies/{semana}`.
+- Campana: `dudaYN`/`faltoYN` = "no" nunca avisa. Para respuestas antiguas sigue `emptyAnswer` (se le sumaron palabras tipo "estuvo muy completo", "todo bien explicado"). Tarjeta del coach: "Sin dudas" / "No sintió que faltara nada".
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

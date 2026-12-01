@@ -902,3 +902,4 @@ body.rec-on .sheet-bg { z-index: 500; } /* confirmaciones encima del grabador (v
 /* v1.68: alerta para el coach en la tabla semana a semana y "seguir donde quedaste" en la retro */
 .flag { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: #eab308; color: #111; font-weight: 800; font-size: 11px; line-height: 16px; text-align: center; margin-left: 4px; cursor: help; vertical-align: 1px; }
 .fbresume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(234,179,8,.12); border: 1px solid rgba(234,179,8,.4); font-size: 14px; }
+.fbyn { margin: 10px 0; } .fbyn .row { margin: 4px 0 6px; } .fbyn textarea { width: 100%; }
