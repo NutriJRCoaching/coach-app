@@ -1324,8 +1324,13 @@ async function streakCard(todayDone) {
   const wk = Math.floor(n / 7), key = `ima-streak-${S.cid}-${wk}`;
   if (wk >= 1 && n % 7 === 0 && todayDone && !S.preview && !LS.get(key)) { LS.set(key, 1); setTimeout(() => streakParty(wk), 700); }
   if (!n) return best >= 3 ? `<div class="streak off">🔥 <span>Empieza una racha nueva: anota lo que comas hoy <small class="muted">· tu mejor racha: ${best} días</small></span></div>` : "";
-  const nextW = (wk + 1) * 7;
-  return `<div class="streak ${todayDone ? "" : "warn"}"><b>🔥 ${n}</b><span>${n === 1 ? "día" : "días seguidos"} registrando${todayDone ? ` <small class="muted">· ${nextW - n === 0 ? "¡semana completa!" : `faltan ${nextW - n} para ${wk ? "otra semana completa" : "tu primera semana completa"}`}</small>` : ` · <b>¡Mantén tu racha!</b> Anota lo de hoy`}</span>${best > n ? `<small class="muted">mejor: ${best}</small>` : ""}</div>`;
+  // v1.72.3: tarjeta de racha rediseñada (pedido de Joaquín: la anterior "no era estética"): llama con el número, 7 puntos de la semana en curso y la mejor racha
+  const inW = n % 7 === 0 && todayDone ? 7 : n % 7, left = 7 - inW;
+  const dots = Array.from({ length: 7 }, (_, k) => `<i class="${k < inW ? "on" : k === inW && !todayDone ? "now" : ""}"></i>`).join("");
+  const sub = !todayDone ? "Anota lo de hoy para no cortarla" : inW === 7 ? "¡Semana completa! 🎉" : `${left} día${left === 1 ? "" : "s"} para ${wk ? "otra semana completa" : "tu primera semana completa"}`;
+  return `<a class="streakc ${todayDone ? "" : "warn"}" href="#comida"><div class="sflame"><span>🔥</span><b>${n}</b></div>
+  <div class="sbody"><div class="row between"><b>${n === 1 ? "1 día registrando" : `Racha de ${n} días`}</b>${best > n ? `<small class="muted">mejor: ${best}</small>` : n >= 3 ? `<small class="g">¡tu mejor racha!</small>` : ""}</div>
+  <div class="sdots">${dots}</div><small class="${todayDone ? "muted" : "y"}">${sub}</small></div></a>`;
 }
 function streakParty(wk) {
   const f = S.client?.sex === "F";
