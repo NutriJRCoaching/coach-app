@@ -986,7 +986,9 @@ input, select, textarea { border-radius: 12px; }
 .sfnew { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; } .sfnew label { margin: 0; } .sfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
 /* v1.72: comparador con cortina */
 .wipe { flex: 1; display: flex; flex-direction: column; align-items: center; min-height: 0; } .wipecap { display: flex; gap: 14px; align-items: center; margin: 6px 0; color: #bbb; font-size: 12px; }
-.wipebox { position: relative; height: calc(100vh - 190px); aspect-ratio: 3 / 4; max-width: 94vw; } .wipebox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.wipebox .wtop { clip-path: inset(0 calc(100% - var(--x)) 0 0); } .wipebox .wline { position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.8); pointer-events: none; }
+.wipebox { position: relative; height: calc(100vh - 190px); aspect-ratio: 3 / 4; max-width: 94vw; } .wipebox { overflow: hidden; border-radius: 12px; background: #000; } .wipebox .wimg { position: absolute; inset: 0; overflow: hidden; } .wipebox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
+.wipebox .wtop { clip-path: inset(0 calc(100% - var(--x)) 0 0); }
+.wipebox.adjusting .wtop { clip-path: none; opacity: .5; } .wipebox.adjusting .wline { display: none; } .wipebox.adjusting { cursor: grab; touch-action: none; } .wipebox.adj-b .wb { z-index: 2; opacity: .5; } .wipebox.adj-b .wtop { opacity: 1; }
+.wipeadj { display: flex; gap: 10px; align-items: center; margin-top: 8px; color: #ccc; font-size: 12px; } .wipeadj label { display: flex; gap: 6px; align-items: center; margin: 0; color: #ccc; } .wipeadj input[type=range] { width: 160px; } .wipebox .wline { position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.8); pointer-events: none; }
 .wipebox input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
 .pvmode { display: inline-flex; margin-right: 10px; vertical-align: middle; }

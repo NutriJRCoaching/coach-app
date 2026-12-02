@@ -1122,9 +1122,31 @@ function wipeHtml() {
   const pick = (wk) => PV.photos.filter((p) => p.week === wk && p.kind === PV.t).sort((a, b) => b.at - a.at)[0];
   const a = pick(cmp.a), b = pick(cmp.b), sel = (k) => `<select data-a-change="pvSel" data-k="${k}">${PV.weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`;
   if (!a || !b) return `<div class="pvbody"><div class="pvnone">Falta una de las dos fotos para comparar con cortina.</div></div>`;
-  return `<div class="wipe"><div class="wipecap">${sel("a")}<span>← desliza →</span>${sel("b")}</div><div class="wipebox" style="--x:${PV.wx ?? 50}%"><img src="${mediaUrl(b.id || "", b.data)}" alt=""><img class="wtop" src="${mediaUrl(a.id || "", a.data)}" alt=""><i class="wline"></i>
-  <input type="range" min="0" max="100" value="${PV.wx ?? 50}" data-a-input="pvWipe" aria-label="Cortina"></div></div>`;
+  // v1.72.1: las dos fotos llenan el mismo marco (mismo tamaño y centradas). Si una se sacó más lejos, "Ajustar" permite
+  // agrandarla/moverla viendo la otra transparente encima; el ajuste queda guardado en la foto (photo.adj = {s, x, y}).
+  const tf = (p) => { const j = (PV.adj?.[p.id]) || p.adj || {}; return `transform:translate(${j.x || 0}%, ${j.y || 0}%) scale(${j.s || 1})`; };
+  const ad = PV.adjK ? (PV.adjK === "a" ? a : b) : null, aj = ad ? PV.adj?.[ad.id] || ad.adj || {} : null;
+  return `<div class="wipe"><div class="wipecap">${sel("a")}<span>${PV.adjK ? `Arrastra la foto de la semana ${+cmp[PV.adjK].slice(1)} para alinearla` : "← desliza →"}</span>${sel("b")}</div>
+  <div class="wipebox ${PV.adjK ? "adjusting adj-" + PV.adjK : ""}" style="--x:${PV.wx ?? 50}%" data-ida="${a.id}" data-idb="${b.id}"><div class="wimg wb"><img src="${mediaUrl(b.id || "", b.data)}" style="${tf(b)}" alt=""></div><div class="wimg wtop"><img src="${mediaUrl(a.id || "", a.data)}" style="${tf(a)}" alt="" onload="this.closest('.wipebox').style.aspectRatio=this.naturalWidth+' / '+this.naturalHeight"></div><i class="wline"></i>
+  ${PV.adjK ? "" : `<input type="range" min="0" max="100" value="${PV.wx ?? 50}" data-a-input="pvWipe" aria-label="Cortina">`}</div>
+  <div class="wipeadj">${PV.adjK ? `<label>Tamaño<input type="range" min="50" max="200" value="${Math.round((aj.s || 1) * 100)}" data-a-input="pvAdjS"></label><button class="btn tiny ghost" data-a="pvAdjReset">Restablecer</button><button class="btn tiny primary" data-a="pvAdjDone">Listo</button>`
+    : `<button class="btn tiny ghost" data-a="pvAdj" data-k="a">Ajustar semana ${+cmp.a.slice(1)}</button><button class="btn tiny ghost" data-a="pvAdj" data-k="b">Ajustar semana ${+cmp.b.slice(1)}</button>`}</div></div>`;
 }
+function wipeBind() {
+  const box = document.querySelector("#pvov .wipebox.adjusting"); if (!box) return;
+  const id = PV.adjK === "a" ? box.dataset.ida : box.dataset.idb, img = box.querySelector(PV.adjK === "a" ? ".wtop img" : ".wb img");
+  let st = null;
+  box.onpointerdown = (e) => { const j = PV.adj[id]; st = { x: e.clientX, y: e.clientY, jx: j.x || 0, jy: j.y || 0, w: box.clientWidth, h: box.clientHeight }; box.setPointerCapture(e.pointerId); };
+  box.onpointermove = (e) => { if (!st) return; const j = PV.adj[id]; j.x = st.jx + ((e.clientX - st.x) / st.w) * 100 / (j.s || 1); j.y = st.jy + ((e.clientY - st.y) / st.h) * 100 / (j.s || 1); img.style.transform = `translate(${j.x}%, ${j.y}%) scale(${j.s || 1})`; };
+  box.onpointerup = () => { if (st) { st = null; pvAdjSave(id); } };
+  box.onwheel = (e) => { e.preventDefault(); const j = PV.adj[id]; j.s = Math.max(0.5, Math.min(2, (j.s || 1) * (e.deltaY < 0 ? 1.03 : 0.97))); img.style.transform = `translate(${j.x || 0}%, ${j.y || 0}%) scale(${j.s})`; const r = document.querySelector("[data-a-input=pvAdjS]"); if (r) r.value = Math.round(j.s * 100); clearTimeout(PV.wt); PV.wt = setTimeout(() => pvAdjSave(id), 500); };
+}
+const pvAdjId = () => { const box = document.querySelector("#pvov .wipebox"); return box ? (PV.adjK === "a" ? box.dataset.ida : box.dataset.idb) : null; };
+function pvAdjSave(id) { const p = PV.photos.find((x) => x.id === id), j = PV.adj[id]; if (!p || !PV.c?.id) return; p.adj = { s: +(j.s || 1).toFixed(3), x: +(j.x || 0).toFixed(2), y: +(j.y || 0).toFixed(2) }; db.set(`clients/${PV.c.id}/photos/${id}`, { adj: p.adj }); }
+act("pvAdj", (el) => { PV.adjK = el.dataset.k; PV.adj ||= {}; pvRender(); const id = pvAdjId(), p = PV.photos.find((x) => x.id === id); PV.adj[id] = { ...(p?.adj || {}) }; wipeBind(); });
+act("pvAdjS", (el) => { const id = pvAdjId(); if (!id) return; const j = PV.adj[id]; j.s = +el.value / 100; const img = document.querySelector(PV.adjK === "a" ? "#pvov .wtop img" : "#pvov .wb img"); if (img) img.style.transform = `translate(${j.x || 0}%, ${j.y || 0}%) scale(${j.s})`; clearTimeout(PV.wt); PV.wt = setTimeout(() => pvAdjSave(id), 400); });
+act("pvAdjReset", () => { const id = pvAdjId(); if (!id) return; PV.adj[id] = { s: 1, x: 0, y: 0 }; pvAdjSave(id); pvRender(); wipeBind(); });
+act("pvAdjDone", () => { PV.adjK = null; pvRender(); });
 act("pvMode", (el) => { PV.mode = el.dataset.m; pvRender(); });
 act("pvWipe", (el) => { PV.wx = +el.value; el.closest(".wipebox").style.setProperty("--x", el.value + "%"); });
 act("pvOpen", (el) => { PV.t = el.dataset.t; pvRender(); });
