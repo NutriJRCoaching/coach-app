@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -743,6 +743,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Sesión que se cierra sola** a las 4 h si tiene series anotadas (`autoClose` en train.js; al abrir Entreno o el inicio): `status: "fin", autoClosed: true`, aviso al cliente.
 - **Check-in con borrador** en el celular (LS `ima-ci-draft-{cid}-{semana}`, se borra al enviar) y **push extra** el día siguiente al fin de la semana si falta el check-in (`chk2-` en reminders.mjs).
 - **Fotos cada semana (en el check-in) y medidas cada 4 semanas**: pendiente "Toca medirte" la última semana de cada bloque de 4 — solo cuando se active `MEASURES_SOON = false` (las medidas siguen en "Próximamente" hasta que Joaquín grabe los videos).
+
+## v1.72.1 (1-dic) — Cortina con fotos del mismo tamaño (pedido de Joaquín)
+- En "Cortina" las dos fotos llenan el mismo marco (`object-fit: cover`), centradas, y el marco toma la proporción de la foto de la izquierda (semana A), así no se corta.
+- **Ajustar semana N**: muestra esa foto transparente encima de la otra; se arrastra para moverla y se agranda/achica con el control "Tamaño" o la rueda del mouse (50–200 %). El ajuste queda guardado en la foto (`photos/{id}.adj = {s, x, y}`, x/y en % del marco) y se aplica cada vez que se compara en cortina. "Restablecer" lo quita. (`wipeHtml`, `wipeBind`, `pvAdj*` en coach.js.)
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
