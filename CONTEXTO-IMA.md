@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -753,6 +753,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 
 ## v1.72.3 (1-dic) — Tarjeta de racha rediseñada (pedido de Joaquín: "no es estética")
 - `streakCard` (client.js) → `.streakc`: cuadro naranjo-rojo con el número de días y 🔥, título "Racha de N días", 7 barritas de la semana en curso (llenas = días hechos; punteada amarilla = hoy sin registrar), texto "X días para otra semana completa" / "Anota lo de hoy para no cortarla", "mejor: N" o "¡tu mejor racha!". Toca → Comida. El estado sin racha sigue como antes (`.streak.off`).
+
+## v1.72.4 (1-dic) — Inicio mejor repartido (pedido de Joaquín)
+- Anillos de Calorías, Agua y Pasos del mismo tamaño (96 px) y centrados; Agua dice "3.4 litros" al centro y "meta 2.8 L" debajo; Pasos "14.192 pasos" al centro y "meta 10.000 · 142 %" debajo.
+- Macros (`.mactile`/`.mst`): tres filas que llenan la tarjeta (CHO, Lípidos, Proteína con "336/300 g" y ✓) y barras más gruesas.
+- Racha con colores más suaves (menos saturación y brillo).
+- Fecha bajo la tira de días ("Martes 1 de dic · Semana 3") en blanco y seminegrita.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
