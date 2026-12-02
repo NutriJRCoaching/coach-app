@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.70.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -725,6 +725,24 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Manual paso a paso** (js/manual.js, estilo docs.tracked.gg): `GUIDES` por sección (inicio, comida, plan, entreno, sesión, peso, agua, sueño, progreso, check-in) con pantallazo (icons/manual/*.webp, 585×1140), intro, pasos numerados y tips. Botón "?" en el encabezado de cada pantalla (`helpBtn` dentro de `head()`, en el inicio junto a la campana y en la sesión) y en Más → "Cómo usar IMA". Pantallazos: `scripts/manual-shots.py` (modo demo en localhost:8765).
 - "Lo que tienes que hacer hoy" y el detalle de series del panel ya no usan "@": "8 reps · RIR 2" / "al fallo".
 - Pendiente visual (si Joaquín aprueba de la lista del 1-dic): pantalla "Hoy" del coach, pestaña "Resumen" con tarjetas por cliente, comparador de fotos con cortina, calendario de constancia.
+
+## v1.72.0 (1-dic) — Segunda tanda de tracked.gg (Joaquín aprobó 1–14 salvo lo indicado)
+**Panel del coach**
+- **Hoy** (ruta `#coach`, nueva portada; la tabla de clientes pasó a `#coach/clientes` y el botón de clientes de ejemplo está ahí): saludo, todos los pendientes rojos/amarillos de todos los clientes agrupados por cliente (`hoyItems`/`hoyView`), "Empezar por lo primero". Al tocar uno se abre donde se resuelve con barra fija **"Hoy N/M · Listo · siguiente →"** (`HOYQ`, `hoyBar`, `hoyNext`, `hoyExit`). Contador en la barra lateral.
+- **Ayer** (punto 9, dentro de Hoy, `ayerCard`): una línea por cliente con acceso: kcal vs meta (color ±5/10 %), entrenamiento, pasos, sueño y peso del día anterior. No crea pendientes.
+- **Pestaña "Resumen"** (primera; `summaryView`). OJO: la ruta `resumen` ahora es este Resumen y el Timeline pasó a `timeline`. Tarjetas: Peso (promedio 7 días, cápsula vs semana anterior, mini gráfico 6 semanas con degradado, ritmo de la etapa) · Semana N hasta hoy (entrenos, días con comida, kcal y proteína promedio vs meta, pasos, sueño) · Último check-in (respondido o no, foco, barreras) · Entrenamiento (bloque, limitaciones, molestias, alertas de recuperación) · Etapa (metas) · Tus notas (`c.notes`, se guarda al salir del campo) + Próximo pago.
+- **Pausar asesoría** (`c.paused = {since, note}`; botón en Resumen): la campana solo muestra "En pausa" (gris), no aparece en Hoy, al cliente no se le pide check-in (app y push en reminders.mjs) y ve una tarjeta "Asesoría en pausa". "Retomar" lo quita.
+- **Pliegues cutáneos y % de grasa** (Progreso, `skinCard`): Jackson-Pollock 7 o 3 pliegues (3: hombre pecho/abdominal/muslo, mujer tríceps/suprailíaco/muslo) + Siri; necesita `birth` y `sex`. `clients/{id}/skinfolds/{fecha}` {method, sites, sum, bd, bf, weight}. Tabla con suma, % grasa (cápsulas vs anterior), masa grasa y magra; botón "Usar X % en el cálculo de requerimientos" (`c.bodyFat`, fórmula Katch). Solo el coach.
+- **Comparador con cortina** en el visor grande de fotos (`PV.mode = "wipe"`, `wipeHtml`): foto A encima de B, se desliza.
+- **Progreso de un ejercicio** (punto 7, opción A aprobada): 1RM estimado con **Brzycki + RIR** (`e1rmB`: kg × 36 / (37 − (reps + RIR)); fallo/sin RIR = 0; se descartan series con reps + RIR > 12 y las de otro gimnasio), mejor serie de cada sesión de la MISMA rutina (`exTrend`). Gráfico `exTrendHtml` (ui.js): 1RM de hoy, cambio desde la 1ª vez, mejor (línea punteada), últimas sesiones. Botón 📈 en la sesión del cliente y junto a cada ejercicio de la tabla semana a semana del coach. (`e1rm` de util.js es Epley y se sigue usando en otros lados.)
+**App del cliente**
+- **Copiar una comida a hoy** (menú ⋯ de la comida mirando otro día) y **alimentos recurrentes** ("🔁 Lo como todos los días" al tocar un alimento): `settings/recurring.items` [{id, meal, it, from}]; desde el día siguiente aparece sugerido en esa comida con "Comí" / "Hoy no" (`day.recDone[id]`) y ✕ para dejar de sugerirlo. No suma hasta confirmar.
+- **Botones de agua propios** (`settings/water.btns`, 1–4 cantidades, "✎ Mis envases" en Agua; se usan en inicio, Comida y Agua).
+- **Recordatorio de pesaje a su hora habitual**: al pesarse hoy se guarda `day.weightT`; con 4+ pesajes en 21 días la hora del recordatorio pasa a la mediana (redondeada a 5 min) salvo que la haya puesto a mano (`reminders.weight.manual`); Ajustes dice "A tu hora habitual de pesaje".
+- **Calendario del mes** en Entreno (`monthTrainCard`): días entrenados (rojo), otro gimnasio (claro), navegación por meses.
+- **Sesión que se cierra sola** a las 4 h si tiene series anotadas (`autoClose` en train.js; al abrir Entreno o el inicio): `status: "fin", autoClosed: true`, aviso al cliente.
+- **Check-in con borrador** en el celular (LS `ima-ci-draft-{cid}-{semana}`, se borra al enviar) y **push extra** el día siguiente al fin de la semana si falta el check-in (`chk2-` en reminders.mjs).
+- **Fotos cada semana (en el check-in) y medidas cada 4 semanas**: pendiente "Toca medirte" la última semana de cada bloque de 4 — solo cuando se active `MEASURES_SOON = false` (las medidas siguen en "Próximamente" hasta que Joaquín grabe los videos).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

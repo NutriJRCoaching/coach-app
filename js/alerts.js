@@ -79,6 +79,7 @@ function planChecks(c, x, plans, add) {
 }
 export function alertsFor(c, x) {
   const A = [], add = (lvl, t, tab = "datos") => A.push({ c: lvl, t, tab });
+  if (c.paused) { add("i", `En pausa desde el ${fmtDate(c.paused.since)}${c.paused.note ? " · " + c.paused.note : ""}`, "resumen"); return A; } // v1.72: asesoría en pausa
   const today = ymd();
   const active = !!(x.access?.ok || c.id === S.user?.uid || c.example); // ya usa la app
   // ---------- Configuración
@@ -185,7 +186,7 @@ export function alertsFor(c, x) {
       const F = regSoFar(c, w, x.days, hasFood, today), W = regSoFar(c, w, x.days, (d) => d.weight, today);
       // Son datos de adherencia (el coach no puede "arreglarlos"): van en gris, no en amarillo
       if (eats(c) && F.n - F.k >= 2) add("i", `Registró comida ${F.k} de ${F.n} días de esta semana`, "comida");
-      if (W.n >= 3 && W.k < Math.ceil((W.n * 3) / 7)) add("i", `Se pesó ${W.k} de ${W.n} días de esta semana`, "resumen");
+      if (W.n >= 3 && W.k < Math.ceil((W.n * 3) / 7)) add("i", `Se pesó ${W.k} de ${W.n} días de esta semana`, "timeline");
     }
   }
   const order = { r: 0, y: 1, i: 2 };

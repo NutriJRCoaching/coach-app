@@ -4,13 +4,13 @@ import { CONFIG } from "./config.js";
 import { db, DEMO } from "./db.js";
 import { S, refresh, go } from "./state.js";
 import { I } from "./icons.js";
-import { act, toast, sheet, closeSheet, confirmBox, promptBox, bar, lineChart, dualChart, $, $$ } from "./ui.js";
+import { act, toast, sheet, closeSheet, confirmBox, promptBox, bar, lineChart, dualChart, dpill, exTrendHtml, $, $$ } from "./ui.js";
 import { e1rm } from "./util.js";
 import { keyPhrases } from "./transcribe.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
-import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, weightPace, paceTxt, PHASE_RATE, MUSCLES, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
+import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
@@ -23,7 +23,7 @@ import { menusEditor } from "./menus.js";
 import { undoSource, track, forget } from "./undo.js";
 import { afterActs } from "./ui.js";
 import { BUILTIN_TEMPLATES } from "./templates.js";
-import { loadCtx, alertsFor, levelOf, SERVICES, SERVICE_GROUPS, emailKey, checkinDayTxt } from "./alerts.js";
+import { loadCtx, alertsFor, levelOf, SERVICES, SERVICE_GROUPS, emailKey, checkinDayTxt, recoveryFlags } from "./alerts.js";
 
 // Pendientes de todos los clientes (se recalculan como máximo cada 30 s o al guardar algo)
 let AL = { at: 0, map: {}, dirty: true, busy: null };
@@ -56,7 +56,7 @@ function pendDrop(A, cid) {
 act("pdTog", (el) => { const id = el.dataset.cid; el.parentElement.open ? OPEN_P.delete(id) : OPEN_P.add(id); });
 const chip = (a, cid) => `<a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`;
 
-const TABS = [["datos", "Datos y objetivos"], ["resumen", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
+const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
 let CW = null; // semana que está viendo el coach
 let PF = null; // último cliente precargado
 
@@ -69,10 +69,12 @@ export async function coachView() {
   let main;
   if (sec === "c" && cid) main = await clientPanel(cid, tab || "resumen", ALL[cid]);
   else if (sec === "lib") main = await library();
-  else main = await overview(clients, ALL);
+  else if (sec === "clientes") main = await overview(clients, ALL);
+  else main = hoyView(clients, ALL);
   const nR = Object.values(ALL).reduce((t, v) => t + v.A.filter((a) => a.c === "r").length, 0), nY = Object.values(ALL).reduce((t, v) => t + v.A.filter((a) => a.c === "y").length, 0);
   return `<aside class="side"><div class="brand"><img src="icons/logo.png?v=ima2" class="logo-sm" alt="">${esc(CONFIG.appName)}<button class="icon-btn bell ${nR ? "ring" : ""}" data-a="coachBell" title="Pendientes">${I.bell}${nR + nY ? `<i class="bdg ${nR ? "" : "y"}">${nR + nY}</i>` : ""}</button><button class="icon-btn mmenu" data-a="mMenu" title="Más opciones">☰</button></div>
-  <a href="#coach" class="${!sec ? "on" : ""}">Clientes</a>
+  <a href="#coach" class="${!sec || sec === "hoy" ? "on" : ""}">Hoy${(() => { const n = clients.filter((c) => !c.paused).reduce((t, c) => t + (ALL[c.id]?.A || []).filter((a) => a.c !== "i").length, 0); return n ? ` <i class="sbdg">${n}</i>` : ""; })()}</a>
+  <a href="#coach/clientes" class="${sec === "clientes" ? "on" : ""}">Clientes</a>
   ${SERVICE_GROUPS.map(([k, l]) => { const g = clients.filter((c) => (c.service || "") === k); return g.length ? `<div class="side-g">${l}</div>${g.map((c) => `<a href="#coach/c/${c.id}/${tab || "resumen"}" class="sub ${cid === c.id ? "on" : ""}"><span class="lv ${levelOf(ALL[c.id]?.A || [])}"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}` : ""; }).join("")}
   ${me ? `<div class="side-g">Yo</div><a href="#coach/c/${me.id}/${tab || "resumen"}" class="sub ${cid === me.id ? "on" : ""}"><span class="lv me"></span>Joacoach</a>` : ""}
   <a href="#coach/lib" class="${sec === "lib" ? "on" : ""}">Biblioteca</a>
@@ -85,6 +87,49 @@ export async function coachView() {
   <button class="btn ghost small" data-a="logout">Cerrar sesión</button>${DEMO ? `<small class="muted">MODO DEMO</small>` : ""}<p class="ver">v${CONFIG.appVersion}</p></div></aside>
   <section class="cpanel">${main}</section>`;
 }
+
+// ================================================================ HOY (v1.71, idea de tracked.gg): todo lo pendiente de todos los clientes en una bandeja,
+// primero lo urgente. Al abrir uno queda una barra "Listo y siguiente" en la ficha para pasar al próximo sin volver.
+let HOYQ = null; // { items: [{cid, tab, t, c}], i }
+function hoyItems(clients, ALL) {
+  const it = [];
+  for (const c of clients) { if (c.paused) continue; for (const a of ALL[c.id]?.A || []) if (a.c !== "i") it.push({ cid: c.id, name: c.name || "", tab: a.tab || "datos", t: a.t, c: a.c }); }
+  return it.sort((a, b) => (a.c === b.c ? a.name.localeCompare(b.name) : a.c === "r" ? -1 : 1));
+}
+function hoyView(clients, ALL) {
+  const items = hoyItems(clients, ALL), byC = new Map();
+  for (const x of items) { if (!byC.has(x.cid)) byC.set(x.cid, []); byC.get(x.cid).push(x); }
+  const nR = items.filter((x) => x.c === "r").length, paused = clients.filter((c) => c.paused);
+  const hr = new Date().getHours(), hi = hr < 12 ? "Buenos días" : hr < 20 ? "Buenas tardes" : "Buenas noches";
+  return `<div class="row between"><div><h1>${hi}, Joaco</h1><p class="muted">${fmtDate(ymd(), true)} · ${items.length ? `${items.length} cosa${items.length > 1 ? "s" : ""} por resolver${nR ? `, <b class="r">${nR} urgente${nR > 1 ? "s" : ""}</b>` : ""}` : "todo al día ✓"}</p></div>
+  ${items.length ? `<button class="btn primary" data-a="hoyGo" data-i="0">Empezar por lo primero →</button>` : ""}</div>
+  ${items.length ? `<div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row" href="#coach/c/${cid}/resumen">${avatar(c)}<b>${esc(c.name || "")}</b></a><small class="muted">${esc(SERVICES[c.service] || "")}</small></div>
+    ${xs.map((x) => `<button class="hoyi ${x.c}" data-a="hoyGo" data-i="${items.indexOf(x)}"><span class="dot"></span><span>${esc(x.t)}</span>›</button>`).join("")}</div>`; }).join("")}</div>`
+    : `<div class="card center pad"><div class="big">🎉</div><p>No hay nada pendiente. Buen momento para revisar planes o grabar contenido.</p></div>`}
+  ${ayerCard(clients, ALL)}
+  ${paused.length ? `<p class="muted small">En pausa (sin pendientes ni check-ins): ${paused.map((c) => esc(c.name)).join(", ")}</p>` : ""}
+  <p class="muted small">Toca un pendiente: se abre donde se resuelve y arriba te queda "Siguiente →" para pasar al próximo sin volver aquí. La tabla de todos tus clientes está en <a href="#coach/clientes"><b>Clientes</b></a>.</p>`;
+}
+// v1.72 (punto 9): una línea por cliente con lo de AYER, para ver de un vistazo a quién escribirle. No crea pendientes ni avisos.
+function ayerCard(clients, ALL) {
+  const y = addDays(ymd(), -1), rows = clients.filter((c) => !c.paused && !c.example && (ALL[c.id]?.x?.access?.ok)).map((c0) => {
+    const x = ALL[c0.id]?.x || {}, d = x.days?.[y] || {}, c = applyStage(c0, y), t = dayTotals(d), food = hasFood(d);
+    const ses = (x.sessions || []).filter((s) => s.date === y && s.status === "fin"), sl = sleepHours(d.sleep);
+    const kp = food && c.kcal ? Math.round((t.kcal / c.kcal) * 100) : null;
+    const bits = [
+      c0.service === "entrenamiento" ? "" : food ? `<span class="${kp == null ? "" : Math.abs(kp - 100) <= 5 ? "g" : Math.abs(kp - 100) <= 10 ? "y" : "r"}">🍽 ${Math.round(t.kcal).toLocaleString("es-CL")}${c.kcal ? ` / ${(+c.kcal).toLocaleString("es-CL")}` : ""} kcal</span>` : `<span class="muted">🍽 sin registro</span>`,
+      ses.length ? `<span class="g">🏋️ ${ses.map((s) => esc(s.routineName)).join(", ")}</span>` : "",
+      d.steps ? `<span class="${c.steps && d.steps >= c.steps * 0.9 ? "g" : ""}">👟 ${(+d.steps).toLocaleString("es-CL")}</span>` : "",
+      sl != null ? `<span class="${sl >= 7 ? "" : "y"}">😴 ${String(Math.round(sl * 10) / 10).replace(".", ",")} h</span>` : "",
+      d.weight ? `<span>⚖️ ${String(d.weight).replace(".", ",")} kg</span>` : ""].filter(Boolean);
+    return `<a class="ayerrow" href="#coach/c/${c0.id}/resumen">${avatar(c0)}<b>${esc((c0.name || "").split(" ")[0])}</b><span class="ayerbits">${bits.join("")}</span></a>`;
+  });
+  return rows.length ? `<details class="card-d ayer" open><summary class="card-t">Ayer · ${fmtDate(y, true)}</summary>${rows.join("")}</details>` : "";
+}
+act("hoyGo", (el) => { const { clients, ALL } = S.coachAlerts || {}; const items = hoyItems(clients || [], ALL || {}); const i = +el.dataset.i; if (!items[i]) return; HOYQ = { items, i }; location.hash = `#coach/c/${items[i].cid}/${items[i].tab}`; });
+act("hoyNext", () => { if (!HOYQ) return; const cur = HOYQ.items[HOYQ.i]; let j = HOYQ.i + 1; while (j < HOYQ.items.length && HOYQ.items[j].cid === cur.cid && HOYQ.items[j].tab === cur.tab) j++; if (j >= HOYQ.items.length) { HOYQ = null; toast("¡Listo! No quedan pendientes en la lista 🎉"); location.hash = "#coach"; return; } HOYQ.i = j; const n = HOYQ.items[j]; location.hash = `#coach/c/${n.cid}/${n.tab}`; });
+act("hoyExit", () => { HOYQ = null; location.hash = "#coach"; });
+const hoyBar = (cid) => { if (!HOYQ || HOYQ.items[HOYQ.i]?.cid !== cid) return ""; const x = HOYQ.items[HOYQ.i]; return `<div class="hoybar"><span><b>Hoy ${HOYQ.i + 1}/${HOYQ.items.length}</b> · ${esc(x.t)}</span><span class="row gap"><button class="btn small ghost" data-a="hoyExit">Volver a Hoy</button><button class="btn small primary" data-a="hoyNext">Listo · siguiente →</button></span></div>`; };
 
 // ================================================================ RESUMEN GENERAL
 act("coachBell", () => {
@@ -214,9 +259,9 @@ async function clientPanel(cid, tab, AA) {
   if (!CW || CW.cid !== cid) CW = { cid, n: early ? now.n - 1 : now.n };
   const wDate = addDays(c.startDate || ymd(), (CW.n - 1) * 7);
   const w = weekInfo(c, wDate);
-  const views = { feedback: checkinsView, resumen: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + suppCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
-  const weekNav = ["resumen", "entrenos", "comida", "checkins", "feedback"].includes(tab);
-  return `<div class="row between"><h1 class="row">${avatar(cid === S.user?.uid ? { name: "Joa Coach" } : c, "lg")}<span>${esc(cid === S.user?.uid ? "Joacoach · tu registro" : c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></span></h1>
+  const views = { feedback: checkinsView, resumen: summaryView, timeline: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + suppCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
+  const weekNav = ["timeline", "entrenos", "comida", "checkins", "feedback"].includes(tab);
+  return `${hoyBar(cid)}<div class="row between"><h1 class="row">${avatar(cid === S.user?.uid ? { name: "Joa Coach" } : c, "lg")}<span>${esc(cid === S.user?.uid ? "Joacoach · tu registro" : c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></span></h1>
   <span class="row gap">${recSupported() ? `<button class="btn small" data-a="recFree" data-cid="${cid}" title="Graba un video cuando quieras (pantalla + tu cara) y mándaselo a este cliente">🎥 Grabar video</button>` : ""}<label class="btn small" title="Mándale un video que ya tienes en el computador (ej. uno que grabaste y descargaste)">⬆ Mandar un video<input type="file" accept="video/*" hidden data-a-change="frFile" data-cid="${cid}"></label><button class="btn small" data-a="previewClient" data-id="${cid}">Ver como cliente</button></span></div>
   ${AA?.x?.access?.ok ? `<p class="small lastopen ${lastOpenCls(AA.x.presence?.at)}">📱 ${AA.x.presence?.at ? `Abrió la app por última vez: <b>${lastOpenTxt(AA.x.presence.at)}</b> <span class="muted">· ${esc(AA.x.presence.ua || "")} · v${esc(AA.x.presence.ver || "?")}</span>` : "Aún no hay registro de cuándo abrió la app (se registra desde la v1.43)"}</p>` : ""}
   ${A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span></div>`}
@@ -227,6 +272,54 @@ async function clientPanel(cid, tab, AA) {
 }
 act("cwShift", (el) => { CW.n += +el.dataset.n; refresh(); });
 const diffDaysC = (a, b) => Math.round((new Date(a + "T12:00") - new Date(b + "T12:00")) / 86400000);
+
+// ---------- Resumen (v1.72, idea de tracked.gg): lo esencial del cliente en tarjetas, sin cambiar de pestaña
+async function summaryView(c0) {
+  const c = applyStage(c0), cid = c0.id, today = ymd(), now = weekInfo(c0, today);
+  const [days, sessions, routines, cis, fbs, pains] = await Promise.all([getDays(addDays(today, -41), today, cid), getSessions(cid), getRoutines(cid), db.list(`clients/${cid}/checkins`).catch(() => []), db.list(`clients/${cid}/feedbacks`).catch(() => []), db.list(`clients/${cid}/pains`).catch(() => [])]);
+  const keys = Array.from({ length: 42 }, (_, i) => addDays(today, i - 41)), wv = keys.map((k) => weightCorr(days[k]));
+  const a7 = (end) => { const v = []; for (let i = 0; i < 7; i++) { const w = weightCorr(days[addDays(end, -i)]); if (w) v.push(w); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const wNow = a7(today), wPrev = a7(addDays(today, -7)), pace = c0.service === "entrenamiento" ? null : weightPace(c0, days, today);
+  const ma = wv.map((_, i) => { const s0 = wv.slice(Math.max(0, i - 6), i + 1).filter((v) => v != null); return s0.length ? s0.reduce((a, b) => a + b, 0) / s0.length : null; });
+  const plan = weekPlan(c0, routines, sessions, today), wd = now.days.filter((d) => d <= today);
+  const food = wd.filter((d) => hasFood(days[d])), kAvg = food.length ? food.reduce((t, d) => t + dayTotals(days[d]).kcal, 0) / food.length : null;
+  const pAvg = food.length ? food.reduce((t, d) => t + dayTotals(days[d]).prot, 0) / food.length : null;
+  const st = wd.map((d) => +days[d]?.steps || 0).filter(Boolean), sl = wd.map((d) => sleepHours(days[d]?.sleep)).filter((v) => v != null);
+  const avgA = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const lastCi = cis.sort((a, b) => b.id.localeCompare(a.id))[0], lastFb = lastCi && fbs.find((f) => f.id === lastCi.id && (f.at || f.answered));
+  const lims = (c0.limits || []).filter((l) => l.status !== "resuelta"), newP = pains.filter((p) => !p.seen);
+  const B = c0.blocks || [], blkFrom = B.length ? +B[B.length - 1].to.slice(1) + 1 : 1;
+  const nf = (x, d = 1) => (x == null ? "—" : String(Math.round(x * 10 ** d) / 10 ** d).replace(".", ","));
+  const pct = (v, g) => (v != null && g ? Math.round((v / g) * 100) : null);
+  const stat = (lbl, val, sub = "", cls = "") => `<div class="sstat ${cls}"><small>${lbl}</small><b>${val}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  const kp = pct(kAvg, c.kcal), tr = trainSoFar(plan);
+  return `${c0.paused ? `<div class="card pausecard"><b>⏸ Asesoría en pausa</b> desde el ${fmtDate(c0.paused.since)}${c0.paused.note ? ` · ${esc(c0.paused.note)}` : ""}. No se le piden check-ins y la campana no muestra sus pendientes. <button class="btn small" data-a="pauseOff">Retomar</button></div>` : ""}
+  <div class="sumgrid">
+  <a class="card sumc" href="#coach/c/${cid}/progreso"><div class="card-t">⚖️ Peso <span class="muted">(promedio 7 días)</span></div>
+    <div class="row between"><div class="big">${nf(wNow)} <small>kg</small></div>${wNow && wPrev ? dpill(wNow - wPrev, " kg", { good: Math.sign(pace?.exp ?? 0) }) : ""}</div>
+    ${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: ma, color: "var(--acc)", area: true, noLine: true }, { vals: wv, color: "var(--muted)", dots: true, noLine: true, r: 2 }, { vals: ma, color: "var(--acc)", w: 2.5 }], { h: 120, w: 420, unit: " kg" })}
+    ${pace && pace.k !== "nodata" ? `<p class="small pace ${pace.k}">${paceTxt(pace).replace("Ritmo del peso: ", "")}</p>` : ""}</a>
+  <a class="card sumc" href="#coach/c/${cid}/checkins"><div class="card-t">📅 Semana ${now.n} <span class="muted">hasta hoy</span></div>
+    <div class="sstats">${stat("Entrenos", `${tr.done}/${tr.due || plan.total}`, `de ${plan.total} en la semana`, tr.done >= tr.due ? "g" : "y")}
+    ${c0.service === "entrenamiento" ? "" : stat("Comida", `${food.length}/${wd.length}`, "días con registro", food.length >= wd.length - 1 ? "g" : "y")}
+    ${c0.service === "entrenamiento" ? "" : stat("Calorías", kAvg ? Math.round(kAvg).toLocaleString("es-CL") : "—", kp ? `${kp} % de la meta` : "promedio/día", kp ? (Math.abs(kp - 100) <= 5 ? "g" : Math.abs(kp - 100) <= 10 ? "y" : "r") : "")}
+    ${c0.service === "entrenamiento" ? "" : stat("Proteína", pAvg ? Math.round(pAvg) + " g" : "—", c.prot ? `meta ${c.prot} g` : "", pAvg && c.prot ? (pAvg >= c.prot * 0.9 ? "g" : "y") : "")}
+    ${stat("Pasos", st.length ? Math.round(avgA(st)).toLocaleString("es-CL") : "—", c.steps ? `meta ${(+c.steps).toLocaleString("es-CL")}` : "promedio", st.length && c.steps ? (avgA(st) >= c.steps * 0.9 ? "g" : "y") : "")}
+    ${stat("Sueño", sl.length ? nf(avgA(sl)) + " h" : "—", "promedio", sl.length ? (avgA(sl) >= 7 ? "g" : "y") : "")}</div></a>
+  <a class="card sumc" href="#coach/c/${cid}/checkins"><div class="card-t">💬 Último check-in</div>${lastCi ? `<div class="row between"><b>Semana ${+lastCi.id.slice(1)}</b>${lastFb ? '<span class="badge g">Respondido</span>' : '<span class="badge r">Sin responder</span>'}</div>
+    ${lastCi.foco ? `<p class="small"><span class="muted">Su foco:</span> ${esc(lastCi.foco)}</p>` : ""}${lastCi.barrera ? `<p class="small"><span class="muted">Barreras:</span> ${esc(String(lastCi.barrera).slice(0, 140))}</p>` : ""}` : '<p class="muted small">Aún no envía check-ins.</p>'}</a>
+  <a class="card sumc" href="#coach/c/${cid}/entrenos"><div class="card-t">🏋️ Entrenamiento</div><p class="small">Bloque ${B.length + 1} · desde la semana ${blkFrom} (${now.n - blkFrom + 1} semana${now.n - blkFrom ? "s" : ""})</p>
+    ${lims.length ? `<p class="small">🩹 ${lims.map((l) => `${esc(l.title || l.target)} · ${LIMIT_MODE[l.mode]}`).join(" · ")}</p>` : '<p class="small muted">Sin limitaciones activas</p>'}${newP.length ? `<p class="small r">Le molestó: ${newP.map((p) => esc(p.exName)).join(", ")}</p>` : ""}
+    ${recoveryFlags({ days28: days, sessions }).map((t) => `<p class="small y">⚠ ${esc(t)}</p>`).join("")}</a>
+  ${c0.service === "entrenamiento" ? "" : `<a class="card sumc" href="#coach/c/${cid}/etapas"><div class="card-t">🎯 Etapa</div><div class="big2" style="color:${phaseColor(c.phase)}">${esc(c.phase || "Sin etapa")}</div><p class="small muted">${c.kcal ? `${(+c.kcal).toLocaleString("es-CL")} kcal · C ${c.cho ?? "–"} · L ${c.fat ?? "–"} · P ${c.prot ?? "–"}` : "Sin metas"}</p></a>`}
+  <div class="card sumc"><div class="card-t">📝 Tus notas <small class="muted">(solo tú)</small></div><textarea rows="4" data-a-change="sumNote" placeholder="Lo que quieres recordar de este cliente">${esc(c0.notes || "")}</textarea>
+    ${c0.payDate ? `<p class="small muted">Próximo pago: ${fmtDate(c0.payDate)}</p>` : ""}
+    ${c0.paused ? "" : `<button class="btn tiny ghost" data-a="pauseOn">⏸ Pausar asesoría</button>`}</div>
+  </div>`;
+}
+act("sumNote", async (el) => { await db.set("clients/" + CW.cid, { notes: el.value }); toast("Guardado"); });
+act("pauseOn", async () => { const note = await promptBox("¿Por qué se pausa? (opcional, ej: vacaciones hasta el 15)", ""); if (note === null && !(await confirmBox("¿Pausar sin nota? No se le pedirán check-ins ni verás sus pendientes.", "Pausar"))) return; await db.set("clients/" + CW.cid, { paused: { since: ymd(), note: note || "" } }); resetAlerts(); refresh(); });
+act("pauseOff", async () => { await db.set("clients/" + CW.cid, { paused: null }); resetAlerts(); toast("Asesoría retomada"); refresh(); });
 
 // ---------- Timeline semanal
 let TLM = { m: "kcal", month: null };
@@ -671,7 +764,7 @@ function blockGrid(c, r, sessions, rv) {
     const bw = B.weeks.filter((wk) => wk < T.key && cs[wk]?.plan?.length).pop(), base = bw ? cs[bw].plan : null;
     const bv = (j, f) => (base?.[j] ? String(base[j][f] ?? "") : null), dif = (v, j, f) => base && (bv(j, f) === null || String(v ?? "") !== bv(j, f)) ? "chg" : "";
     const lm = limitsFor(c, e.name, RE?.lib || []);
-    return `<tr><td class="exc"><b>${k + 1}. ${esc(e.name || "—")}</b>${lm.length ? ` <span class="limtag ${lm[0].mode}" title="${esc(lm.map((l) => `${LIMIT_MODE[l.mode]}: ${l.title || l.target}${l.notes ? " · " + l.notes : ""}`).join("\n"))}">🩹 ${LIMIT_MODE[lm[0].mode]}</span>` : ""}<label class="unick" title="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-rid="${r.id}" data-k="${k}"> Unilateral (izq/der)</label>${k < r.exercises.length - 1 || e.pair ? `<label class="unick" title="Se hace seguido con el siguiente ejercicio y el descanso va después de los dos"><input type="checkbox" ${e.pair ? "checked" : ""} data-a-change="exPair" data-rid="${r.id}" data-k="${k}"> Biserie con el siguiente</label>` : ""}${k && r.exercises[k - 1]?.pair ? `<small class="pairtag">↳ en biserie con el anterior</small>` : ""}</td>${weeks.map((wk, i) => { const cl = cs[wk], pv = i ? cs[weeks[i - 1]] : null; if (!cl) return `<td class="muted center nodata" data-l="Semana ${+wk.slice(1)}">—</td>`;
+    return `<tr><td class="exc"><b>${k + 1}. ${esc(e.name || "—")}</b> <button class="lnk" data-a="exTrendC" data-k="${k}" title="1RM estimado sesión a sesión">📈</button>${lm.length ? ` <span class="limtag ${lm[0].mode}" title="${esc(lm.map((l) => `${LIMIT_MODE[l.mode]}: ${l.title || l.target}${l.notes ? " · " + l.notes : ""}`).join("\n"))}">🩹 ${LIMIT_MODE[lm[0].mode]}</span>` : ""}<label class="unick" title="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-rid="${r.id}" data-k="${k}"> Unilateral (izq/der)</label>${k < r.exercises.length - 1 || e.pair ? `<label class="unick" title="Se hace seguido con el siguiente ejercicio y el descanso va después de los dos"><input type="checkbox" ${e.pair ? "checked" : ""} data-a-change="exPair" data-rid="${r.id}" data-k="${k}"> Biserie con el siguiente</label>` : ""}${k && r.exercises[k - 1]?.pair ? `<small class="pairtag">↳ en biserie con el anterior</small>` : ""}</td>${weeks.map((wk, i) => { const cl = cs[wk], pv = i ? cs[weeks[i - 1]] : null; if (!cl) return `<td class="muted center nodata" data-l="Semana ${+wk.slice(1)}">—</td>`;
       const pl = planStr(cl.plan), chg = pv && planStr(pv.plan) !== pl;
       return `<td class="wkc" data-l="Semana ${+wk.slice(1)}"><div class="pl ${chg ? "chg" : ""}">${esc(pl || "libre")}${cl.tech ? ` <span class="badge tech-${cl.tech}" title="Técnica ${cl.tech}">${{ mejor: "↑", igual: "=", peor: "↓" }[cl.tech] || ""}</span>` : ""}${cl.notes.length ? ` <span class="nt" title="${esc(cl.notes.join(" · "))}">💬</span>` : ""}${cl.replaced ? ` <span class="nt" title="Usó un reemplazo">⇄</span>` : ""}</div>${(() => { const fl = setFlags(cl.sets); return cl.sets.map((y, j) => `<div class="dn ${prog(y, pv?.sets?.[j])}">${esc(setStr(y))}${rirS(y.rir) ? `<small> ${rirS(y.rir)}${y.w2 !== undefined && rirS(y.rir2) && rirS(y.rir2) !== rirS(y.rir) ? " | " + rirS(y.rir2) : ""}</small>` : ""}${flagI(fl[j])}</div>`).join(""); })() || '<div class="muted small">sin datos</div>'}</td>`; }).join("")}
       ${(() => { const ks = B.weeks.filter((wk) => cs[wk]?.sets?.length); if (ks.length < 2) return `<td class="vs1 muted center nodata" data-l="vs 1ª vez">—</td>`; const f = cs[ks[0]].sets, l = cs[ks[ks.length - 1]].sets;
@@ -706,6 +799,7 @@ function routineEditor(r, lib) {
 // Así apareció "305" en el Jalón de Felipe: era el kg de la Pantorrilla en Prensa (mismo n° de ejercicio en la otra rutina).
 const wrongR = (el) => { if (el.dataset.rid && el.dataset.rid !== RE?.r?.id) { toast("Ese cambio era de otra rutina: no se guardó. Vuelve a escribirlo en su rutina.", 4000); return true; } return false; };
 act("flagInfo", (el) => toast(el.title, 7000));
+act("exTrendC", async (el) => { const e = RE?.r?.exercises?.[+el.dataset.k]; if (!e) return; sheet("Progreso · " + e.name, exTrendHtml(exTrend(await getSessions(RE.cid), RE.r.id, e.id, e.name), e.name), { wide: true }); });
 // v1.68: el kg sugerido vale para una semana (r.wWeek). Al pasar a ajustar la semana siguiente se borra, siempre que esa
 // semana ya se usó (hizo la rutina esa semana o la semana ya pasó). Rutinas antiguas sin wWeek: se asume la semana que se ajusta ahora.
 function wWeekCheck(r, T, sessions, c) {
@@ -997,6 +1091,7 @@ async function progView(c) {
   <div class="card"><div class="row between"><div class="card-t">Fotos</div><div class="row gap">${["a", "b"].map((k) => `<select data-a-change="cmpSel" data-k="${k}">${weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`).join(" vs ")}</div></div>
   ${weeks.length ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmp.a, t), b = pick(cmp.b, t); return a || b ? `<div class="cmp" data-a="pvOpen" data-t="${t}" title="Ver en grande"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>${photoData(c, days, cmp.a, cmp.b)}` : `<p class="muted">Sin fotos aún.</p>`}</div>
   <div class="card scroll-x"><div class="card-t">Medidas (cm)</div>${meas.length ? `<table class="tbl"><tr><th>Zona</th>${meas.map((m) => `<th>${fmtDate(m.id)}</th>`).join("")}<th>Cambio</th></tr>${MEASURE_ZONES.map(([k, l]) => { const v = meas.map((m) => m[k]).filter((x) => x != null); return `<tr><td>${l}</td>${meas.map((m) => `<td>${m[k] ?? "—"}</td>`).join("")}<td>${v.length > 1 ? r1(v[v.length - 1] - v[0]) : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Sin mediciones.</p>`}</div>
+  ${await skinCard(c, days)}
   ${equip.length ? `<div class="card"><div class="card-t">Equipamiento disponible</div><div class="thumbs big">${equip.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div></div>` : ""}`;
 }
 act("cmpSel", (el) => { cmp[el.dataset.k] = el.value; refresh(); });
@@ -1020,8 +1115,18 @@ function pvRender() {
   const types = PHOTO_TYPES.filter(([t]) => PV.photos.some((p) => p.kind === t));
   const side = (k) => { const p = pick(cmp[k], PV.t); return `<figure class="pvside"><figcaption><select data-a-change="pvSel" data-k="${k}">${PV.weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>${p?.date ? ` <small>${fmtDate(p.date, true)}</small>` : ""}</figcaption>${p ? `<img src="${mediaUrl(p.id || "", p.data)}" data-a="pvZoom" alt="">` : `<div class="pvnone">Sin foto de ${esc((PHOTO_TYPES.find(([t]) => t === PV.t) || [, ""])[1]).toLowerCase()} esa semana</div>`}</figure>`; };
   o.innerHTML = `<div class="pvtop"><b>${esc(PV.name)}</b><div class="pvtabs">${types.map(([t, l]) => `<button class="${t === PV.t ? "on" : ""}" data-a="pvType" data-t="${t}">${l}</button>`).join("")}</div><button class="pvx" data-a="pvClose" title="Cerrar (Esc)">✕</button></div>
-    <div class="pvbody">${side("a")}${side("b")}</div>${photoData(PV.c, PV.days, cmp.a, cmp.b)}<p class="pvhelp">← → cambia de foto · toca una foto para verla aún más grande · Esc cierra</p>`;
+    ${PV.mode === "wipe" ? wipeHtml() : `<div class="pvbody">${side("a")}${side("b")}</div>`}${photoData(PV.c, PV.days, cmp.a, cmp.b)}<p class="pvhelp"><span class="seg pvmode">${[["side", "Lado a lado"], ["wipe", "Cortina"]].map(([k, l]) => `<button class="${(PV.mode || "side") === k ? "on" : ""}" data-a="pvMode" data-m="${k}">${l}</button>`).join("")}</span> ← → cambia de foto · toca una foto para verla aún más grande · Esc cierra</p>`;
 }
+// v1.72 (idea de tracked.gg): "Cortina": las dos fotos una encima de otra y se desliza para ver el cambio en la misma postura
+function wipeHtml() {
+  const pick = (wk) => PV.photos.filter((p) => p.week === wk && p.kind === PV.t).sort((a, b) => b.at - a.at)[0];
+  const a = pick(cmp.a), b = pick(cmp.b), sel = (k) => `<select data-a-change="pvSel" data-k="${k}">${PV.weeks.map((x) => `<option ${x === cmp[k] ? "selected" : ""} value="${x}">Semana ${+x.slice(1)}</option>`).join("")}</select>`;
+  if (!a || !b) return `<div class="pvbody"><div class="pvnone">Falta una de las dos fotos para comparar con cortina.</div></div>`;
+  return `<div class="wipe"><div class="wipecap">${sel("a")}<span>← desliza →</span>${sel("b")}</div><div class="wipebox" style="--x:${PV.wx ?? 50}%"><img src="${mediaUrl(b.id || "", b.data)}" alt=""><img class="wtop" src="${mediaUrl(a.id || "", a.data)}" alt=""><i class="wline"></i>
+  <input type="range" min="0" max="100" value="${PV.wx ?? 50}" data-a-input="pvWipe" aria-label="Cortina"></div></div>`;
+}
+act("pvMode", (el) => { PV.mode = el.dataset.m; pvRender(); });
+act("pvWipe", (el) => { PV.wx = +el.value; el.closest(".wipebox").style.setProperty("--x", el.value + "%"); });
 act("pvOpen", (el) => { PV.t = el.dataset.t; pvRender(); });
 act("pvType", (el) => { PV.t = el.dataset.t; pvRender(); });
 act("pvSel", (el) => { cmp[el.dataset.k] = el.value; pvRender(); });
@@ -1772,3 +1877,41 @@ act("stAdjOk", () => { const adj = {}; $$("[data-adj]").forEach((i) => { if (num
 // v1.70: avatar con iniciales y un color estable por nombre
 const AVC = ["#d1262f", "#2563eb", "#16a34a", "#a855f7", "#ea580c", "#0891b2", "#db2777", "#ca8a04"];
 function avatar(c, cls = "") { const n = String(c?.name || "?").trim(), ini = n.split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase(); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="av ${cls}" style="background:linear-gradient(135deg, ${AVC[h % AVC.length]}, color-mix(in srgb, ${AVC[h % AVC.length]} 55%, #000))">${esc(ini || "?")}</span>`; }
+
+// ---------- Pliegues cutáneos y % de grasa (v1.72, para su evaluación antropométrica a domicilio). Solo el coach los anota.
+// clients/{id}/skinfolds/{fecha} = { method: "jp7"|"jp3", sites: {sitio: mm}, sum, bd, bf, weight }. Jackson-Pollock + Siri (%G = 495/DC − 450).
+const SF_SITES = { pecho: "Pectoral", axilar: "Axilar medio", triceps: "Tríceps", subescapular: "Subescapular", abdominal: "Abdominal", suprailiaco: "Suprailíaco", muslo: "Muslo" };
+const sfSites = (method, sex) => (method === "jp7" ? Object.keys(SF_SITES) : sex === "F" ? ["triceps", "suprailiaco", "muslo"] : ["pecho", "abdominal", "muslo"]);
+function sfCalc(method, sex, age, S0) {
+  if (!age || !S0) return null; const F = sex === "F";
+  const bd = method === "jp7" ? (F ? 1.097 - 0.00046971 * S0 + 0.00000056 * S0 ** 2 - 0.00012828 * age : 1.112 - 0.00043499 * S0 + 0.00000055 * S0 ** 2 - 0.00028826 * age)
+    : F ? 1.0994921 - 0.0009929 * S0 + 0.0000023 * S0 ** 2 - 0.0001392 * age : 1.10938 - 0.0008267 * S0 + 0.0000016 * S0 ** 2 - 0.0002574 * age;
+  return { bd, bf: 495 / bd - 450 };
+}
+let SFM = "jp7", SFO = false; act("sfTog", (el) => { SFO = !el.parentElement.open; });
+async function skinCard(c, days) {
+  const L = (await db.list(`clients/${c.id}/skinfolds`).catch(() => [])).sort((a, b) => a.id.localeCompare(b.id)), age = ageOf(c.birth);
+  const nf = (x, d = 1) => (x == null ? "—" : String(Math.round(x * 10 ** d) / 10 ** d).replace(".", ","));
+  const rows = L.map((x, i) => { const p = L[i - 1], fm = x.weight && x.bf != null ? (x.weight * x.bf) / 100 : null, lm = fm != null ? x.weight - fm : null;
+    return `<tr><td>${fmtDate(x.id)}</td><td>${x.method === "jp7" ? "7 pliegues" : "3 pliegues"}</td><td>${nf(x.sum)} mm${p && p.method === x.method ? " " + dpill(x.sum - p.sum, " mm", { good: -1 }) : ""}</td><td><b>${nf(x.bf)} %</b>${p && p.bf != null ? " " + dpill(x.bf - p.bf, " %", { good: -1 }) : ""}</td><td>${nf(x.weight)} kg</td><td>${nf(fm)} kg</td><td>${nf(lm)} kg</td><td><button class="icon-btn" data-a="sfDel" data-id="${x.id}" title="Borrar">✕</button></td></tr>`; }).join("");
+  const sites = sfSites(SFM, c.sex), lastW = Object.keys(days).sort().map((k) => days[k].weight).filter(Boolean).pop() || "";
+  const last = L[L.length - 1];
+  return `<details class="card-d skin" ${L.length || SFO ? "open" : ""}><summary class="card-t" data-a="sfTog">📏 Pliegues cutáneos y % de grasa <small class="muted">${last ? `${nf(last.bf)} % · ${fmtDate(last.id)}` : "sin evaluaciones"}</small></summary>
+  ${L.length ? `<div class="scroll-x"><table class="tbl small"><tr><th>Fecha</th><th>Método</th><th>Suma</th><th>% grasa</th><th>Peso</th><th>Masa grasa</th><th>Masa magra</th><th></th></tr>${rows}</table></div>` : ""}
+  ${!age || !c.sex ? `<p class="small y">Para calcular el % de grasa falta su ${!age ? "fecha de nacimiento" : ""}${!age && !c.sex ? " y " : ""}${!c.sex ? "sexo" : ""} (en Datos y objetivos o en Etapas).</p>` : ""}
+  <div class="sfnew"><div class="row gap wrap"><b>Nueva evaluación</b><div class="seg">${[["jp7", "7 pliegues"], ["jp3", "3 pliegues"]].map(([k, l]) => `<button class="${SFM === k ? "on" : ""}" data-a="sfM" data-m="${k}">${l}</button>`).join("")}</div><label>Fecha<input type="date" id="sfD" value="${ymd()}"></label><label>Peso (kg)<input id="sfW" inputmode="decimal" value="${lastW}" style="width:90px"></label></div>
+  <div class="sfgrid">${sites.map((k) => `<label>${SF_SITES[k]} (mm)<input class="sfI" data-k="${k}" inputmode="decimal" placeholder="mm"></label>`).join("")}</div>
+  <button class="btn primary small" data-a="sfSave">Calcular y guardar</button>
+  <p class="muted small">Jackson-Pollock ${SFM === "jp7" ? "7 pliegues" : `3 pliegues (${c.sex === "F" ? "tríceps, suprailíaco, muslo" : "pecho, abdominal, muslo"})`} + Siri. Solo lo ves tú.${last?.bf != null ? ` <button class="btn tiny ghost" data-a="sfUse" data-v="${nf(last.bf)}">Usar ${nf(last.bf)} % en el cálculo de requerimientos</button>` : ""}</p></div></details>`;
+}
+act("sfM", (el) => { SFM = el.dataset.m; SFO = true; refresh(); });
+act("sfSave", async () => {
+  const c = await getClient(CW.cid), sites = {}; let sum = 0, miss = 0;
+  for (const i of $$(".sfI")) { const v = num(i.value); if (v == null || v <= 0) miss++; else { sites[i.dataset.k] = v; sum += v; } }
+  if (miss) return toast("Completa todos los pliegues");
+  const r = sfCalc(SFM, c.sex, ageOf(c.birth), sum), d = $("#sfD").value || ymd();
+  await db.set(`clients/${CW.cid}/skinfolds/${d}`, { method: SFM, sites, sum: Math.round(sum * 10) / 10, bd: r?.bd ?? null, bf: r ? Math.round(r.bf * 10) / 10 : null, weight: num($("#sfW").value) || null, at: Date.now() }, false);
+  toast(r ? `Guardado: ${String(Math.round(r.bf * 10) / 10).replace(".", ",")} % de grasa` : "Guardado (falta edad o sexo para el %)"); refresh();
+});
+act("sfDel", async (el) => { if (!(await confirmBox("¿Borrar esta evaluación?", "Borrar"))) return; await db.del(`clients/${CW.cid}/skinfolds/${el.dataset.id}`); refresh(); });
+act("sfUse", async (el) => { await db.set("clients/" + CW.cid, { bodyFat: num(el.dataset.v) }); toast("Listo: se usa en Etapas (fórmula Katch)"); });

@@ -964,3 +964,29 @@ input, select, textarea { border-radius: 12px; }
 .gsteps b { display: block; } .gsteps span { color: var(--muted); font-size: 13px; }
 .gtips p { background: var(--surf2); border-radius: 12px; padding: 8px 10px; font-size: 13px; margin: 6px 0; }
 .topbar.ima { grid-template-columns: 44px 1fr auto; } .topbar.ima .brand-t { font-size: clamp(11px, 3.3vw, 16px); }
+/* v1.71: pantalla Hoy del coach */
+.sbdg { font-style: normal; background: var(--acc); color: #fff; font-size: 10px; font-weight: 800; border-radius: 99px; padding: 1px 7px; margin-left: 6px; }
+.hoygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin: 14px 0; } .hoygrid .card { margin: 0; }
+.hoyc.urg { border-color: rgba(239,68,68,.35); }
+.hoyi { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surf2); border: 1px solid var(--line); color: var(--txt); border-radius: 12px; padding: 9px 12px; margin-top: 8px; font: inherit; font-size: 13px; cursor: pointer; }
+.hoyi:hover { border-color: var(--acc); } .hoyi span:nth-child(2) { flex: 1; } .hoyi .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--y); flex: none; } .hoyi.r .dot { background: var(--r); box-shadow: 0 0 8px var(--r); }
+.hoybar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: color-mix(in srgb, var(--surf) 92%, transparent); backdrop-filter: blur(12px); border: 1px solid var(--acc); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+/* v1.72: Resumen del cliente */
+.sumgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; } .sumgrid .card { margin: 0; }
+.sumc { color: inherit; } a.sumc:hover { border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
+.sstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .sstat { background: var(--surf2); border-radius: 12px; padding: 8px 10px; } .sstat small { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.sstat b { font-size: 20px; letter-spacing: -.02em; } .sstat span { display: block; font-size: 11px; color: var(--muted); } .sstat.g b { color: var(--g); } .sstat.y b { color: var(--y); } .sstat.r b { color: var(--r); }
+.big2 { font-size: 20px; font-weight: 800; } .pausecard { border-color: var(--y); margin: 0 0 12px; } p.y { color: var(--y); }
+.ayer .ayerrow { display: flex; align-items: center; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; color: inherit; } .ayer .ayerrow b { width: 90px; flex: none; }
+.ayerbits { display: flex; flex-wrap: wrap; gap: 6px 14px; } .ayerbits .g { color: var(--g); } .ayerbits .y { color: var(--y); } .ayerbits .r { color: var(--r); }
+.recsug { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 10px; margin: 6px 0; opacity: .9; }
+.mcal .mgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; text-align: center; } .mcal .mgrid small { color: var(--muted); font-size: 10px; }
+.mcal .mc { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; font-size: 12px; color: var(--muted); background: var(--surf2); }
+.mcal .mc.on { background: var(--acc); color: #fff; font-weight: 800; box-shadow: 0 4px 12px -6px rgba(209,38,47,.9); } .mcal .mc.og { background: var(--acc-s); color: var(--acc); font-weight: 800; } .mcal .mc.td { outline: 1.5px solid var(--txt); }
+.sfnew { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; } .sfnew label { margin: 0; } .sfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+/* v1.72: comparador con cortina */
+.wipe { flex: 1; display: flex; flex-direction: column; align-items: center; min-height: 0; } .wipecap { display: flex; gap: 14px; align-items: center; margin: 6px 0; color: #bbb; font-size: 12px; }
+.wipebox { position: relative; height: calc(100vh - 190px); aspect-ratio: 3 / 4; max-width: 94vw; } .wipebox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.wipebox .wtop { clip-path: inset(0 calc(100% - var(--x)) 0 0); } .wipebox .wline { position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.8); pointer-events: none; }
+.wipebox input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.pvmode { display: inline-flex; margin-right: 10px; vertical-align: middle; }
