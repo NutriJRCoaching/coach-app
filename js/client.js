@@ -5,8 +5,8 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promptBox, notify, ring, dpill, $, $$ } from "./ui.js";
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
-import { bodySvg, PHOTO_TIPS } from "./silhouettes.js";
-import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
+import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
+import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
@@ -893,7 +893,7 @@ async function photosView() {
   const w = weekInfo(S.client, ymd());
   const weeks = Array.from({ length: Math.max(1, w.n) }, (_, i) => "S" + pad(i + 1));
   photoWeek = photoWeek || w.key;
-  const all = (await db.list(P() + "/photos")).filter((p) => !["comida", "equipo"].includes(p.kind));
+  const all = progPhotos(await db.list(P() + "/photos"));
   const cur = all.filter((p) => p.week === photoWeek);
   const withPh = [...new Set(all.map((p) => p.week))].sort();
   cmpA = cmpA || withPh[0] || "S01"; cmpB = cmpB || w.key;
@@ -901,22 +901,32 @@ async function photosView() {
   const pick = (wk, t) => all.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   return `${head("Fotos", "progreso")}
   <div class="card"><label>Semana de las fotos<select data-a-change="photoWeek">${opt(photoWeek)}</select></label>
-  <div class="ptypes">${PHOTO_TYPES.map(([t, l]) => { const ps = cur.filter((p) => p.kind === t); const inp = `<input type="file" accept="image/*" hidden data-a-change="photoUp" data-t="${t}">`; return `<div class="pslot">${ps.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}${ps.length ? `<label class="padd mini">＋${inp}</label>` : `<label class="padd silslot">${t === "extra" ? `<span class="silx">📷<br>Libre</span>` : bodySvg(t, S.client?.sex)}<b>＋</b>${inp}</label>`}<small>${l}</small></div>`; }).join("")}</div>
+  <div class="ptypes">${PHOTO_TYPES.map(([t, l]) => { const ps = cur.filter((p) => p.kind === t).sort((x, y) => y.at - x.at); const inp = `<input type="file" accept="image/*" hidden ${t === "pose" ? "multiple " : ""}data-a-change="photoUp" data-t="${t}">`;
+    const top = ps[0] ? `<div class="pph"><img loading="lazy" src="${mediaUrl(ps[0].id || "", ps[0].data)}" data-a="viewPhoto" data-id="${ps[0].id}">${ps.length > 1 ? `<span class="pcount">${ps.length}</span>` : ""}</div>` : `<label class="padd silslot">${bodySvg(t, S.client?.sex)}<b>＋</b>${inp}</label>`;
+    return `<div class="pslot">${top}<small>${l}</small></div>`; }).join("")}</div>
+  ${(() => { const ps = cur.filter((p) => p.kind === "pose").sort((x, y) => y.at - x.at); return ps.length ? `<div class="card-t" style="margin-top:10px">Pose libre · ${ps.length} foto${ps.length > 1 ? "s" : ""}</div><div class="thumbs big">${ps.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}<label class="padd">＋<input type="file" accept="image/*" hidden multiple data-a-change="photoUp" data-t="pose"></label></div>` : ""; })()}
+  <p class="muted small">Toca una figura para subir esa foto. En "Pose libre" puedes subir varias.</p>
   <button class="btn ghost block small" data-a="photoGuide">📐 Cómo tomar tus fotos</button></div>
   <div class="card"><div class="card-t">Comparar semanas</div><div class="row gap"><select data-a-change="cmp" data-k="a">${opt(cmpA)}</select><span class="muted">vs</span><select data-a-change="cmp" data-k="b">${opt(cmpB)}</select></div>
   ${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmpA, t), b = pick(cmpB, t); return `<div class="cmp"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "Sin foto"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "Sin foto"}</div><small>${l}</small></div>`; }).join("")}</div>`;
 }
 act("photoWeek", (el) => { photoWeek = el.value; refresh(); });
 // v1.73.0: guía con las siluetas de cada toma
-act("photoGuide", () => sheet("Cómo tomar tus fotos", `<div class="silguide">${PHOTO_TYPES.filter(([t]) => t !== "extra").map(([t, l]) => `<div class="silg">${bodySvg(t, S.client?.sex)}<div><b>${l}</b><p class="small muted">${PHOTO_TIPS[t]}</p></div></div>`).join("")}</div>
+act("photoGuide", () => { const sx = S.client?.sex; sheet("Cómo tomar tus fotos", `<div class="silguide">${PHOTO_TYPES.filter(([t]) => t !== "pose").map(([t, l]) => `<div class="silg">${bodySvg(t, sx)}<div><b>${l}</b><p class="small muted">${PHOTO_TIPS[t]}</p></div></div>`).join("")}</div>
+  <div class="card-t" style="margin-top:12px">Pose libre</div><p class="small muted" style="margin:2px 0 8px">${PHOTO_TIPS.pose}</p>
+  <div class="silposes">${POSES.map((p) => `<div class="silp">${poseSvg(p.id, sx)}<b>${p.name}</b><small class="muted">${p.tip}</small></div>`).join("")}</div>
   <div class="card-t" style="margin-top:12px">Para poder comparar semana a semana</div>
-  <ul class="small silul"><li>Mismo lugar, misma luz y misma hora (idealmente en ayunas, después de ir al baño).</li><li>Cámara a la altura del ombligo, a unos 2 metros, con el cuerpo completo en la foto.</li><li>Usa el temporizador o pídele a alguien que te la saque (mejor que en el espejo).</li><li>Ropa parecida todas las semanas, que deje ver la forma del cuerpo.</li><li>Postura relajada: sin apretar ni meter la guata (salvo en la pose).</li></ul>`));
+  <ul class="small silul"><li>Mismo lugar, misma luz y misma hora (idealmente en ayunas, después de ir al baño).</li><li>Cámara a la altura del ombligo, a unos 2 metros, con el cuerpo completo en la foto.</li><li>Usa el temporizador o pídele a alguien que te la saque (mejor que en el espejo).</li><li>Ropa parecida todas las semanas, que deje ver la forma del cuerpo.</li><li>Postura relajada: sin apretar ni meter la guata (salvo en las poses).</li></ul>`); });
 act("cmp", (el) => { el.dataset.k === "a" ? (cmpA = el.value) : (cmpB = el.value); refresh(); });
 act("photoUp", async (el) => {
-  const f = el.files[0]; if (!f) return; toast("Procesando la foto…");
-  let data; try { data = await compressImage(f, 1000, 0.72); } catch (e) { el.value = ""; return toast(e.message || "No se pudo leer la foto", 6000); }
+  const files = [...el.files]; if (!files.length) return; toast(files.length > 1 ? `Procesando ${files.length} fotos…` : "Procesando la foto…");
+  let n = 0;
+  for (const f of files) {
+    let data; try { data = await compressImage(f, 1000, 0.72); } catch (e) { toast(e.message || "No se pudo leer la foto", 6000); continue; }
+    await db.set(`${P()}/photos/${uid()}`, { kind: el.dataset.t, week: photoWeek, date: ymd(), data, at: Date.now() + n++ });
+  }
   el.value = "";
-  await db.set(`${P()}/photos/${uid()}`, { kind: el.dataset.t, week: photoWeek, date: ymd(), data, at: Date.now() }); toast(navigator.onLine ? "Foto guardada ✓" : "Foto guardada: se sube al volver la señal"); refresh();
+  if (n) toast(navigator.onLine ? (n > 1 ? `${n} fotos guardadas ✓` : "Foto guardada ✓") : "Guardado: se sube al volver la señal"); refresh();
 });
 
 

@@ -15,7 +15,7 @@ import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
+import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
 import { REAL_FOODS } from "./realfoods.js";
@@ -1077,7 +1077,7 @@ function weightCard(days) {
 async function progView(c) {
   const today = ymd(), days = await getDays(addDays(today, -120), today, c.id);
   const keys = Object.keys(days).sort(), vals = keys.map((k) => days[k].weight ?? null);
-  const photos = (await db.list(`clients/${c.id}/photos`)).filter((p) => !["comida", "equipo"].includes(p.kind));
+  const photos = progPhotos(await db.list(`clients/${c.id}/photos`));
   const weeks = [...new Set(photos.map((p) => p.week))].sort();
   if (cmp.cid !== c.id) cmp = { cid: c.id, a: weeks[0], b: weeks[weeks.length - 1] };
   PV.photos = photos; PV.weeks = weeks; PV.name = c.name || ""; PV.c = c; PV.days = days;
@@ -1239,7 +1239,7 @@ async function checkinsView(c0, w) {
   const regDays = w.days.filter((d) => Object.values(days[d]?.meals || {}).some((m) => m.length));
   const foodPh = photosAll.filter((p) => p.kind === "comida" && p.week === w.key);
   // fotos: esta semana vs la última semana anterior con fotos (al tocar se abre el comparador grande)
-  const photos = photosAll.filter((p) => !["comida", "equipo"].includes(p.kind)), weeks = [...new Set(photos.map((p) => p.week))].sort();
+  const photos = progPhotos(photosAll), weeks = [...new Set(photos.map((p) => p.week))].sort();
   const pb = weeks.includes(w.key) ? w.key : null, pa = weeks.filter((x) => x < w.key).pop() || null;
   PV.photos = photos; PV.weeks = weeks; PV.name = c.name || ""; PV.c = c; PV.days = allDays; cmp = { cid, a: pa || weeks[0], b: pb || weeks[weeks.length - 1] };
   const pick = (wk, t) => photos.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
