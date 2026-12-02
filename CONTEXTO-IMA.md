@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-dic-2026, versión **1.73.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-dic-2026, versión **1.73.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -42,7 +42,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/offchile.js | **5.076 productos envasados chilenos** de Open Food Facts (ODbL), verificados (kcal cuadran con macros). Se carga al buscar/escanear; el escáner lo revisa antes de ir a internet (funciona sin señal) |
 | scripts/base-alimentos/ | Transcripción de la tabla INTA, scripts para regenerar ambas bases y LEEME con el proceso |
 | js/seed-plan.js | Plan de ejemplo de Joaquín (4 alternativas: Entreno AM, Entreno PM, Con legumbres, Entreno · 4 comidas; pauta ≈ P 120 · C 380 · G 60). Se carga una vez en "Mi registro" si no tiene opciones (`planDemo1911`) |
-| js/silhouettes.js | Siluetas SVG de guía para las fotos de progreso, con curvas y proporciones de 8 cabezas (`seg` = segmento con bulto muscular): `bodySvg(tipo, sexo)` frente/espalda/perfil, `POSES` + `poseSvg(id, sexo)` (ideas de pose libre), versión mujer si `sex === "F"`, y `PHOTO_TIPS` |
+| js/silhouettes.js + js/sil-paths.js | Siluetas de guía para las fotos: SOLO contorno en línea punteada (`.sil-o`). `bodySvg(tipo, sexo)` frente/espalda/perfil, `POSES` + `poseSvg(id, sexo)` (ideas de pose libre), versión mujer si `sex === "F"`, `PHOTO_TIPS`. Los contornos (`SIL_PATHS`) se generan con scripts/siluetas: `node figuras.mjs > /tmp/figuras.json && python3 trazar.py /tmp/figuras.json > js/sil-paths.js` (figuras rellenas con proporciones antropométricas → Chrome las dibuja → OpenCV saca el borde suavizado) |
 | js/templates.js | Plantillas de rutinas de fábrica (`BUILTIN_TEMPLATES`, v1.65) con los nombres de ejercicios de la rutina de Joaquín |
 | js/seed-jr.js | Rutina de Joaquín (Lun–Sáb, LD/PG; serie 1 8 reps @RIR1, serie 2 6 reps @RIR1) |
 | scripts/reminders.mjs + .github/workflows/reminders.yml | "Reloj" de avisos cada 15 min (GitHub Actions + firebase-admin + FCM). Necesita el secreto `FIREBASE_SERVICE_ACCOUNT` y la variable `PUSH_ON=1` (ya configurados). Borra tokens caducados y solo marca un aviso como enviado si llegó. Ojo: GitHub corre el cron más o menos cada hora, no cada 15 min |
@@ -770,6 +770,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Siluetas en js/silhouettes.js (SVG con `currentColor`, detalles con `--surf`); la clienta (`sex === "F"`) ve una figura de mujer (pelo, cintura, cadera).
 - Botón "📐 Cómo tomar tus fotos" (`photoGuide`): las 4 siluetas grandes con su indicación (`PHOTO_TIPS`) + consejos para comparar (mismo lugar/luz/hora, cámara a la altura del ombligo a ~2 m, temporizador, ropa parecida, sin meter la guata).
 - Idea a futuro (no hecha): cámara dentro de la app con la silueta encima para encuadrar igual cada semana (getUserMedia).
+
+## v1.73.2 (2-dic) — Siluetas solo con contorno punteado (pedido de Joaquín)
+- Las de v1.73.1 le parecieron peores (relleno gris, desproporcionadas, poses poco claras). Ahora: **sin relleno, solo el borde en línea punteada**, y proporciones antropométricas (cabeza 1/7,5 de la altura, entrepierna al 47 % desde el suelo, rodilla al 28 %, codo al 63 %, muñeca al 48 %; hombros ≈ 26 % de la altura en hombre); brazos y piernas separados para que el contorno se lea.
+- Las figuras se arman rellenas en scripts/siluetas/figuras.mjs y trazar.py saca su contorno como una sola línea suave (js/sil-paths.js, ~37 KB, en el caché del sw). En "Abdominales y muslo" se dibuja aparte el contorno de la cabeza (los brazos la tapan). Las de espalda llevan columna y omóplatos punteados más tenues.
+- Para ajustar una figura: editar los puntos/medidas en figuras.mjs (objeto `P` por sexo, `POSES`) y volver a generar.
 
 ## v1.73.1 (2-dic) — Pose libre con varias fotos y siluetas rehechas (pedido de Joaquín)
 - A Joaquín no le gustaron las siluetas de v1.73.0 ("medias cuadradas" y desproporcionadas): se rehicieron con curvas (músculos con bulto, cintura y cadera) y proporciones reales (piernas = mitad del cuerpo, codo en el ombligo, muñeca en la entrepierna).
