@@ -23,7 +23,7 @@ function steps() {
     "Agua, peso, sueño, pasos, fotos y medidas"
   ].filter(Boolean);
   const out = [
-    { t: `¡Bienvenido${c.sex === "F" ? "a" : ""}, ${esc(first) || "a IMA"}!`, h: `<div class="ob-hero"><img src="icons/logo.png?v=ima2" alt=""><b>INTELIGENCIA MUSCULAR APLICADA</b></div>
+    { t: `¡Bienvenid${c.sex === "F" ? "a" : "o"}, ${esc(first) || "a IMA"}!`, h: `<div class="ob-hero"><img src="icons/logo.png?v=ima2" alt=""><b>INTELIGENCIA MUSCULAR APLICADA</b></div>
       ${emb ? `<div class="video"><iframe src="${emb}" allowfullscreen></iframe></div>` : cfg.videoUrl ? `<a class="btn primary block" target="_blank" href="${esc(cfg.videoUrl)}">▶ Ver video de bienvenida</a>` : ""}
       <p>${esc(cfg.text || "Esta es tu app de asesoría. Aquí vas a tener tu plan, vas a registrar tu día y tus entrenamientos, y vamos a conversar cada semana en tu check-in. Te muestro en 1 minuto cómo funciona.")}</p>` },
     { t: "Tu asesoría", h: `<p><b>${SVC[c.service] || SVC.completa}</b>${c.startDate ? ` · desde el ${fmtDate(c.startDate, true)}` : ""}</p><p class="muted small">Esto es lo que tienes en la app:</p><ul class="ob-list">${inc.map((x) => `<li>${x}</li>`).join("")}</ul>` },

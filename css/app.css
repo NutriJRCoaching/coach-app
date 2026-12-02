@@ -903,3 +903,15 @@ body.rec-on .sheet-bg { z-index: 500; } /* confirmaciones encima del grabador (v
 .flag { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: #eab308; color: #111; font-weight: 800; font-size: 11px; line-height: 16px; text-align: center; margin-left: 4px; cursor: help; vertical-align: 1px; }
 .fbresume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(234,179,8,.12); border: 1px solid rgba(234,179,8,.4); font-size: 14px; }
 .fbyn { margin: 10px 0; } .fbyn .row { margin: 4px 0 6px; } .fbyn textarea { width: 100%; }
+/* v1.69: lesiones y limitaciones */
+.limwarn { margin: 8px 0; padding: 8px 10px; border-radius: 10px; font-size: 14px; border: 1px solid rgba(234,179,8,.45); background: rgba(234,179,8,.1); }
+.limwarn.evitar { border-color: rgba(239,68,68,.5); background: rgba(239,68,68,.1); }
+.limtag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: rgba(234,179,8,.18); color: #eab308; white-space: nowrap; } .limtag.evitar { background: rgba(239,68,68,.18); color: #ef4444; }
+.limcard .limrow { border-left: 3px solid #eab308; padding: 6px 0 6px 10px; margin: 8px 0; display: grid; gap: 6px; } .limcard .limrow.evitar { border-color: #ef4444; } .limcard .limrow.resuelta { opacity: .55; border-color: var(--line, #444); }
+.limcard .limrow select, .limcard .limrow input { min-width: 0; } .painlist { margin: 6px 0 10px; }
+.pace { margin: 6px 0; font-size: 14px; } .pace.ok { color: #22c55e; } .pace.below, .pace.above { color: #eab308; } .pace.nodata, .pace.nogoal { color: var(--muted); }
+.pvdata { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin: 8px 0 2px; color: var(--muted); } .pvdata b { color: var(--txt); }
+#pvov .pvdata { justify-content: center; color: #bbb; } #pvov .pvdata b { color: #fff; }
+.blkcard { gap: 8px; }
+.supps .supck { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line, #2a2a2e); font-size: 14px; } .supps .supck:first-of-type { border-top: 0; } .supps .supck.on b { text-decoration: line-through; opacity: .6; }
+.ateall { margin-left: auto; }

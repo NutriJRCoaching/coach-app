@@ -105,6 +105,8 @@ async function home() {
   ${date === today && has("home_kcal") ? await streakCard(hasFood(day)) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
+  ${date === today ? await newGuidesCard() : ""}
+  ${date === today ? await testimonialCard(w) : ""}
   ${date === today && has("macro_guide") ? calcHomeCard(c) : ""}
   ${ps === "hoy" ? `<div class="card paycard">${payMsg(c, pay)}</div>` : ""}
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
@@ -122,10 +124,12 @@ async function home() {
       <div class="legend-mini"><span>● hecho</span><span>○ sugerido</span></div><div class="foot">${c.cardio?.desc || c.cardio?.type ? `<button class="btn tiny ghost" data-a="cardioPlan">Ver</button>` : ""}<button class="btn tiny" data-a="cardioAdd">Registrar</button></div></div>` : ""}
     ${has("home_digest") ? `<div class="card tile"><div class="card-t">${I.gut}Digestión</div><div class="row between"><span class="small muted">Deposiciones</span><div class="stepper-s"><button data-a="depo" data-n="-1">−</button><b>${day.depos ?? 0}</b><button data-a="depo" data-n="1">+</button></div></div>
       <div class="foot"><button class="btn tiny" data-a="gutNote">${day.gut ? "Molestias ●" : "¿Molestias?"}</button></div></div>` : ""}
+    ${(c.supps || []).filter((x) => x.name).length ? `<div class="card tile wide supps"><div class="card-t">💊 Tus suplementos</div>${c.supps.filter((x) => x.name).map((x) => `<label class="supck ${day.supps?.[x.id] ? "on" : ""}"><input type="checkbox" ${day.supps?.[x.id] ? "checked" : ""} data-a-change="suppTick" data-id="${x.id}"><span><b>${esc(x.name)}</b>${x.dose ? ` · ${esc(x.dose)}` : ""}${x.when ? `<small class="muted"> · ${esc(x.when)}</small>` : ""}</span></label>`).join("")}</div>` : ""}
     ${has("home_train") && has("train_tab") ? `<a class="card tile wide train-tile" href="#${inProgress ? "sesion/" + inProgress.id : "entreno"}"><div class="card-t" style="margin:0">${I.dumbbell}</div><div class="tt">${trainTxt}<span class="muted small">${plan.doneCount} de ${plan.total} entrenamientos esta semana</span></div>${slot && !slot.rest && slot.status !== "hecho" || inProgress || slot?.freeToday ? `<span class="btn primary small">${inProgress ? "Continuar" : "Empezar"}</span>` : I.chev}</a>` : ""}
   </div>`;
 }
 
+act("suppTick", async (el) => { const d = await getDay(S.date); await setDay(S.date, { supps: { ...(d.supps || {}), [el.dataset.id]: el.checked } }); el.closest(".supck")?.classList.toggle("on", el.checked); });
 async function cardioWeek(w) {
   const days = await getDays(w.first, w.last);
   const out = {}; for (const [d, v] of Object.entries(days)) if ((v.cardio || []).length) out[d] = true; return out;
@@ -243,11 +247,19 @@ async function food() {
     ${day.mealNotes?.[m] ? `<div class="note">📝 ${esc(day.mealNotes[m])}</div>` : ""}
     ${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}</div>` : ""}</div>`;
   }).join("")}
+  ${!hasFood(day) && S.date >= addDays(ymd(), -1) ? `<button class="btn block ghost" data-a="dayCopy">⧉ Copiar todo lo que comí ayer</button>` : ""}
   <button class="btn block ghost addmeal" data-a="addMeal">${I.plus} Agregar otra comida</button>
   <a class="card row between" href="#agua"><span><b>Agua</b> <span class="muted small">${r1(water / 1000)} / ${r1((c.water || 2500) / 1000)} L</span></span><span class="row gap"><button class="btn tiny" data-a="water" data-ml="200">+200</button><button class="btn tiny" data-a="water" data-ml="500">+500</button></span></a>
   <a class="btn big block" href="#plan">Ver mi plan de alimentación</a>`;
 }
 
+// v1.69: repetir el día anterior completo (para quienes comen casi igual todos los días). Solo en un día sin comida registrada.
+act("dayCopy", async () => {
+  const y = await getDay(addDays(S.date, -1)); if (!hasFood(y)) return toast("Ayer no tienes comida registrada");
+  if (!(await confirmBox("Se copian todas las comidas de ayer a este día. Después puedes cambiar o borrar lo que no comiste.", "Copiar"))) return;
+  const meals = {}; for (const [m, items] of Object.entries(y.meals || {})) if (items.length) meals[m] = items.map(({ t, ...x }) => x);
+  await setDay(S.date, { meals, ...(y.mealCount ? { mealCount: y.mealCount } : {}) }); toast("Copiado: revisa las cantidades"); refresh();
+});
 act("addMeal", async () => { const d = await getDay(S.date); await setDay(S.date, { mealCount: mealList(d).filter((m) => m.startsWith("Comida ")).length + 1 }); refresh(); });
 act("mealMenu", (el) => {
   const m = el.dataset.m;
@@ -372,7 +384,7 @@ function planTab() {
   const mn = menus[k];
   return `<p class="muted small">Tus alimentos del plan. Tócalo y queda con los gramos que te tocan; cámbialos si comiste otra cantidad.</p>
   ${menus.length > 1 ? `<div class="seg scroll">${menus.map((x, j) => `<button class="${j === k ? "on" : ""}" data-a="planOpt" data-k="${j}">${esc(x.name || "Opción " + (j + 1))}</button>`).join("")}</div>` : ""}
-  ${(mn.meals || []).map((m, i) => `<div class="card pmeal pmini" style="--mc:${mealColor(m, i)}"><div class="pmh"><b>${esc(m.name)}</b>${m.free ? `<span class="ptime">Libre durante el día</span>` : ""}</div>${(m.items || []).map((it, j) => `<div class="fi" data-a="planPick" data-i="${i}" data-j="${j}"><span>${esc(it.name)}<small>${it.g ? r0(it.g) + " g" : "a gusto"}${it.medida && it.g ? " · " + esc(planMeasure(it)) : ""}</small></span><span class="add">＋</span></div>`).join("")}</div>`).join("")}`;
+  ${(mn.meals || []).map((m, i) => `<div class="card pmeal pmini" style="--mc:${mealColor(m, i)}"><div class="pmh"><b>${esc(m.name)}</b>${m.free ? `<span class="ptime">Libre durante el día</span>` : ""}${(m.items || []).length > 1 ? `<button class="btn tiny primary ateall" data-a="planMealAll" data-i="${i}">✓ Comí todo esto</button>` : ""}</div>${(m.items || []).map((it, j) => `<div class="fi" data-a="planPick" data-i="${i}" data-j="${j}"><span>${esc(it.name)}<small>${it.g ? r0(it.g) + " g" : "a gusto"}${it.medida && it.g ? " · " + esc(planMeasure(it)) : ""}</small></span><span class="add">＋</span></div>`).join("")}</div>`).join("")}`;
 }
 const planMeasure = (it) => { try { return homeMeasureC(it.g, it.medida, it.medidaG) || ""; } catch { return ""; } };
 act("planOpt", (el) => { LS.set("ima-plan-opt", el.dataset.k); renderFoodTab(); });
@@ -390,6 +402,24 @@ act("planPick", async (el) => {
   while (ws.length > 1 && !hit(ws)) ws.pop();
   const qq = ws.join(" ") || key;
   FS.prevTab = "plan"; FS.tab = "buscar"; FS.q = qq; const q = $("#fq"); if (q) q.value = qq; $("#ftabs").innerHTML = ftabsHtml(); renderFoodTab();
+});
+// v1.69 (idea de tracked.gg): registrar una comida entera del plan con un toque. Cada alimento se busca en la base real por su nombre;
+// los extras usan sus macros del plan; si no aparece, queda con el aporte de su grupo de intercambio (aproximado, se marca "≈ del plan").
+act("planMealAll", async (el) => {
+  const menus = planMenus() || [], k = Math.min(+LS.get("ima-plan-opt") || 0, menus.length - 1), m = menus[k]?.meals?.[+el.dataset.i]; if (!m) return;
+  const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta"), pool = [...custom, ...(await getFoodBase())];
+  const out = []; let approx = 0, skip = 0;
+  for (const it of m.items || []) {
+    const key = stripP(it.name), same = pool.filter((f) => stripP(f.name) === key), f = same.find((x) => x.cat === it.cat) || same[0];
+    if (f && it.g) { out.push({ name: f.name, g: it.g, kcal: f.kcal, cho: f.cho, fat: f.fat, prot: f.prot, cat: f.cat || "", por: f.portion || null, fid: f.id, plan: true }); continue; }
+    if (it.kcal != null && (it.kcal || it.cho || it.fat || it.prot)) { out.push({ name: it.name, g: it.g || 0, kcal: +it.kcal || 0, cho: +it.cho || 0, fat: +it.fat || 0, prot: +it.prot || 0, per100: false, plan: true }); continue; }
+    const G = GROUPS[it.cat];
+    if (G && +it.por) { approx++; out.push({ name: it.name + " (≈ del plan)", g: it.g || 0, kcal: G[0] * it.por, cho: G[1] * it.por, fat: G[2] * it.por, prot: G[3] * it.por, cat: it.cat, por: +it.por, per100: false, plan: true, approx: true }); continue; }
+    skip++;
+  }
+  if (!out.length) return toast("No pude registrar esta comida: agrega cada alimento");
+  await addItems(out);
+  if (approx || skip) toast(`${approx ? `${approx} alimento(s) quedaron aproximados` : ""}${approx && skip ? " · " : ""}${skip ? `${skip} sin datos (agrégalos aparte)` : ""}. Revisa las cantidades si comiste distinto.`, 5000);
 });
 // Frecuentes: lo más registrado en los últimos 30 días
 async function drawFrequent() {
@@ -767,7 +797,8 @@ async function weightView() {
   <button class="btn primary big" data-a="wSave">${d.weight ? "Actualizar" : "Guardar"}</button><div class="muted small">Lo ideal: en ayunas y después de ir al baño.</div></div>
   <div class="card stats3"><div><b>${a1 ? r1(a1) : "—"}</b><small>Promedio semana</small></div><div><b class="${a1 && a0 ? (a1 - a0 > 0 ? "up" : "down") : ""}">${a1 && a0 ? (a1 - a0 > 0 ? "+" : "") + r1(a1 - a0) + " kg" : "—"}</b><small>vs semana anterior</small></div><div><b>${regs}/7</b><small>Días registrados</small></div></div>
   <div class="card"><div class="card-t">Tendencia (90 días)</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals, color: "var(--muted)", dots: true, w: 1 }, { vals: tr, color: "var(--acc)" }], { unit: " kg" })}
-  <div class="muted small">Puntos: pesajes diarios · Línea roja: tendencia (suaviza las subidas y bajadas del día a día).</div></div>`;
+  <div class="muted small">Puntos: pesajes diarios · Línea roja: tendencia (suaviza las subidas y bajadas del día a día).</div></div>
+  ${S.client?.sex === "F" ? await cycleCard() : ""}`;
 }
 act("wStep", (el) => { const i = $("#wI"); i.value = r1((num(i.value) || 0) + +el.dataset.n); });
 let WQ = {};
@@ -1037,9 +1068,51 @@ act("ciSave", async () => {
   await db.set(`${P()}/checkins/${w.key}`, { ...CI, at: Date.now(), date: ymd() }, false);
   toast("Check-in enviado ✓"); go("inicio");
 });
+// v1.69: cada guía puede ser para todos, para un servicio o para clientes específicos (g.who, g.ids)
+export const guideFor = (g, c = S.client, cid = S.cid) => g.url && (!g.who || g.who === c?.service || (g.who === "clientes" && (g.ids || []).includes(cid)));
 async function guidesView() {
-  const g = (await db.get("library/guides"))?.items || [];
-  return `${head("Guías", "mas")}<div class="list">${g.map((x, k) => `<a ${embedUrl(x.url) ? `data-a="guideOpen" data-k="${k}"` : `target="_blank" href="${esc(x.url)}"`}><span>${esc(x.title)}<small>${esc(x.desc || "")}</small></span>${I.chev}</a>`).join("") || `<p class="muted pad">Pronto encontrarás aquí tus guías.</p>`}</div>`;
+  const all = (await db.get("library/guides"))?.items || [];
+  const seen = +LS.get("ima-guides-seen-" + S.cid) || 0; if (!S.preview) LS.set("ima-guides-seen-" + S.cid, String(Date.now()));
+  return `${head("Guías", "mas")}<div class="list">${all.map((x, k) => (guideFor(x) ? `<a ${embedUrl(x.url) ? `data-a="guideOpen" data-k="${k}"` : `target="_blank" href="${esc(x.url)}"`}><span>${esc(x.title)}${(x.at || 0) > seen ? ' <span class="badge r">Nueva</span>' : ""}<small>${esc(x.desc || "")}</small></span>${I.chev}</a>` : "")).join("") || `<p class="muted pad">Pronto encontrarás aquí tus guías.</p>`}</div>`;
+}
+// v1.69: a las 8 semanas se le pide (una vez) un comentario de su experiencia, con permiso para publicarlo. "Ahora no" lo pospone 3 semanas.
+async function testimonialCard(w) {
+  if (S.preview || !w || w.n < 8 || S.cid === S.user?.uid) return "";
+  if (+LS.get("ima-tm-later-" + S.cid) > Date.now()) return "";
+  const t = await db.get(`${P()}/settings/testimonial`).catch(() => null); if (t?.text || t?.skip) return "";
+  return `<div class="card tmcard"><div class="card-t">⭐ ¿Me cuentas cómo te ha ido?</div><p class="small">Llevas ${w.n} semanas conmigo. ¿Me dejas un comentario corto de tu experiencia? Me ayuda mucho a mejorar y a que otras personas conozcan la asesoría.</p>
+  <textarea id="tmT" rows="3" placeholder="Ej: Aprendí a comer sin pasar hambre y subí en todos mis ejercicios…"></textarea>
+  <label class="small">¿Lo puedo publicar?<select id="tmP"><option value="nombre">Sí, con mi nombre</option><option value="anonimo">Sí, pero sin mi nombre</option><option value="no">No, es solo para ti</option></select></label>
+  <div class="row gap"><button class="btn primary grow" data-a="tmSend">Enviar</button><button class="btn ghost" data-a="tmLater">Ahora no</button></div></div>`;
+}
+act("tmSend", async () => { const text = $("#tmT").value.trim(); if (!text) return toast("Escribe tu comentario"); await db.set(`${P()}/settings/testimonial`, { text, publish: $("#tmP").value, at: Date.now() }); toast("¡Gracias! 🙌"); refresh(); });
+act("tmLater", () => { LS.set("ima-tm-later-" + S.cid, String(Date.now() + 21 * 864e5)); refresh(); });
+// v1.69 (idea de tracked.gg): registro del ciclo, PRIVADO y apagado por defecto. Solo fechas de inicio y término.
+// settings/cycle = { on, share, periods: [{ start, end }] }. Si comparte, el coach ve las fechas junto al peso (contexto de retención de líquido).
+async function cycleCard() {
+  const cy = (await db.get(`${P()}/settings/cycle`).catch(() => null)) || {};
+  if (!cy.on) return `<div class="card"><div class="card-t">🩸 Mi ciclo <small class="muted">(opcional)</small></div><p class="small muted">Si quieres, anota cuándo empieza y termina tu periodo. Ayuda a entender subidas de peso por retención de líquido. Es privado: solo lo ve tu coach si tú lo activas.</p><button class="btn small" data-a="cyOn">Activar</button></div>`;
+  const P0 = [...(cy.periods || [])].sort((a, b) => b.start.localeCompare(a.start)), open = P0.find((p) => !p.end);
+  return `<div class="card"><div class="card-t">🩸 Mi ciclo</div>
+  ${open ? `<p class="small">Periodo desde el ${fmtDate(open.start, true)}.</p><button class="btn small primary" data-a="cyEnd">Terminó hoy</button>` : `<button class="btn small primary" data-a="cyStart">Hoy empezó mi periodo</button>`}
+  ${P0.length ? `<div class="small mt">${P0.slice(0, 6).map((p, k) => `<div class="li row between"><span>${fmtDate(p.start)}${p.end ? " – " + fmtDate(p.end) : " – …"}</span><button class="icon-btn" data-a="cyDel" data-s="${p.start}">🗑</button></div>`).join("")}</div>` : ""}
+  <label class="chk small mt"><input type="checkbox" ${cy.share ? "checked" : ""} data-a-change="cyShare"> Compartir las fechas con mi coach (solo las ve junto a tu peso)</label>
+  <button class="btn tiny ghost" data-a="cyOff">Desactivar y borrar todo</button></div>`;
+}
+const cyGet = async () => (await db.get(`${P()}/settings/cycle`).catch(() => null)) || {};
+const cySet = (x) => db.set(`${P()}/settings/cycle`, x, false);
+act("cyOn", async () => { await cySet({ ...(await cyGet()), on: true, share: false, periods: (await cyGet()).periods || [] }); refresh(); });
+act("cyOff", async () => { if (!(await confirmBox("Se borran todas las fechas de tu ciclo. ¿Seguir?", "Borrar"))) return; await cySet({ on: false, share: false, periods: [] }); refresh(); });
+act("cyStart", async () => { const c = await cyGet(); await cySet({ ...c, periods: [...(c.periods || []), { start: S.date }] }); refresh(); });
+act("cyEnd", async () => { const c = await cyGet(); (c.periods || []).forEach((p) => { if (!p.end) p.end = S.date; }); await cySet(c); refresh(); });
+act("cyDel", async (el) => { const c = await cyGet(); c.periods = (c.periods || []).filter((p) => p.start !== el.dataset.s); await cySet(c); refresh(); });
+act("cyShare", async (el) => { const c = await cyGet(); await cySet({ ...c, share: el.checked }); toast(el.checked ? "Tu coach verá las fechas" : "Ya no se comparten"); });
+async function newGuidesCard() {
+  const all = ((await db.get("library/guides").catch(() => null))?.items || []).filter((g) => guideFor(g));
+  let seen = +LS.get("ima-guides-seen-" + S.cid) || 0;
+  if (!seen) { seen = Date.now(); if (!S.preview) LS.set("ima-guides-seen-" + S.cid, String(seen)); } // primera vez: no se avisa de las guías viejas
+  const nw = all.filter((g) => (g.at || 0) > seen); if (!nw.length) return "";
+  return `<a class="card fbmini" href="#guias"><div class="card-t">📘 ${nw.length > 1 ? `Tu coach compartió ${nw.length} guías nuevas` : "Tu coach compartió una guía nueva"}</div><div class="small muted">${nw.map((g) => esc(g.title)).join(" · ")} · toca para verla</div></a>`;
 }
 // Las guías en PDF (Drive) se leen dentro de la app, sin salir
 act("guideOpen", async (el) => {

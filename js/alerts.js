@@ -1,7 +1,7 @@
 // Pendientes del coach por cliente: rojo = urgente · amarillo = pendiente · gris = informativo
 import { db } from "./db.js";
 import { S } from "./state.js";
-import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS, emptyAnswer } from "./util.js";
+import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS, emptyAnswer, sleepHours } from "./util.js";
 import { getRoutines, getSessions, getDays } from "./data.js";
 import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
 import { GROUPS, pautaExtras, pautaMac } from "./foods.js";
@@ -16,15 +16,17 @@ export const emailKey = (e) => String(e || "").trim().toLowerCase();
 export async function loadCtx(c) {
   const today = ymd();
   if (c.service === "entrenamiento" && c.selfCalc === undefined) c.selfCalc = await db.get(`clients/${c.id}/settings/calc`).catch(() => null);
-  const [routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros] = await Promise.all([
+  const [routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28] = await Promise.all([
     getRoutines(c.id), getSessions(c.id), getDays([addDays(today, -6), c.startDate ? weekInfo(c, today).first : today].sort()[0], today, c.id),
     db.list(`clients/${c.id}/checkins`), db.list(`clients/${c.id}/feedbacks`), db.list(`clients/${c.id}/fbreplies`),
     c.email ? db.get("access/" + emailKey(c.email)).catch(() => null) : null,
     db.get(`clients/${c.id}/settings/onboarding`).catch(() => null),
     db.get(`clients/${c.id}/settings/presence`).catch(() => null),
-    db.list(`clients/${c.id}/sretros`).catch(() => [])
+    db.list(`clients/${c.id}/sretros`).catch(() => []),
+    db.list(`clients/${c.id}/pains`).catch(() => []),
+    getDays(addDays(today, -28), today, c.id).catch(() => ({}))
   ]);
-  return { routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros };
+  return { routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28 };
 }
 
 // ---------- ¿Algo no calza en los planes de alimentación? (planes de la etapa actual y de las que vienen)
@@ -136,6 +138,10 @@ export function alertsFor(c, x) {
   // Pendientes anotados a mano ("!" al inicio = urgente)
   (c.todo || []).forEach((t) => { const u = t.startsWith("!"); add(u ? "r" : "y", u ? t.slice(1).trim() : t); });
 
+  // v1.69: alerta de recuperación entre check-ins (solo patrones de varios días, nunca una mala noche)
+  if (active) for (const t of recoveryFlags(x)) add("y", t, "checkins");
+  // v1.69: molestias que marcó en sus entrenamientos ("Este ejercicio me molestó")
+  for (const p of (x.pains || []).filter((p) => !p.seen)) add(p.level === "fuerte" ? "r" : "y", `Le molestó ${p.exName} (${fmtDate(p.date)}${p.level ? ", " + p.level : ""})${p.note ? ": " + p.note : ""}`, "entrenos");
   // Respuestas a tus videos de retroalimentación
   for (const r0_ of x.fbreplies || []) if (!r0_.seen && (r0_.rating || r0_.duda || r0_.falto)) {
     const n = +r0_.id.slice(1);
@@ -187,3 +193,18 @@ export function alertsFor(c, x) {
 }
 export const levelOf = (A) => (A.some((a) => a.c === "r") ? "r" : A.some((a) => a.c === "y") ? "y" : "g");
 export const checkinDayTxt = (c) => (c.checkinDay != null && c.checkinDay !== "" ? DAYS[+c.checkinDay] : "—");
+
+// Recuperación (v1.69): sueño corto repetido, sueño bajo su propio promedio, energía baja en las últimas sesiones
+export function recoveryFlags(x, today = ymd()) {
+  const out = [], D = x.days28 || {}, h = (d) => sleepHours(D[d]?.sleep);
+  const last4 = [0, 1, 2, 3].map((i) => h(addDays(today, -i))).filter((v) => v != null);
+  if (last4.length >= 3 && last4.filter((v) => v < 6).length >= 3) out.push(`Durmió menos de 6 h en ${last4.filter((v) => v < 6).length} de sus últimas ${last4.length} noches registradas`);
+  else {
+    const rec = [...Array(7)].map((_, i) => h(addDays(today, -i))).filter((v) => v != null), base = [...Array(21)].map((_, i) => h(addDays(today, -7 - i))).filter((v) => v != null);
+    const av = (a) => a.reduce((p, q) => p + q, 0) / a.length;
+    if (rec.length >= 4 && base.length >= 7 && av(rec) <= av(base) - 1) out.push(`Esta semana duerme ${String(Math.round((av(base) - av(rec)) * 10) / 10).replace(".", ",")} h menos que su promedio de las 4 semanas anteriores`);
+  }
+  const fin = (x.sessions || []).filter((s) => s.status === "fin" && !s.imported && s.survey?.energia != null).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)).slice(0, 3);
+  if (fin.length === 3 && fin.every((s) => +s.survey.energia <= 2) && (Date.now() - (fin[0].startedAt || 0)) < 10 * 864e5) out.push("Energía baja (1–2 de 5) en sus 3 últimos entrenamientos");
+  return out;
+}
