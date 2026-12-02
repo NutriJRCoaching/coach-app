@@ -5,6 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promptBox, notify, ring, dpill, $, $$ } from "./ui.js";
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
+import { bodySvg, PHOTO_TIPS } from "./silhouettes.js";
 import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
@@ -900,12 +901,16 @@ async function photosView() {
   const pick = (wk, t) => all.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   return `${head("Fotos", "progreso")}
   <div class="card"><label>Semana de las fotos<select data-a-change="photoWeek">${opt(photoWeek)}</select></label>
-  <div class="ptypes">${PHOTO_TYPES.map(([t, l]) => { const ps = cur.filter((p) => p.kind === t); return `<div class="pslot">${ps.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}<label class="padd">＋<input type="file" accept="image/*" hidden data-a-change="photoUp" data-t="${t}"></label><small>${l}</small></div>`; }).join("")}</div>
-  <p class="muted small">Toca ＋ para elegir de tu galería. Misma luz, mismo lugar y misma hora (idealmente en ayunas).</p></div>
+  <div class="ptypes">${PHOTO_TYPES.map(([t, l]) => { const ps = cur.filter((p) => p.kind === t); const inp = `<input type="file" accept="image/*" hidden data-a-change="photoUp" data-t="${t}">`; return `<div class="pslot">${ps.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}" data-a="viewPhoto" data-id="${p.id}">`).join("")}${ps.length ? `<label class="padd mini">＋${inp}</label>` : `<label class="padd silslot">${t === "extra" ? `<span class="silx">📷<br>Libre</span>` : bodySvg(t, S.client?.sex)}<b>＋</b>${inp}</label>`}<small>${l}</small></div>`; }).join("")}</div>
+  <button class="btn ghost block small" data-a="photoGuide">📐 Cómo tomar tus fotos</button></div>
   <div class="card"><div class="card-t">Comparar semanas</div><div class="row gap"><select data-a-change="cmp" data-k="a">${opt(cmpA)}</select><span class="muted">vs</span><select data-a-change="cmp" data-k="b">${opt(cmpB)}</select></div>
   ${PHOTO_TYPES.map(([t, l]) => { const a = pick(cmpA, t), b = pick(cmpB, t); return `<div class="cmp"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "Sin foto"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "Sin foto"}</div><small>${l}</small></div>`; }).join("")}</div>`;
 }
 act("photoWeek", (el) => { photoWeek = el.value; refresh(); });
+// v1.73.0: guía con las siluetas de cada toma
+act("photoGuide", () => sheet("Cómo tomar tus fotos", `<div class="silguide">${PHOTO_TYPES.filter(([t]) => t !== "extra").map(([t, l]) => `<div class="silg">${bodySvg(t, S.client?.sex)}<div><b>${l}</b><p class="small muted">${PHOTO_TIPS[t]}</p></div></div>`).join("")}</div>
+  <div class="card-t" style="margin-top:12px">Para poder comparar semana a semana</div>
+  <ul class="small silul"><li>Mismo lugar, misma luz y misma hora (idealmente en ayunas, después de ir al baño).</li><li>Cámara a la altura del ombligo, a unos 2 metros, con el cuerpo completo en la foto.</li><li>Usa el temporizador o pídele a alguien que te la saque (mejor que en el espejo).</li><li>Ropa parecida todas las semanas, que deje ver la forma del cuerpo.</li><li>Postura relajada: sin apretar ni meter la guata (salvo en la pose).</li></ul>`));
 act("cmp", (el) => { el.dataset.k === "a" ? (cmpA = el.value) : (cmpB = el.value); refresh(); });
 act("photoUp", async (el) => {
   const f = el.files[0]; if (!f) return; toast("Procesando la foto…");
