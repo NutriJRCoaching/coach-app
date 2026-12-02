@@ -62,7 +62,8 @@ let PF = null; // último cliente precargado
 
 export async function coachView() {
   const [, sec, cid, tab] = S.route;
-  const clients = (await db.list("clients")).filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
   S.coachAlerts = { clients, ALL };
   let main;
@@ -73,6 +74,7 @@ export async function coachView() {
   return `<aside class="side"><div class="brand"><img src="icons/logo.png?v=ima2" class="logo-sm" alt="">${esc(CONFIG.appName)}<button class="icon-btn bell ${nR ? "ring" : ""}" data-a="coachBell" title="Pendientes">${I.bell}${nR + nY ? `<i class="bdg ${nR ? "" : "y"}">${nR + nY}</i>` : ""}</button><button class="icon-btn mmenu" data-a="mMenu" title="Más opciones">☰</button></div>
   <a href="#coach" class="${!sec ? "on" : ""}">Clientes</a>
   ${SERVICE_GROUPS.map(([k, l]) => { const g = clients.filter((c) => (c.service || "") === k); return g.length ? `<div class="side-g">${l}</div>${g.map((c) => `<a href="#coach/c/${c.id}/${tab || "resumen"}" class="sub ${cid === c.id ? "on" : ""}"><span class="lv ${levelOf(ALL[c.id]?.A || [])}"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}` : ""; }).join("")}
+  ${me ? `<div class="side-g">Yo</div><a href="#coach/c/${me.id}/${tab || "resumen"}" class="sub ${cid === me.id ? "on" : ""}"><span class="lv me"></span>Joacoach</a>` : ""}
   <a href="#coach/lib" class="${sec === "lib" ? "on" : ""}">Biblioteca</a>
   <div class="side-more">
   <button class="btn small" data-a="asClient">Mi registro (vista cliente)</button>
@@ -214,7 +216,7 @@ async function clientPanel(cid, tab, AA) {
   const w = weekInfo(c, wDate);
   const views = { feedback: checkinsView, resumen: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + suppCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
   const weekNav = ["resumen", "entrenos", "comida", "checkins", "feedback"].includes(tab);
-  return `<div class="row between"><h1>${esc(c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></h1>
+  return `<div class="row between"><h1>${esc(cid === S.user?.uid ? "Joacoach · tu registro" : c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></h1>
   <span class="row gap">${recSupported() ? `<button class="btn small" data-a="recFree" data-cid="${cid}" title="Graba un video cuando quieras (pantalla + tu cara) y mándaselo a este cliente">🎥 Grabar video</button>` : ""}<label class="btn small" title="Mándale un video que ya tienes en el computador (ej. uno que grabaste y descargaste)">⬆ Mandar un video<input type="file" accept="video/*" hidden data-a-change="frFile" data-cid="${cid}"></label><button class="btn small" data-a="previewClient" data-id="${cid}">Ver como cliente</button></span></div>
   ${AA?.x?.access?.ok ? `<p class="small lastopen ${lastOpenCls(AA.x.presence?.at)}">📱 ${AA.x.presence?.at ? `Abrió la app por última vez: <b>${lastOpenTxt(AA.x.presence.at)}</b> <span class="muted">· ${esc(AA.x.presence.ua || "")} · v${esc(AA.x.presence.ver || "?")}</span>` : "Aún no hay registro de cuándo abrió la app (se registra desde la v1.43)"}</p>` : ""}
   ${A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span></div>`}
@@ -918,7 +920,30 @@ async function foodView(c0, w) {
     <div><h4>Lo más consumido</h4>${top.map((x) => `<div class="li row between small"><span>${esc(x.k)}</span><b>${x.d} día${x.d === 1 ? "" : "s"}</b></div>`).join("")}</div>
     <div><h4>No está en su plan${(c.menus || []).length ? "" : " (aún no tiene opciones)"}</h4>${out.map((x) => `<div class="li row between small"><span>${esc(x.k)}${x.d >= 3 ? ' <span class="badge y">habitual</span>' : ""}</span><b>${x.d} día${x.d === 1 ? "" : "s"} · ${r0(x.kcal / x.d)} kcal/día</b></div>`).join("") || '<p class="muted small">Todo lo que registró está en su plan.</p>'}
     <p class="muted small">"Habitual" = lo comió 3 días o más: puede valer la pena sumarlo a su plan.</p></div></div></div>` : "";
-  return summary || `<div class="card"><p class="muted">Sin registros de comida esta semana.</p></div>`;
+  return summary ? summary + (await microCard(c0, days, regDays)) : `<div class="card"><p class="muted">Sin registros de comida esta semana.</p></div>`;
+}
+// ---------- Micronutrientes (v1.69, solo el coach): promedio por día con registro, con los micros del USDA de cada alimento (js/micros.js).
+// Cobertura = % de las kcal registradas que tienen datos (productos envasados, KFC, "añadir rápido" y extras no tienen).
+async function microCard(c, days, regDays) {
+  if (!regDays.length) return "";
+  const { MICROS, MICRO_KEYS } = await import("./micros.js");
+  const F = c.sex === "F", REF = { fib: [F ? 25 : 38, "min"], na: [2000, "max"], k: [F ? 2600 : 3400, "min"], ca: [1000, "min"], fe: [F ? 18 : 8, "min"], mg: [F ? 320 : 420, "min"], zn: [F ? 8 : 11, "min"], vc: [F ? 75 : 90, "min"], vd: [15, "min"], b12: [2.4, "min"], fol: [400, "min"], va: [F ? 700 : 900, "min"] };
+  const L = { fib: ["Fibra", "g"], sug: ["Azúcares totales", "g"], sat: ["Grasa saturada", "g"], na: ["Sodio", "mg"], k: ["Potasio", "mg"], ca: ["Calcio", "mg"], fe: ["Hierro", "mg"], mg: ["Magnesio", "mg"], zn: ["Zinc", "mg"], vc: ["Vitamina C", "mg"], vd: ["Vitamina D", "µg"], b12: ["Vitamina B12", "µg"], fol: ["Folato", "µg"], va: ["Vitamina A", "µg"] };
+  const T = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])); let kAll = 0, kCov = 0;
+  for (const d of regDays) for (const it of Object.values(days[d].meals || {}).flat()) {
+    const kc = itemMacros(it).kcal; kAll += kc;
+    const m = it.per100 === false ? null : MICROS[it.name]; if (!m) continue;
+    kCov += kc; const f = (+it.g || 0) / 100; MICRO_KEYS.forEach((k, i) => { if (m[i] != null) T[k] += m[i] * f; });
+  }
+  const n = regDays.length, cov = kAll ? Math.round((kCov / kAll) * 100) : 0, kcalDay = kAll / n;
+  const row = (k) => { const v = T[k] / n, r = REF[k]; let cls = "", ref = "";
+    if (r) { const p = v / r[0]; ref = `${r[1] === "max" ? "máx." : "rec."} ${r[0].toLocaleString("es-CL")}`; cls = r[1] === "max" ? (p > 1 ? "r" : "g") : p >= 0.9 ? "g" : p >= 0.6 ? "y" : "r"; }
+    if (k === "sat") { const pc = kcalDay ? (v * 9 * 100) / kcalDay : 0; ref = `${Math.round(pc)} % de las kcal (máx. 10 %)`; cls = pc > 10 ? "r" : "g"; }
+    const val = v >= 100 ? Math.round(v).toLocaleString("es-CL") : String(Math.round(v * 10) / 10).replace(".", ",");
+    return `<tr><td>${L[k][0]}</td><td class="${cls}"><b>${val}</b> ${L[k][1]}</td><td class="muted small">${ref}</td></tr>`; };
+  return `<details class="card-d micro"><summary class="card-t">🧪 Micronutrientes · promedio por día <small class="muted">datos para el ${cov} % de lo que comió${cov < 70 ? " (bajo: tómalo como referencia)" : ""}</small></summary>
+  <table class="tbl small">${MICRO_KEYS.map(row).join("")}</table>
+  <p class="muted small">Solo lo ves tú. Fuente: USDA SR28 (cada alimento de la base emparejado con su equivalente de composición parecida). Los envasados, KFC, "añadir rápido" y extras no tienen micronutrientes, por eso el % de cobertura. Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
 }
 // v1.66: macros del día a día; al tocar un día se abre su desglose (antes era una lista aparte más abajo). Se usa en Alimentación y en Check-in.
 function dayFoods(x, d, photos = []) {

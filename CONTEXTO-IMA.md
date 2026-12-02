@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.69.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.69.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -709,6 +709,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Arreglo: "¡Bienvenidoa" → "¡Bienvenida" en la bienvenida.
 - Descartado por Joaquín: respuestas guardadas (punto 10), "ausente hasta" (12).
 - **Pendiente de esta tanda**: Joacoach como cliente en la lista del panel con sus estadísticas, micronutrientes (USDA, solo coach), manual paso a paso con pantallazos (estilo docs.tracked.gg), rediseño visual (inspirado en Tracked: negro profundo, anillos, gráficos con degradado, cápsulas de cambio) y la lista de ideas 1–14 enviada el 1-dic (esperando su elección).
+
+## v1.69.1 (1-dic) — Joacoach en la lista y micronutrientes (solo coach)
+- **"Joacoach"** en la barra lateral del panel (grupo "Yo"): su propio registro (`clients/{uid}`) se abre como un cliente más (Timeline, Entrenamiento, Alimentación, Progreso…), título "Joacoach · tu registro". Sigue fuera de la tabla de clientes y de la campana.
+- **Micronutrientes** (js/micros.js, USDA SR28, dominio público; npm `fda-nutrient-database` trae ABBREV.txt): 466 de los 661 alimentos de `REAL_FOODS` emparejados por nombre con su equivalente USDA, aceptados solo si los macros por 100 g se parecen (distancia ≤ 0,6) + correcciones a mano (scripts en /tmp, no en el repo: q.py con la traducción, match.py, over.py). KFC y preparaciones sin datos. `MICROS[nombre] = [fib, sug, sat, na, k, ca, fe, mg, zn, vc, vd, b12, fol, va, descUSDA]` por 100 g.
+- Panel → Alimentación: "🧪 Micronutrientes · promedio por día" (plegado; `microCard`): promedio de los días con registro vs referencias de adulto según sexo (IOM/NIH; sodio máx. 2.000 mg OMS; grasa saturada como % de las kcal, máx. 10 %), con % de cobertura (kcal con datos). El cliente NO lo ve (decisión de Joaquín: por ahora solo él).
+- Pendiente: si quiere micros para envasados, Open Food Facts trae sodio/azúcares/saturada/fibra en la etiqueta (habría que regenerar offchile.js con esas columnas).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
