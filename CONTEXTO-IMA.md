@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.5**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-dic-2026, versión **1.73.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -42,6 +42,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/offchile.js | **5.076 productos envasados chilenos** de Open Food Facts (ODbL), verificados (kcal cuadran con macros). Se carga al buscar/escanear; el escáner lo revisa antes de ir a internet (funciona sin señal) |
 | scripts/base-alimentos/ | Transcripción de la tabla INTA, scripts para regenerar ambas bases y LEEME con el proceso |
 | js/seed-plan.js | Plan de ejemplo de Joaquín (4 alternativas: Entreno AM, Entreno PM, Con legumbres, Entreno · 4 comidas; pauta ≈ P 120 · C 380 · G 60). Se carga una vez en "Mi registro" si no tiene opciones (`planDemo1911`) |
+| js/silhouettes.js | Siluetas SVG de guía para las fotos de progreso (`bodySvg(tipo, sexo)`: frente, espalda, perfil, pose doble bíceps; versión mujer si `sex === "F"`) y `PHOTO_TIPS` |
 | js/templates.js | Plantillas de rutinas de fábrica (`BUILTIN_TEMPLATES`, v1.65) con los nombres de ejercicios de la rutina de Joaquín |
 | js/seed-jr.js | Rutina de Joaquín (Lun–Sáb, LD/PG; serie 1 8 reps @RIR1, serie 2 6 reps @RIR1) |
 | scripts/reminders.mjs + .github/workflows/reminders.yml | "Reloj" de avisos cada 15 min (GitHub Actions + firebase-admin + FCM). Necesita el secreto `FIREBASE_SERVICE_ACCOUNT` y la variable `PUSH_ON=1` (ya configurados). Borra tokens caducados y solo marca un aviso como enviado si llegó. Ojo: GitHub corre el cron más o menos cada hora, no cada 15 min |
@@ -763,6 +764,18 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.72.5 (1-dic) — Inicio más compacto y racha con cualquier registro
 - Anillos de Calorías, Agua y Pasos a 86 px con un ícono arriba del número (llama, gota, pasos); Agua y Pasos quedan a la misma altura: los dos tienen fila de botones abajo (Pasos: "＋ Anotar pasos" / "✎ 142 % de tu meta", abre el mismo registro de pasos). Macros más chicos y centrados.
 - **Racha** (`streakOf(days, today, trained)` + `anyLog`): ahora cuenta un día si tiene CUALQUIER registro: comida, peso, agua, pasos, sueño, cardio, digestión (deposiciones) o un entrenamiento terminado. Antes solo contaba días con comida anotada (por eso a Joaquín le marcaba 9 si un día solo anotó otra cosa). Sigue contando desde `appStart` del cliente.
+
+## v1.73.0 (2-dic) — Siluetas de guía en Fotos (pedido de Joaquín)
+- En Progreso → Fotos, cada casilla vacía muestra la silueta de la toma (Frente, Espalda, Perfil, Pose = doble bíceps) con un ＋ rojo; "Extra" dice "📷 Libre". Con foto subida, la casilla muestra la foto y un ＋ chico para agregar otra.
+- Siluetas en js/silhouettes.js (SVG con `currentColor`, detalles con `--surf`); la clienta (`sex === "F"`) ve una figura de mujer (pelo, cintura, cadera).
+- Botón "📐 Cómo tomar tus fotos" (`photoGuide`): las 4 siluetas grandes con su indicación (`PHOTO_TIPS`) + consejos para comparar (mismo lugar/luz/hora, cámara a la altura del ombligo a ~2 m, temporizador, ropa parecida, sin meter la guata).
+- Idea a futuro (no hecha): cámara dentro de la app con la silueta encima para encuadrar igual cada semana (getUserMedia).
+
+## Ideas de tracked.gg por servicio (2-dic, esperando que Joaquín elija)
+Propuestas en el chat del 1-2 dic. OJO: "récords personales" ya existe (v1.64) y hambre/energía ya están en el check-in semanal (preguntas `hambre`, `saciedad`, `enerSes`, `enerFuera`).
+- **Solo entrenamiento:** (1) registro rápido de macros: solo el total del día (kcal y proteína) para quienes anotan en MyFitnessPal/FatSecret, y que igual alimente la mantención real; (2) chequeo antes de entrenar (sueño, energía, molestia) con aviso al coach y sugerencia de bajar carga; (4) sugerencia de descarga para el coach si varios ejercicios se estancan o el RIR baja con la misma carga.
+- **Solo nutrición:** (1) progresión automática en sus propias rutinas (si completa todas las series en el tope de reps, sube la carga la próxima vez); (3) aviso de ajuste para el coach si el peso lleva 2 semanas fuera del ritmo esperado, con sugerencia de kcal (él decide).
+- Recomendación dada: registro rápido de macros + progresión automática.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

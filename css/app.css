@@ -1020,3 +1020,16 @@ input, select, textarea { border-radius: 12px; }
 .ringtile .ringin b { font-size: 18px; } .ringin .rico { display: block; line-height: 0; margin: 0 auto 1px; } .ringin .rico .ic { width: 14px; height: 14px; }
 .rico.b { color: var(--b); } .rico.g { color: var(--g); } .rico.r { color: var(--acc); }
 .mactile .mstack { justify-content: center; gap: 12px; } .mst > .row { font-size: 11.5px; margin-bottom: 4px; } .mst b { font-size: 14px; } .mst small { font-size: 10.5px; } .mst .minibar { height: 6px; }
+
+/* v1.73.0 · siluetas de guía en Fotos */
+.sil { display: block; width: 100%; height: 100%; }
+.sil-d { fill: none; stroke: var(--surf); stroke-width: .7; opacity: .55; }
+.pslot .padd.silslot { position: relative; color: var(--muted); padding: 6px 4px 4px; overflow: hidden; }
+.pslot .padd.silslot .sil { opacity: .32; }
+.pslot .padd.silslot b { position: absolute; right: 4px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--acc); color: #fff; font-size: 13px; line-height: 18px; text-align: center; font-weight: 600; }
+.pslot .padd.mini { aspect-ratio: auto; height: 26px; font-size: 15px; }
+.silx { font-size: 11px; text-align: center; line-height: 1.5; }
+.silguide { display: grid; gap: 10px; }
+.silg { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; background: var(--surf2); border-radius: 12px; padding: 8px 10px; color: var(--muted); }
+.silg .sil { height: 86px; opacity: .55; } .silg b { color: var(--txt); } .silg p { margin: 2px 0 0; }
+.silul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; }
