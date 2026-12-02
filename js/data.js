@@ -489,7 +489,9 @@ export const MEASURE_ZONES = [
   ["muslo", "Muslo", "Justo bajo el pliegue del glúteo, peso repartido en ambas piernas."],
   ["pantorrilla", "Pantorrilla", "En la parte más ancha, de pie y relajado."]
 ];
-export const PHOTO_TYPES = [["frente", "Frente"], ["espalda", "Espalda"], ["perfil", "Perfil"], ["pose", "Pose"], ["extra", "Extra"]];
+export const PHOTO_TYPES = [["frente", "Frente"], ["espalda", "Espalda"], ["perfil", "Perfil"], ["pose", "Pose libre"]];
+// v1.73.1: "Pose" y "Extra" se juntaron en "Pose libre" (varias fotos); las fotos antiguas "extra" se leen como pose
+export const progPhotos = (l) => l.filter((p) => !["comida", "equipo"].includes(p.kind)).map((p) => (p.kind === "extra" ? { ...p, kind: "pose" } : p));
 
 // ---------- Etapas nutricionales (calendario por semanas)
 // client.stages = [{ phase, from, to, kcal, cho, fat, prot, steps, water, note }]  (from/to = n° de semana)
