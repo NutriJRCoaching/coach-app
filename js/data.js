@@ -194,7 +194,11 @@ export const exCounts = (s, y) => !s?.otherGym || (s.otherGym.keep || []).includ
 export function lastEx(sessions, s, e) {
   const t0 = s.startedAt || Infinity;
   const before = sessions.filter((x) => x.status === "fin" && x.id !== s.id && (x.startedAt || 0) < t0).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
-  const pick = (list) => { for (const x of list) { const m = (x.exercises || []).find((y) => sameEx(y, e) && hasData(y) && exCounts(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; } return null; };
+  // v1.73.3: si el mismo ejercicio está DOS veces en la rutina (ej. Press banca pesado y después liviano), cada uno toma SU propia
+  // serie de la última vez: primero por id; por nombre solo si ese ejercicio anterior no corresponde a otro ejercicio de la sesión de hoy.
+  const ids = new Set((s.exercises || []).map((y) => y.exId).filter((id) => id && id !== e.exId));
+  const ok = (x, y) => hasData(y) && exCounts(x, y);
+  const pick = (list) => { for (const x of list) { const L = x.exercises || []; const m = (!e.replaced && L.find((y) => !y.replaced && y.exId === e.exId && ok(x, y))) || L.find((y) => sameEx(y, e) && !ids.has(y.exId) && ok(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; } return null; };
   // v1.65.2 (pedido de Joaquín): primero la última sesión de ESTA MISMA rutina (ej. el lunes pasado para "Posterior A");
   // solo si en esta rutina nunca se hizo el ejercicio, la última vez en cualquier rutina.
   // v1.66.1 (Joaquín: "las comparaciones son de una sesión vs otra"): un ejercicio original se compara SOLO con la sesión anterior de su

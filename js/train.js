@@ -128,7 +128,7 @@ act("viewRoutine", async (el) => {
   const sessions = await getSessions(S.cid), r = routineFor(r0, weekInfo(S.client, ymd()).key, sessions), last = sessions.filter((x) => x.routineId === r.id && x.status === "fin").sort((a, b) => b.startedAt - a.startedAt)[0];
   const mods = routineMods(r, weekInfo(S.client, ymd()).key, sessions), mids = mods.ids, MX = exModMap(r, mods);
   sheet(r.name, `${r.note ? `<div class="coachnote rnote"><b>Tu coach:</b> ${esc(r.note)}</div>` : ""}${MX.removed.length ? `<div class="chgnote">Se quitó de esta rutina: ${MX.removed.map(esc).join(", ")}</div>` : ""}${(r.exercises || []).map((e, k) => {
-    const lx = lastEx(sessions, { id: "", startedAt: Infinity, routineId: r.id }, { exId: e.id, name: e.name })?.ex, done = (lx?.sets || []).filter((x) => x.w !== "" || x.r !== "");
+    const lx = lastEx(sessions, { id: "", startedAt: Infinity, routineId: r.id, exercises: (r.exercises || []).map((x) => ({ exId: x.id })) }, { exId: e.id, name: e.name })?.ex, done = (lx?.sets || []).filter((x) => x.w !== "" || x.r !== "");
     return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(e.name)}</b>${pairTag(r.exercises, k)}${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${(() => { const l = limitsFor(S.client, e.name, S.lib || []); return l.length ? ` <span class="badge y">🩹 ${LIMIT_MODE[l[0].mode]}</span>` : ""; })()}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
     <div class="small">${(e.sets || []).map((t, j) => `<span class="rvset">S${j + 1}: ${planTxt(t)}</span>`).join("") || '<span class="muted">Series libres</span>'}</div>
     ${chgHtml(MX.map[e.id])}

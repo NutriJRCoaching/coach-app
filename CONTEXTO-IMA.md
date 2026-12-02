@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-dic-2026, versión **1.73.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-dic-2026, versión **1.73.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -770,6 +770,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Siluetas en js/silhouettes.js (SVG con `currentColor`, detalles con `--surf`); la clienta (`sex === "F"`) ve una figura de mujer (pelo, cintura, cadera).
 - Botón "📐 Cómo tomar tus fotos" (`photoGuide`): las 4 siluetas grandes con su indicación (`PHOTO_TIPS`) + consejos para comparar (mismo lugar/luz/hora, cámara a la altura del ombligo a ~2 m, temporizador, ropa parecida, sin meter la guata).
 - Idea a futuro (no hecha): cámara dentro de la app con la silueta encima para encuadrar igual cada semana (getUserMedia).
+
+## v1.73.3 (2-dic) — iPhone "todo gigante" en el entrenamiento y última vez de ejercicios repetidos (reporte de René)
+- **iPhone**: René (iPhone) decía que durante el entrenamiento (al terminar la rutina, cambiar de ejercicio…) "las letras se ponían muy grandes" y no podía seguir, y tenía que entrar desde el navegador. Causa: Safari de iPhone hace **zoom automático al tocar un campo con letra menor a 16 px** (casi todos los cuadros de texto de la app son de 14 px: nota de la serie, comentario de la sesión, "Me molestó", comentario de la encuesta al terminar…) y en la app instalada el zoom queda pegado. Arreglo: en index.html, solo en iPhone/iPad, el viewport suma `maximum-scale=1` (en iPhone el zoom con los dedos sigue funcionando) y clase `ios` en `<html>`; además `text-size-adjust: 100%` (que no agrande las letras al girar el celular). Sin probar en un iPhone real (aquí no hay Safari): confirmar con René.
+- **Última vez de un ejercicio repetido en la misma rutina**: `lastEx` comparaba por id O por nombre, así que si un ejercicio estaba dos veces en la rutina (ej. Press banca pesado y Press banca liviano) los dos mostraban la serie del primero. Ahora busca primero por id y por nombre solo si ese ejercicio anterior no corresponde a otro ejercicio de la sesión de hoy (probado con datos de prueba). "Ver rutina" pasa los ejercicios de la rutina para lo mismo.
+- Lo de "pesos de otros días" que reportó René antes del 30-nov era el comportamiento antiguo (la última vez en cualquier rutina), corregido en v1.65.2/v1.66.1. Si sigue pasando, revisar en el panel la versión de su app (📱 en la ficha, pasando el mouse): un iPhone puede quedar con una versión vieja si no cierra la app.
 
 ## v1.73.2 (2-dic) — Siluetas solo con contorno punteado (pedido de Joaquín)
 - Las de v1.73.1 le parecieron peores (relleno gris, desproporcionadas, poses poco claras). Ahora: **sin relleno, solo el borde en línea punteada**, y proporciones antropométricas (cabeza 1/7,5 de la altura, entrepierna al 47 % desde el suelo, rodilla al 28 %, codo al 63 %, muñeca al 48 %; hombros ≈ 26 % de la altura en hombre); brazos y piernas separados para que el contorno se lea.
