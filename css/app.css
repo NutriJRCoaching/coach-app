@@ -918,7 +918,7 @@ body.rec-on .sheet-bg { z-index: 500; } /* confirmaciones encima del grabador (v
 .lv.me { background: var(--acc); box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
 
 /* ================= v1.70 · Piel nueva (inspirada en tracked.gg: negro profundo, tarjetas suaves, anillos, degradados) ================= */
-:root, [data-theme="dark"] { --bg: #050506; --surf: #101013; --surf2: #18181c; --line: rgba(255,255,255,.07); --rad: 18px; --ring-track: rgba(255,255,255,.08); }
+:root:not([data-theme="light"]), [data-theme="dark"] { --bg: #050506; --surf: #101013; --surf2: #18181c; --line: rgba(255,255,255,.07); --rad: 18px; --ring-track: rgba(255,255,255,.08); }
 [data-theme="light"] { --ring-track: rgba(0,0,0,.08); }
 .card { background: linear-gradient(180deg, color-mix(in srgb, var(--surf) 100%, #fff 2%), var(--surf)); border: 1px solid var(--line); box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px -16px rgba(0,0,0,.6); }
 [data-theme="light"] .card { background: var(--surf); box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px -12px rgba(0,0,0,.18); }

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -747,6 +747,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.72.1 (1-dic) — Cortina con fotos del mismo tamaño (pedido de Joaquín)
 - En "Cortina" las dos fotos llenan el mismo marco (`object-fit: cover`), centradas, y el marco toma la proporción de la foto de la izquierda (semana A), así no se corta.
 - **Ajustar semana N**: muestra esa foto transparente encima de la otra; se arrastra para moverla y se agranda/achica con el control "Tamaño" o la rueda del mouse (50–200 %). El ajuste queda guardado en la foto (`photos/{id}.adj = {s, x, y}`, x/y en % del marco) y se aplica cada vez que se compara en cortina. "Restablecer" lo quita. (`wipeHtml`, `wipeBind`, `pvAdj*` en coach.js.)
+
+## v1.72.2 (1-dic) — Arreglo: tema claro
+- La piel de v1.70 definía los colores oscuros con `:root, [data-theme="dark"]` al final de app.css: como `:root` y `[data-theme="light"]` pesan lo mismo, ganaba el oscuro y el tema claro quedaba con fondo negro y textos negros. Ahora es `:root:not([data-theme="light"]), [data-theme="dark"]`. OJO al agregar variables de color: definirlas también para `[data-theme="light"]`.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
