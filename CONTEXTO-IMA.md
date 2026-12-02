@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.72.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -759,6 +759,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Macros (`.mactile`/`.mst`): tres filas que llenan la tarjeta (CHO, Lípidos, Proteína con "336/300 g" y ✓) y barras más gruesas.
 - Racha con colores más suaves (menos saturación y brillo).
 - Fecha bajo la tira de días ("Martes 1 de dic · Semana 3") en blanco y seminegrita.
+
+## v1.72.5 (1-dic) — Inicio más compacto y racha con cualquier registro
+- Anillos de Calorías, Agua y Pasos a 86 px con un ícono arriba del número (llama, gota, pasos); Agua y Pasos quedan a la misma altura: los dos tienen fila de botones abajo (Pasos: "＋ Anotar pasos" / "✎ 142 % de tu meta", abre el mismo registro de pasos). Macros más chicos y centrados.
+- **Racha** (`streakOf(days, today, trained)` + `anyLog`): ahora cuenta un día si tiene CUALQUIER registro: comida, peso, agua, pasos, sueño, cardio, digestión (deposiciones) o un entrenamiento terminado. Antes solo contaba días con comida anotada (por eso a Joaquín le marcaba 9 si un día solo anotó otra cosa). Sigue contando desde `appStart` del cliente.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.
