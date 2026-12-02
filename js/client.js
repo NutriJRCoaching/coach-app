@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promp
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
-import { trainView, sessionView, surveyView, summaryView, restBar } from "./train.js";
+import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
 import { macroGuide, adjTxt, judge, weightCorr, waterAuto, payMsg, payState } from "./data.js";
@@ -80,9 +80,17 @@ const pctTxt = (v, goal) => (goal && v ? `<div class="muted small">Llevas el <b 
 const fmtH = (h) => `${Math.floor(h)}h ${pad(Math.round((h % 1) * 60))}m`;
 
 // ================================================================ INICIO: lo que hay que registrar hoy
+// v1.72: botones de agua a la medida de cada uno (2 a 4 envases): settings/water.btns
+let WB = [200, 500];
+async function loadWB() { const w = await db.get(`${P()}/settings/water`).catch(() => null); WB = (w?.btns || []).filter((x) => x > 0).slice(0, 4); if (!WB.length) WB = [200, 500]; }
+act("wbEdit", async () => {
+  sheet("Mis envases", `<p class="muted small">Pon 2 a 4 cantidades que tomas seguido (ej: vaso 250, botella 500, botella 750).</p>${[0, 1, 2, 3].map((i) => `<label>Botón ${i + 1} (ml)<input type="number" inputmode="numeric" class="wbI" value="${WB[i] || ""}"></label>`).join("")}<button class="btn primary big" data-a="wbSave">Guardar</button>`);
+});
+act("wbSave", async () => { const btns = $$(".wbI").map((x) => Math.round(+x.value)).filter((x) => x > 0 && x <= 3000); if (btns.length < 1) return toast("Pon al menos una cantidad"); await db.set(`${P()}/settings/water`, { btns }, false); WB = btns; closeSheet(); refresh(); });
 async function home() {
-  const c = S.client, date = S.date, today = ymd();
+  const c = S.client, date = S.date, today = ymd(); await loadWB();
   const [day, routines, sessions] = await Promise.all([getDay(date), getRoutines(S.cid), getSessions(S.cid)]);
+  if (date === today) await autoClose(sessions);
   const w = weekInfo(c, date);
   const plan = weekPlan(c, routines, sessions, date); S.wplan = plan;
   const ps = date === ymd() ? payState(c) : null, pay = ps === "hoy" || ps === "vencido" ? await db.get("library/payment").catch(() => null) : null; // datos para transferir
@@ -102,6 +110,7 @@ async function home() {
   ${date === today && today < appStart(c) ? `<div class="card startcard"><div class="card-t">${I.info}Tu plan parte ${diffDays(appStart(c), today) === 1 ? "mañana" : "el " + fmtDate(appStart(c), true)}</div><p class="small">Ese día empieza tu semana 1. Mientras, puedes recorrer la app: revisa <a href="#plan">Mi plan</a>, tus rutinas en <a href="#entreno">Entreno</a> y ajusta tus recordatorios en Más → Ajustes.</p></div>` : ""}
   ${date === today ? `<details class="pendbox ${pend.length ? "" : "ok"}"><summary>${pend.length ? I.info : I.check}${pend.length ? `Tienes ${pend.length} pendiente${pend.length > 1 ? "s" : ""}` : "Todo al día"}${pend.length ? I.chevDown : ""}</summary>
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
+  ${date === today && c.paused ? `<div class="card"><div class="card-t">⏸ Asesoría en pausa</div><p class="small">Tu coach dejó tu asesoría en pausa${c.paused.note ? ` (${esc(c.paused.note)})` : ""}. Puedes seguir registrando si quieres; no se te pedirá check-in.</p></div>` : ""}
   ${date === today ? await annCards() : ""}
   ${date === today && has("home_kcal") ? await streakCard(hasFood(day)) : ""}
   ${date === today ? await coachVideosCard() : ""}
@@ -116,7 +125,7 @@ async function home() {
     ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
     <a class="card tile" href="#comida"><div class="card-t">${I.macros}Macros</div>
       ${[["C", tot.cho, c.cho, "y"], ["L", tot.fat, c.fat, "b"], ["P", tot.prot, c.prot, "g"]].map(([l, v, g, cl]) => `<div class="mrow"><b>${l}</b>${mini(v, g, cl)}<span>${r0(v)}/${g || "–"}${g && v >= g * 0.95 ? " ✓" : ""}</span></div>`).join("")}</a>` : ""}
-    ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<b>${r1(water / 1000)}</b><small>de ${r1(waterGoal / 1000)} L</small>`, { size: 78, stroke: 8, color: "var(--b)" })}<div class="foot"><button class="btn tiny" data-a="water" data-ml="200">+200</button><button class="btn tiny" data-a="water" data-ml="500">+500</button></div></a>` : ""}
+    ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<b>${r1(water / 1000)}</b><small>de ${r1(waterGoal / 1000)} L</small>`, { size: 78, stroke: 8, color: "var(--b)" })}<div class="foot">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</div></a>` : ""}
     ${has("home_steps") ? `<div class="card tile ringtile" data-a="stepsEdit"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>meta ${((c.steps || 8000) / 1000).toLocaleString("es-CL")} mil</small>`, { size: 78, stroke: 8, color: "var(--g)" })}</div>` : ""}
     ${has("home_sleep") ? `<a class="card tile" href="#sueno"><div class="card-t">${I.moon}Sueño</div><div class="big" style="color:${sl != null ? sleepColor(sl) : "inherit"}">${sl != null ? fmtH(sl) : "—"}</div><div class="muted small">${day.sleep?.quality ? "Calidad " + day.sleep.quality + "/5" : "Registrar"} · meta ${c.sleep || 8} h</div></a>` : ""}
     ${has("home_weight") ? `<a class="card tile" href="#peso"><div class="card-t">${I.scale}Peso</div><div class="big">${day.weight ? r1(day.weight) + " <small>kg</small>" : "—"}</div><div class="muted small">${day.weight ? [day.weightFast === false ? "Sin ayuno" : "Ayunas ✓", day.weightBath === false ? "sin baño" : day.weightBath ? "baño ✓" : ""].filter(Boolean).join(" · ") : "En ayunas"}</div></a>` : ""}
@@ -159,7 +168,9 @@ async function pendings(day, plan, w) {
   const photos = (await db.list(P() + "/photos")).filter((p) => p.week === w.key && !["comida", "equipo"].includes(p.kind));
   if (!photos.length) out.push({ t: "Sube tus fotos de esta semana", to: "fotos", c: "y" });
   const cw = ciWeek(S.client);
-  if (cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) out.push({ t: "Completa tu check-in semanal", to: "checkin", c: "r" });
+  // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
+  if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
+  if (!S.client?.paused && cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) out.push({ t: "Completa tu check-in semanal", to: "checkin", c: "r" });
   return out;
 }
 
@@ -214,6 +225,7 @@ act("water", async (el, e) => {
 });
 act("waterDel", async (el) => { const day = await getDay(S.date); const w = day.water || []; w.splice(+el.dataset.i, 1); await setDay(S.date, { water: w }); refresh(); });
 async function waterView() {
+  await loadWB();
   const day = await getDay(S.date), goal = S.client.water || 2500;
   const total = sum(day.water || [], (x) => x.ml);
   const days = await getDays(addDays(ymd(), -29), ymd());
@@ -222,7 +234,7 @@ async function waterView() {
   return `${head("Agua", "comida")}${dayStrip()}
   <div class="card center"><div class="ring" style="--p:${p}"><div><b>${r1(total / 1000)}</b><small>de ${r1(goal / 1000)} L</small></div></div>
   <div class="muted small">${total >= goal ? "¡Meta cumplida!" : `Te faltan ${r1((goal - total) / 1000)} L`} · Meta fijada por tu coach</div>
-  <div class="row gap center-row"><button class="btn" data-a="water" data-ml="200">+200 ml</button><button class="btn" data-a="water" data-ml="500">+500 ml</button></div>
+  <div class="row gap center-row wrap">${WB.map((ml) => `<button class="btn" data-a="water" data-ml="${ml}">+${ml} ml</button>`).join("")}<button class="btn ghost small" data-a="wbEdit">✎ Mis envases</button></div>
   <div class="row gap center-row"><input id="wC" type="number" inputmode="numeric" placeholder="Otra cantidad (ml)" style="max-width:170px"><button class="btn primary" data-a="water" data-ml="custom">Registrar</button></div></div>
   <div class="card"><div class="card-t">Registros del día</div>${(day.water || []).map((w, i) => `<div class="li row between"><span><b>${w.ml} ml</b> <span class="muted">${w.t}</span></span><button class="icon-btn" data-a="waterDel" data-i="${i}">🗑</button></div>`).join("") || `<div class="muted small">Sin registros</div>`}</div>
   <div class="card stats3"><div><b>${r1((avg(totals.slice(-7)) || 0) / 1000)} L</b><small>Promedio 7 días</small></div><div><b>${totals.filter((t) => t >= goal).length}</b><small>Días en meta (30 d)</small></div><div><b>${totals.length}</b><small>Días registrados</small></div></div>`;
@@ -230,11 +242,13 @@ async function waterView() {
 
 // ================================================================ COMIDA
 async function food() {
+  await loadWB();
   const c = S.client, day = await getDay(S.date), tot = dayTotals(day);
   const water = sum(day.water || [], (x) => x.ml);
   const photos = (await db.list(P() + "/photos")).filter((p) => p.kind === "comida" && p.date === S.date);
   const saved = (await db.list(P() + "/foods")).filter((f) => f.type === "receta").sort((a, b) => (b.used || 0) - (a.used || 0)).slice(0, 3);
   // Atajos a Mis comidas solo en la próxima comida vacía (la primera vacía después de la última con algo), para no llenar todo
+  const REC = (await recurring()).filter((r) => r.from <= S.date && !day.recDone?.[r.id] && S.date >= addDays(ymd(), -1));
   const ML = mealList(day), lastFull = ML.reduce((a, m, i) => ((day.meals?.[m] || []).length ? i : a), -1), nextEmpty = ML.slice(lastFull + 1).find((m) => !(day.meals?.[m] || []).length);
   return `${head("Alimentación")}${dayStrip()}
   <div class="card sticky-macros macrohead">${ring(c.kcal ? tot.kcal / c.kcal : 0, `<b>${r0(tot.kcal).toLocaleString("es-CL")}</b><small>de ${(c.kcal || 0).toLocaleString("es-CL")} kcal</small>`, { size: 96, stroke: 9, over: c.kcal && tot.kcal > c.kcal * 1.05 })}
@@ -244,6 +258,7 @@ async function food() {
     const ph = photos.filter((p) => p.meal === m);
     return `<div class="card meal ${items.length ? "" : "empty"}"><div class="mh"><div><b>${m}</b><small>${r0(mt.kcal)} kcal · C ${r0(mt.cho)} · L ${r0(mt.fat)} · P ${r0(mt.prot)}</small></div>
     <div class="row"><button class="icon-btn" data-a="mealMenu" data-m="${m}">⋯</button><button class="icon-btn add" data-a="addFood" data-m="${m}">${I.plus}</button></div></div>
+    ${REC.filter((r) => r.meal === m).map((r) => `<div class="fi recsug"><span>🔁 ${esc(r.it.name)}<small>${r.it.per100 === false ? "" : r0(r.it.g) + " g · "}${r0(itemMacros(r.it).kcal)} kcal · ¿lo comiste hoy?</small></span><span class="row gap"><button class="btn tiny primary" data-a="recDo" data-id="${r.id}">Comí</button><button class="btn tiny ghost" data-a="recDo" data-id="${r.id}" data-v="no">Hoy no</button><button class="icon-btn" data-a="recStop" data-id="${r.id}" title="Dejar de sugerir">✕</button></span></div>`).join("")}
     ${items.map((it, i) => `<div class="fi" data-a="editItem" data-m="${m}" data-i="${i}">${(() => { const x = itemMacros(it); return `<span>${esc(it.name)}<small>${r0(it.g)} g</small><small class="imac"><i class="mc">C ${r1(x.cho)}</i><i class="ml">L ${r1(x.fat)}</i><i class="mp">P ${r1(x.prot)}</i></small></span><span>${r0(x.kcal)} kcal</span>`; })()}</div>`).join("")}
     ${m === nextEmpty && saved.length && S.date >= addDays(ymd(), -1) ? `<div class="qsaved">⭐ ${saved.map((r) => `<button class="chip" data-a="addRecipe" data-id="${r.id}" data-m="${m}">${esc(r.name)}</button>`).join("")}</div>` : ""}
     ${day.mealNotes?.[m] ? `<div class="note">📝 ${esc(day.mealNotes[m])}</div>` : ""}
@@ -251,7 +266,7 @@ async function food() {
   }).join("")}
   ${!hasFood(day) && S.date >= addDays(ymd(), -1) ? `<button class="btn block ghost" data-a="dayCopy">⧉ Copiar todo lo que comí ayer</button>` : ""}
   <button class="btn block ghost addmeal" data-a="addMeal">${I.plus} Agregar otra comida</button>
-  <a class="card row between" href="#agua"><span><b>Agua</b> <span class="muted small">${r1(water / 1000)} / ${r1((c.water || 2500) / 1000)} L</span></span><span class="row gap"><button class="btn tiny" data-a="water" data-ml="200">+200</button><button class="btn tiny" data-a="water" data-ml="500">+500</button></span></a>
+  <a class="card row between" href="#agua"><span><b>Agua</b> <span class="muted small">${r1(water / 1000)} / ${r1((c.water || 2500) / 1000)} L</span></span><span class="row gap">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</span></a>
   <a class="btn big block" href="#plan">Ver mi plan de alimentación</a>`;
 }
 
@@ -268,6 +283,7 @@ act("mealMenu", (el) => {
   sheet(m, `<button class="btn block" data-a="mealNote" data-m="${m}">📝 Añadir nota</button>
   <label class="btn block">📷 Añadir foto<input type="file" accept="image/*" hidden data-a-change="mealPhoto" data-m="${m}"></label>
   <button class="btn block" data-a="mealCopy" data-m="${m}">⧉ Copiar desde ayer</button>
+  ${S.date !== ymd() ? `<button class="btn block" data-a="mealToToday" data-m="${m}">⇢ Copiar esta comida a hoy</button>` : ""}
   <button class="btn block" data-a="mealRecipe" data-m="${m}">⭐ Guardar esta comida <small class="muted">(para repetirla con un toque)</small></button>
   <button class="btn block danger" data-a="mealClear" data-m="${m}">Vaciar comida</button>`);
 });
@@ -286,6 +302,27 @@ act("mealCopy", async (el) => {
   if (!(y.meals?.[m] || []).length) return toast("Ayer no hay nada en " + m);
   await setDay(S.date, { meals: { ...(d.meals || {}), [m]: [...(d.meals?.[m] || []), ...y.meals[m]] } }); closeSheet(); refresh();
 });
+act("mealToToday", async (el) => {
+  const m = el.dataset.m, src = await getDay(S.date), items = (src.meals?.[m] || []).map(({ t, ...x }) => x); if (!items.length) return toast("Esta comida está vacía");
+  const d = await getDay(ymd()); await setDay(ymd(), { meals: { ...(d.meals || {}), [m]: [...(d.meals?.[m] || []), ...items] } }); closeSheet(); toast("Copiada a hoy en " + m);
+});
+// v1.72: alimentos recurrentes (lo que come todos los días): settings/recurring = { items: [{ id, meal, it, from, days? }] }.
+// Desde el día siguiente aparecen sugeridos en esa comida; solo suman cuando el cliente toca "Comí" (day.recDone[id] = true | "no").
+async function recurring() { return ((await db.get(`${P()}/settings/recurring`).catch(() => null)) || {}).items || []; }
+act("itemRecur", async (el) => {
+  const d = await getDay(S.date), it = d.meals?.[el.dataset.m]?.[+el.dataset.i]; if (!it) return;
+  const L = await recurring(), { t, ...x } = it;
+  if (L.some((r) => r.meal === el.dataset.m && r.it.name === it.name)) return toast("Ya lo tienes como recurrente");
+  L.push({ id: uid(), meal: el.dataset.m, it: x, from: addDays(ymd(), 1) });
+  await db.set(`${P()}/settings/recurring`, { items: L }); closeSheet(); toast("Desde mañana te lo sugiero en " + el.dataset.m);
+});
+act("recDo", async (el) => {
+  const L = await recurring(), r = L.find((x) => x.id === el.dataset.id); if (!r) return;
+  const d = await getDay(S.date), done = { ...(d.recDone || {}), [r.id]: el.dataset.v === "no" ? "no" : true };
+  const meals = el.dataset.v === "no" ? d.meals || {} : { ...(d.meals || {}), [r.meal]: [...(d.meals?.[r.meal] || []), { ...r.it }] };
+  await setDay(S.date, { meals, recDone: done }); refresh();
+});
+act("recStop", async (el) => { if (!(await confirmBox("¿Dejar de sugerirlo? Lo ya registrado se mantiene.", "Dejar de sugerir"))) return; const L = (await recurring()).filter((x) => x.id !== el.dataset.id); await db.set(`${P()}/settings/recurring`, { items: L }); refresh(); });
 act("mealClear", async (el) => { if (!(await confirmBox("¿Vaciar " + el.dataset.m + "?"))) return; const d = await getDay(S.date); await setDay(S.date, { meals: { ...(d.meals || {}), [el.dataset.m]: [] } }); closeSheet(); refresh(); });
 act("mealRecipe", async (el) => {
   const d = await getDay(S.date), items = d.meals?.[el.dataset.m] || []; if (!items.length) return toast("La comida está vacía");
@@ -628,7 +665,8 @@ act("createFood", async () => {
 act("editItem", async (el) => {
   const m = el.dataset.m, i = +el.dataset.i, d = await getDay(S.date), it = d.meals[m][i];
   sheet(it.name, `<label>Nombre<input id="eN" value="${esc(it.name)}"></label>${it.per100 === false ? `<p class="muted small">${r0(it.kcal)} kcal · C${r0(it.cho)} L${r0(it.fat)} P${r0(it.prot)}</p>` : `<label>Gramos<input id="eG" type="number" inputmode="decimal" value="${it.g}"></label>`}
-  <div class="row gap"><button class="btn danger grow" data-a="itemDel" data-m="${m}" data-i="${i}">Eliminar</button><button class="btn primary grow" data-a="itemSave" data-m="${m}" data-i="${i}">Guardar</button></div>`);
+  <div class="row gap"><button class="btn danger grow" data-a="itemDel" data-m="${m}" data-i="${i}">Eliminar</button><button class="btn primary grow" data-a="itemSave" data-m="${m}" data-i="${i}">Guardar</button></div>
+  <button class="btn ghost block" data-a="itemRecur" data-m="${m}" data-i="${i}">🔁 Lo como todos los días (sugerírmelo)</button>`);
 });
 act("itemSave", async (el) => {
   const d = await getDay(S.date), it = d.meals[el.dataset.m][+el.dataset.i], name = $("#eN").value.trim();
@@ -773,7 +811,7 @@ async function progress() {
   <div class="list">${has("prog_timeline") ? `<a href="#timeline"><span>Timeline<small>Un resumen de tus estadísticas semana a semana</small></span>${I.chev}</a>` : ""}
   <a href="#sueno"><span>Sueño<small>Registro y estadísticas</small></span>${I.chev}</a>
   ${has("prog_photos") ? `<a href="#fotos"><span>Fotos<small>Por semana y comparador</small></span>${I.chev}</a>` : ""}
-  ${has("prog_measures") ? `<a href="#medidas"><span>Medidas<small>${MEASURES_SOON ? "Próximamente" : "Una vez al mes"}</small></span>${I.chev}</a>` : ""}
+  ${has("prog_measures") ? `<a href="#medidas"><span>Medidas<small>${MEASURES_SOON ? "Próximamente" : "Cada 4 semanas"}</small></span>${I.chev}</a>` : ""}
   ${has("checkin") ? `<a href="#checkin"><span>Check-in semanal<small>Semana ${ciWeek(S.client).w.n}</small></span>${I.chev}</a>` : ""}</div>`;
 }
 act("openFeedback", async () => {
@@ -810,7 +848,8 @@ act("wSave", async () => {
   const d = await getDay(S.date);
   const fast = WQ.fast ?? (d.weightFast === false ? "0" : d.weight ? "1" : ""), bath = WQ.bath ?? (d.weightBath === false ? "0" : d.weightBath ? "1" : "");
   if (!fast || !bath) return toast("Responde las dos preguntas (sí o no)");
-  await setDay(S.date, { weight: v, weightFast: fast === "1", weightBath: bath === "1" }); WQ = {}; toast("Peso guardado"); refresh();
+  await setDay(S.date, { weight: v, weightFast: fast === "1", weightBath: bath === "1", ...(S.date === ymd() ? { weightT: hm(new Date()) } : {}) }); WQ = {}; toast("Peso guardado"); refresh();
+  learnWeighTime();
 });
 
 
@@ -886,7 +925,7 @@ async function measuresView() {
   const last = all[0];
   return `${head("Medidas", "progreso")}
   <div class="card"><div class="row between"><div class="card-t">Nueva medición · ${fmtDate(ymd())}</div><button class="btn tiny" data-a="measureGuide">¿Cómo medir?</button></div>
-  <p class="muted small">Una vez al mes, en centímetros.${last ? ` Última: ${fmtDate(last.id)}.` : ""}</p>
+  <p class="muted small">Cada 4 semanas, en centímetros.${last ? ` Última: ${fmtDate(last.id)}.` : ""}</p>
   <div class="grid2">${MEASURE_ZONES.map(([k, l]) => `<label>${l}<input data-z="${k}" type="number" step="0.1" inputmode="decimal" placeholder="${last?.[k] ?? ""}"></label>`).join("")}</div>
   <button class="btn primary big" data-a="measureSave">Guardar medición</button></div>
   ${all.length ? `<div class="card scroll-x"><table class="tbl"><tr><th>Zona</th>${all.slice(0, 6).map((m) => `<th>${fmtDate(m.id)}</th>`).join("")}</tr>${MEASURE_ZONES.map(([k, l]) => `<tr><td>${l}</td>${all.slice(0, 6).map((m) => `<td>${m[k] ?? "—"}</td>`).join("")}</tr>`).join("")}</table></div>` : ""}`;
@@ -1009,7 +1048,8 @@ async function macroGuideView() {
 }
 
 // ---------- Check-in semanal (igual al de la planilla)
-let CI = {}, hasPlan = true;
+let CI = {}, hasPlan = true, CIK = "";
+let ciT = null; const ciDraft = () => { clearTimeout(ciT); ciT = setTimeout(() => { if (CIK) LS.set(CIK, JSON.stringify(CI)); }, 400); };
 // Resumen del sueño de la semana (de los registros diarios): horas promedio, calidad y cafeína después de las 12
 function sleepSum(days) {
   const v = Object.values(days), hs = v.map((d) => sleepHours(d.sleep)).filter((x) => x != null), qs = v.map((d) => d.sleep?.quality).filter(Boolean), cf = v.filter((d) => d.cafPM === true || d.cafPM === 1).length, cfn = v.filter((d) => d.cafPM != null).length;
@@ -1019,7 +1059,9 @@ function sleepSum(days) {
 }
 async function checkinView() {
   const w = ciWeek(S.client).w, saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
-  CI = { ...saved };
+  CI = { ...saved }; CIK = `ima-ci-draft-${S.cid}-${w.key}`;
+  // v1.72: borrador guardado en el celular mientras lo llena (si sale de la app no pierde lo escrito)
+  if (!saved.at) { try { const dr = JSON.parse(LS.get(CIK) || "null"); if (dr) Object.assign(CI, dr); } catch {} }
   const days = await getDays(w.first, w.last);
   const regDays = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const dep = avg(Object.values(days).map((d) => d.depos).filter((x) => x != null));
@@ -1058,17 +1100,17 @@ async function checkinView() {
     ${sec.t === "Nutrición" && S.client.sex === "F" ? q(["ciclo", "¿Estás en tu ciclo menstrual?", ["Sí", "No"]]) : ""}</div>`).join("")}
   <div class="pad-x"><button class="btn primary big" data-a="ciSave">${saved.at ? "Actualizar" : "Enviar"} check-in</button></div>`;
 }
-act("ciChip", (el) => { const k = el.dataset.name; CI[k] = el.dataset.v; $$(`[data-a="ciChip"][data-name="${k}"]`).forEach((b) => b.classList.toggle("on", b === el)); const d = $("#det-" + k); if (d?.dataset.when) { const on = JSON.parse(d.dataset.when).includes(el.dataset.v); d.hidden = !on; if (!on) { d.value = ""; delete CI[k + "Det"]; } } });
-act("ciSel", (el) => (CI[el.dataset.k] = el.value));
-act("ciTxt", (el) => (CI[el.dataset.k] = el.value));
-act("ciMulti", (el) => { const s = new Set(CI[el.dataset.k] || []); el.checked ? s.add(el.value) : s.delete(el.value); CI[el.dataset.k] = [...s]; });
+act("ciChip", (el) => { const k = el.dataset.name; CI[k] = el.dataset.v; ciDraft(); $$(`[data-a="ciChip"][data-name="${k}"]`).forEach((b) => b.classList.toggle("on", b === el)); const d = $("#det-" + k); if (d?.dataset.when) { const on = JSON.parse(d.dataset.when).includes(el.dataset.v); d.hidden = !on; if (!on) { d.value = ""; delete CI[k + "Det"]; } } });
+act("ciSel", (el) => { CI[el.dataset.k] = el.value; ciDraft(); });
+act("ciTxt", (el) => { CI[el.dataset.k] = el.value; ciDraft(); });
+act("ciMulti", (el) => { const s = new Set(CI[el.dataset.k] || []); el.checked ? s.add(el.value) : s.delete(el.value); CI[el.dataset.k] = [...s]; ciDraft(); });
 act("ciSave", async () => {
   const w = ciWeek(S.client).w, days = await getDays(w.first, w.last);
   CI.diasRegistrados = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   CI.entrenos = `${tp.doneCount}/${tp.total}`;
   await db.set(`${P()}/checkins/${w.key}`, { ...CI, at: Date.now(), date: ymd() }, false);
-  toast("Check-in enviado ✓"); go("inicio");
+  if (CIK) LS.set(CIK, ""); toast("Check-in enviado ✓"); go("inicio");
 });
 // v1.69: cada guía puede ser para todos, para un servicio o para clientes específicos (g.who, g.ids)
 export const guideFor = (g, c = S.client, cid = S.cid) => g.url && (!g.who || g.who === c?.service || (g.who === "clientes" && (g.ids || []).includes(cid)));
@@ -1151,7 +1193,7 @@ async function settingsView() {
     ${r.meals.on ? `<div class="remmeals">${Object.entries(r.meals.times).map(([m, t]) => `<span>${m}${tm("meals.times." + m, t)}</span>`).join("")}</div>` : ""}
     ${row("¿Cuántos pasos llevas?", `A mediodía (${minTo(toMin(r.sched.wake) + 360)}) y en la tarde (${minTo(toMin(r.sched.bed) - 240)}): te dice cuánto te falta y te propone una caminata`, sw("steps.checks", r.steps.checks))}
     ${row("Pasos de ayer", "Al abrir la app un día nuevo, si no anotaste los pasos del día anterior te los pide", sw("steps.on", r.steps.on))}
-    ${row("Peso", "En ayunas", `${tm("weight.at", r.weight.at)}${sw("weight.on", r.weight.on)}`)}
+    ${row("Peso", r.weight.learned && !r.weight.manual ? "A tu hora habitual de pesaje" : "En ayunas", `${tm("weight.at", r.weight.at)}${sw("weight.on", r.weight.on)}`)}
     ${row("Entrenamiento", "Los días que te toca", `${tm("train.at", r.train.at)}${sw("train.on", r.train.on)}`)}
     ${row("Check-in semanal", "Al final de tu semana", `${tm("checkin.at", r.checkin.at)}${sw("checkin.on", r.checkin.on)}`)}
     <div class="li remrow"><span><b>Avisos con la app cerrada</b><small class="muted">${pushOn() ? "Activados en este celular ✓" : pushReady() ? "Te llegan como notificación aunque no abras la app" : "Tu coach aún está terminando de configurarlos"}</small></span>${pushReady() && !pushOn() ? `<button class="btn tiny primary" data-a="pushOn">Activar</button>` : ""}</div>
@@ -1172,13 +1214,25 @@ act("pushOn", async () => {
   catch (e) { toast(e.message === "denied" ? "Activa las notificaciones para esta app en los ajustes del celular" : "No se pudo activar: " + (e.code || e.message)); }
   refresh();
 });
+// v1.72: el recordatorio de pesaje aprende tu hora habitual (mediana de tus últimos pesajes, desde 4 en 3 semanas),
+// salvo que hayas puesto la hora a mano en Ajustes (weight.manual).
+async function learnWeighTime() {
+  const c = remCfg(); if (c.weight?.manual) return;
+  const days = await getDays(addDays(ymd(), -21), ymd()), ts = Object.values(days).map((d) => d.weightT).filter(Boolean).map(toMin).sort((a, b) => a - b);
+  if (ts.length < 4) return;
+  const med = ts[Math.floor(ts.length / 2)], at = minTo(Math.round(med / 5) * 5);
+  if (c.weight.at === at) return;
+  c.weight.at = at; c.weight.learned = true; LS.set("rem", JSON.stringify(c));
+  if (S.cid && !S.preview) db.set(`${P()}/settings/reminders`, { ...c, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, at: Date.now() }, false);
+}
 act("remSet", async (el) => {
   const c = remCfg(), path = el.dataset.k.split("."), v = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" ? +el.value : el.value;
   if (path[0] === "on" && v && "Notification" in window && Notification.permission !== "granted") {
     const p = await Notification.requestPermission(); if (p !== "granted") { toast("Sin permiso no puedo avisarte"); return refresh(); }
   }
   let o = c; for (const k of path.slice(0, -1)) o = o[k]; o[path[path.length - 1]] = v;
-  if (el.dataset.k === "sched.wake") c.weight.at = minTo(toMin(v) + 20);
+  if (el.dataset.k === "sched.wake" && !c.weight.manual && !c.weight.learned) c.weight.at = minTo(toMin(v) + 20);
+  if (el.dataset.k === "weight.at") c.weight.manual = true;
   if (S.cid) db.set(`${P()}/settings/reminders`, { ...c, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, at: Date.now() }, false); // para avisos con la app cerrada (próximo paso)
   if (path[0] === "sched") refresh();
   LS.set("rem", JSON.stringify(c)); if (path[0] === "on" || path[1] === "on") refresh();
@@ -1340,7 +1394,9 @@ export async function checkReminders() {
     if (r.checkin.on && nm >= toMin(r.checkin.at)) {
       const w = weekInfo(c, today);
       const cw = ciWeek(c, today);
-      if (cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) once("chk-" + cw.w.key, "Completa tu check-in semanal", "Así tu coach puede ajustar tu plan");
+      // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
+  if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
+  if (!S.client?.paused && cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) once("chk-" + cw.w.key, "Completa tu check-in semanal", "Así tu coach puede ajustar tu plan");
     }
   } catch (e) { console.error(e); }
 }

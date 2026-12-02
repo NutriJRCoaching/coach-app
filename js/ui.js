@@ -156,4 +156,15 @@ export function ring(p, inner, { size = 92, stroke = 9, color = "var(--acc)", ov
   <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${over ? "var(--y)" : color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - v)}" transform="rotate(-90 ${size / 2} ${size / 2})" class="ringarc"/></svg><div class="ringin">${inner}</div></div>`;
 }
 // Cápsula de cambio: +0,4 kg / −1 rep (verde/rojo según si subir es bueno)
-export const dpill = (v, unit = "", { good = 1, dec = 1 } = {}) => { if (v == null || isNaN(v)) return ""; const r = Math.round(v * 10 ** dec) / 10 ** dec; const cls = !r ? "z" : (r > 0) === (good > 0) ? "up" : "down"; return `<span class="dpill ${cls}">${r > 0 ? "▲" : r < 0 ? "▼" : "="} ${String(Math.abs(r)).replace(".", ",")}${unit}</span>`; };
+export const dpill = (v, unit = "", { good = 1, dec = 1 } = {}) => { if (v == null || isNaN(v)) return ""; const r = Math.round(v * 10 ** dec) / 10 ** dec; const cls = !r || !good ? "z" : (r > 0) === (good > 0) ? "up" : "down"; return `<span class="dpill ${cls}">${r > 0 ? "▲" : r < 0 ? "▼" : "="} ${String(Math.abs(r)).replace(".", ",")}${unit}</span>`; };
+
+// v1.72: gráfico de progreso de un ejercicio (1RM estimado por sesión, con área y línea del mejor)
+export function exTrendHtml(T, name) {
+  if (T.length < 2) return `<p class="muted small">${T.length ? "Hay una sola sesión con datos: el gráfico aparece desde la segunda." : "Aún no hay series que sirvan para estimar (máx. 12 reps contando el RIR)."}</p>`;
+  const vals = T.map((x) => Math.round(x.v * 10) / 10), peak = Math.max(...vals), first = vals[0], last = vals[vals.length - 1], d = last - first;
+  const lbl = T.map((x) => x.date.slice(8) + "/" + x.date.slice(5, 7));
+  return `<div class="row between"><div><small class="muted">1RM estimado hoy</small><div class="big">${String(last).replace(".", ",")} <small>kg</small></div></div><div class="center">${dpill(d, " kg", { good: 1 })}<div class="muted small">desde la 1ª vez</div></div><div class="center"><b>${String(peak).replace(".", ",")} kg</b><div class="muted small">mejor</div></div></div>
+  ${lineChart(lbl, [{ vals, color: "var(--g)", area: true, noLine: true }, { vals: vals.map(() => peak), color: "var(--muted)", w: 1, dash: true }, { vals, color: "var(--g)", w: 2.5, dots: true, r: 3.5 }], { h: 170, unit: " kg" })}
+  <div class="small muted">${T.slice(-6).reverse().map((x) => `${x.date.slice(8)}/${x.date.slice(5, 7)}: <b>${x.w}×${x.r}</b>${x.rir !== "" && x.rir != null ? (x.rir === "F" ? " al fallo" : " RIR " + x.rir) : ""} → ${String(Math.round(x.v * 10) / 10).replace(".", ",")} kg`).join(" · ")}</div>
+  <p class="muted small">Estimación con la fórmula de Brzycki contando las reps en reserva, con la mejor serie de cada sesión de esta rutina. No es un máximo probado: sirve para ver la tendencia.</p>`;
+}

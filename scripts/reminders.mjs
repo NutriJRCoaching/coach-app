@@ -90,9 +90,12 @@ async function run() {
         add("ent", `Hoy te toca ${rt?.name || "entrenar"} 💪`, "Cuando termines, registra tu sesión", "#entreno");
       }
     }
-    if (r.checkin?.on && within(toMin(r.checkin.at), 360)) {
+    if (r.checkin?.on && !c.paused && within(toMin(r.checkin.at), 360)) {
       const w = weekOf(c.startDate, date);
       if (date >= addDays(w.last, -1) && !(await db.doc(`clients/${cid}/checkins/${w.key}`).get()).exists) add("chk-" + w.key, "Completa tu check-in semanal 📋", "Así tu coach puede ajustar tu plan", "#checkin");
+      // v1.72: recordatorio extra el día siguiente a que terminó la semana, si el check-in de esa semana aún no llega
+      const pw = weekOf(c.startDate, addDays(date, -1));
+      if (pw.key !== w.key && date === addDays(pw.last, 1) && !(await db.doc(`clients/${cid}/checkins/${pw.key}`).get()).exists) add("chk2-" + pw.key, "Te falta tu check-in de la semana pasada 📋", "Tómate 5 minutos: así tu coach te responde a tiempo", "#checkin");
     }
 
     // Solo se marca como enviado si llegó a algún celular; los tokens caducados se borran

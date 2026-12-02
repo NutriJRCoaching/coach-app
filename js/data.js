@@ -931,3 +931,17 @@ export function paceTxt(p) {
   const dir = p.k === "below" ? (p.exp > 0 ? "sube más lento de lo esperado" : p.exp < 0 ? "baja más rápido de lo esperado" : "está bajando") : p.exp > 0 ? "sube más rápido de lo esperado" : p.exp < 0 ? "baja más lento de lo esperado" : "está subiendo";
   return `Ritmo del peso: ${real} · ${dir} (${p.phase}: ${exp}).`;
 }
+
+// ---------- Progreso de un ejercicio (v1.72, opción A aprobada por Joaquín): 1RM estimado con Brzycki sumando el RIR (como tracked.gg):
+// 1RM = kg × 36 / (37 − (reps + RIR)). Fallo o sin RIR = RIR 0. Se descartan series con reps + RIR > 12 (las fórmulas fallan más ahí)
+// y las de otro gimnasio. Solo sesiones de la MISMA rutina (regla de Joaquín: se compara sesión vs sesión de la misma rutina).
+export function e1rmB(w, r, rir) { const W = +w, eff = (+r || 0) + (rir === "F" || rir === "" || rir == null ? 0 : +rir); if (!(W > 0) || !(+r > 0) || eff > 12) return null; return (W * 36) / (37 - eff); }
+export function exTrend(sessions, routineId, exId, name) {
+  const out = [];
+  for (const s of sessions.filter((x) => x.status === "fin" && (!routineId || x.routineId === routineId)).sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0))) {
+    const e = (s.exercises || []).find((q) => (exId && q.exId === exId && !q.replaced) || q.name === name); if (!e || !exCounts(s, e)) continue;
+    let best = null; for (const t of e.sets || []) { const v = e1rmB(t.w, t.r, t.rir); if (v && (!best || v > best.v)) best = { v, w: t.w, r: t.r, rir: t.rir }; }
+    if (best) out.push({ date: s.date, ...best });
+  }
+  return out;
+}

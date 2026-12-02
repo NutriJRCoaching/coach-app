@@ -2,10 +2,10 @@
 import { CONFIG } from "./config.js";
 import { db } from "./db.js";
 import { S, refresh, go } from "./state.js";
-import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
+import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, exTrendHtml, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
 import { I } from "./icons.js";
 import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
@@ -25,8 +25,20 @@ const kgTxt = (w) => String(w).replace(".", ",");
 const planTxt = (t) => `${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != null ? ` · ${t.rir === "F" ? "al fallo" : "RIR " + t.rir}` : ""}${t.w ? ` · ${esc(kgTxt(t.w))} kg` : ""}`;
 
 // ================================================================ TU SEMANA
+// v1.72 (idea de tracked.gg): una sesión con series anotadas que quedó abierta más de 4 horas se cierra sola (se le olvidó "Terminar").
+// Las series quedan guardadas; sin series no se toca. No corre en la vista previa del coach.
+export async function autoClose(sessions) {
+  if (S.preview) return false; let n = 0;
+  for (const x of sessions) if (x.status === "curso" && Date.now() - (x.startedAt || 0) > 4 * 3600e3 && (x.exercises || []).some((e) => (e.sets || []).some((t) => t.done || t.w !== "" || t.r !== ""))) {
+    x.status = "fin"; x.endedAt = (x.startedAt || 0) + 90 * 60e3; x.autoClosed = true; n++;
+    await db.set(`clients/${S.cid}/sessions/${x.id}`, { status: "fin", endedAt: x.endedAt, autoClosed: true });
+  }
+  if (n) toast(`Cerré ${n === 1 ? "tu entrenamiento que quedó abierto" : n + " entrenamientos que quedaron abiertos"}: tus series quedaron guardadas`, 4500);
+  return n > 0;
+}
 export async function trainView() {
   const [routines0, sessions] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), routines = routinesInOrder(S.client, routines0);
+  await autoClose(sessions);
   const plan = weekPlan(S.client, routines, sessions);
   const cur = sessions.find((s) => s.status === "curso");
   const modded = new Set(routines.filter((r) => routineMods(r, plan.week.key, sessions).list.length).map((r) => r.id));
@@ -46,8 +58,20 @@ export async function trainView() {
     ? `<div class="card"><div class="card-t">Mis rutinas</div><p class="muted small">Tu asesoría es de nutrición: tú diseñas tus rutinas con los ejercicios de la biblioteca y sus tips. Elige qué días toca cada una y registra tus entrenamientos aquí.</p>
       ${routines.map((r) => `<div class="li row between"><span><b>${esc(r.name)}</b><small class="muted"> · ${r.exercises?.length || 0} ejercicios${(r.days || []).length ? " · " + r.days.map((d) => D3[d]).join(", ") : ""}</small></span><span class="row gap"><button class="btn tiny ghost" data-a="myRoutine" data-r="${r.id}">Editar</button><button class="btn tiny" data-a="startRoutine" data-r="${r.id}">Empezar</button></span></div>`).join("") || `<p class="muted small">Aún no tienes rutinas.</p>`}
       <button class="btn primary block mt" data-a="myRoutine">${I.plus} Crear rutina</button></div>`
-    : `<div class="card"><div class="card-t">Todas tus rutinas</div>${routines.map((r) => `<div class="li row between"><span><b>${esc(r.name)}</b><small class="muted"> · ${r.exercises?.length || 0} ejercicios${routineMods(r, plan.week.key, sessions).list.length ? ' · <span class="red">modificada</span>' : ""}</small></span><span class="row gap"><button class="btn tiny ghost" data-a="viewRoutine" data-r="${r.id}">Ver</button><button class="btn tiny" data-a="startRoutine" data-r="${r.id}">Empezar</button></span></div>`).join("") || `<p class="muted small">Tu coach aún no carga tus rutinas.</p>`}</div>`}`;
+    : `<div class="card"><div class="card-t">Todas tus rutinas</div>${routines.map((r) => `<div class="li row between"><span><b>${esc(r.name)}</b><small class="muted"> · ${r.exercises?.length || 0} ejercicios${routineMods(r, plan.week.key, sessions).list.length ? ' · <span class="red">modificada</span>' : ""}</small></span><span class="row gap"><button class="btn tiny ghost" data-a="viewRoutine" data-r="${r.id}">Ver</button><button class="btn tiny" data-a="startRoutine" data-r="${r.id}">Empezar</button></span></div>`).join("") || `<p class="muted small">Tu coach aún no carga tus rutinas.</p>`}</div>`}${monthTrainCard(sessions)}`;
 }
+// v1.72: calendario del mes con los días entrenados (constancia de un vistazo). Se navega por meses.
+let CALM = null;
+function monthTrainCard(sessions) {
+  const fin = sessions.filter((x) => x.status === "fin"), by = {}; for (const x of fin) (by[x.date] ||= []).push(x);
+  const m = CALM || ymd().slice(0, 7), [Y, M] = m.split("-").map(Number), first = new Date(Y, M - 1, 1), nd = new Date(Y, M, 0).getDate(), off = (first.getDay() + 6) % 7, today = ymd();
+  const cells = [...Array(off).fill('<span></span>'), ...Array.from({ length: nd }, (_, i) => { const d = `${m}-${pad(i + 1)}`, xs = by[d] || []; return `<span class="mc ${xs.length ? (xs.some((x) => x.otherGym) ? "og" : "on") : ""} ${d === today ? "td" : ""}" title="${esc(xs.map((x) => x.routineName).join(", "))}">${i + 1}</span>`; })];
+  const n = Object.keys(by).filter((d) => d.startsWith(m)).length, prev = new Date(Y, M - 2, 1), next = new Date(Y, M, 1), key = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}`;
+  return `<div class="card mcal"><div class="row between"><button class="icon-btn" data-a="calM" data-m="${key(prev)}">‹</button><div class="center"><b>${MESES[M - 1]} ${Y}</b><div class="muted small">${n} día${n === 1 ? "" : "s"} entrenado${n === 1 ? "" : "s"}</div></div><button class="icon-btn" data-a="calM" data-m="${key(next)}" ${key(next) > ymd().slice(0, 7) ? "disabled" : ""}>›</button></div>
+  <div class="mgrid">${["L", "M", "M", "J", "V", "S", "D"].map((d) => `<small>${d}</small>`).join("")}${cells.join("")}</div><div class="legend-mini"><span>● entrenado</span><span>◐ otro gimnasio</span></div></div>`;
+}
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+act("calM", (el) => { CALM = el.dataset.m; refresh(); });
 // Rotación (ej. Fullbody A/B sin días fijos): qué le toca la próxima vez y la regla de descanso
 function rotCard(plan, today) {
   const R = S.client.rotation || {}, gap = +R.minRest || 1, left = plan.total - plan.doneCount;
@@ -162,7 +186,7 @@ export async function sessionView(id) {
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
   <div class="card ex ${ex.extra ? "extra" : ""}" style="--exc:${exCol(s.exercises, i)}">
-    <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
+    <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈</button><button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
     ${lims.map((l) => `<div class="limwarn ${l.mode}">🩹 <b>${l.mode === "evitar" ? "Joacoach te pidió evitar este ejercicio" : "Hazlo con precaución"}</b>${l.title ? ` · ${esc(l.title)}` : ""}${l.notes ? `<br>${esc(l.notes)}` : ""}${l.mode === "evitar" && !ex.extra ? `<br><button class="btn tiny" data-a="sosOpen">Ver reemplazos</button>` : ""}</div>`).join("")}
     <button class="tips" data-a="tips"><span class="ti-ic">${I.play}</span><span><b>Tips de ejecución</b><small>${[ex.video && has("train_videos") ? "Video" : "", ex.notes ? "Indicaciones" : "", "Configuración", ex.alts?.length ? "Reemplazos SOS" : ""].filter(Boolean).join(" · ")}${exNote.text ? " ●" : ""}</small></span>${I.chev}</button>
     ${ex.weekNote || ex.wSug || ex.weekVideo?.url ? `<div class="coachnote">${ex.weekNote ? `<b>Joacoach:</b> ${esc(ex.weekNote)}` : ""}${ex.wSug ? `${ex.weekNote ? "<br>" : ""}<b>Peso sugerido:</b> ${esc(ex.wSug)} kg` : ""}${ex.weekVideo?.url ? `${ex.weekNote || ex.wSug ? "<br>" : ""}<button class="btn tiny" data-a="exCoachVid">🎥 Ver video de Joacoach</button>` : ""}</div>` : ""}
@@ -337,6 +361,7 @@ function sosUsed(ex) {
     for (const y of x.exercises || []) if (y.replaced && (y.exId === ex.exId || y.replacedFrom === orig) && !seen.has(y.name.toLowerCase())) seen.set(y.name.toLowerCase(), { name: y.name, date: x.date });
   return [...seen.values()];
 }
+act("exTrend", () => { const ex = cur(); sheet("Progreso · " + ex.name, exTrendHtml(exTrend(S.allSess || [], S.session.routineId, ex.replaced ? "" : ex.exId, ex.name), ex.name)); });
 act("sosOpen", () => {
   const ex = cur(), used = sosUsed(ex).filter((u) => !(ex.alts || []).some((a) => a.name.toLowerCase() === u.name.toLowerCase()));
   const line = (name, extra, attrs) => `<div class="li row between"><span><b>${esc(name)}</b>${extra ? `<br><small class="muted">${extra}</small>` : ""}</span><button class="btn tiny primary" ${attrs}>${ex.replaced && ex.name === name ? "Usando" : "Usar"}</button></div>`;
