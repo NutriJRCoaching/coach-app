@@ -77,7 +77,11 @@ export function lineChart(labels, series, { h = 180, unit = "", w: Wd = 600 } = 
   for (let k = 0; k <= 3; k++) { const v = mn + ((mx - mn) * k) / 3; g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ax" text-anchor="end">${Math.round(v * 10) / 10}</text>`; }
   const step = Math.max(1, Math.ceil(n / 6));
   labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) g += `<text x="${x(i)}" y="${H - 4}" class="ax" text-anchor="middle">${esc(l)}</text>`; });
+  let gid = 0;
   for (const s of series) {
+    // v1.70: área con degradado bajo la línea (estilo tracked.gg)
+    if (s.area) { const pts = s.vals.map((v, i) => (v == null ? null : [x(i), y(v)])).filter(Boolean); if (pts.length > 1) { const id = "ag" + Math.random().toString(36).slice(2, 7) + gid++;
+      g += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".35"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient></defs><path d="M${pts[0][0]},${H - B}L${pts.map((q) => q.join(",")).join("L")}L${pts[pts.length - 1][0]},${H - B}Z" fill="url(#${id})"/>`; } }
     let d = "", pen = false;
     s.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i)},${y(v)}`; pen = true; });
     if (!s.noLine) g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.5}" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -144,3 +148,12 @@ document.addEventListener("loadedmetadata", (e) => {
   v.addEventListener("durationchange", back); v.addEventListener("timeupdate", back);
   try { v.currentTime = 1e101; } catch {}
 }, true);
+
+// v1.70: anillo de progreso (estilo tracked.gg). p = 0–1 (se corta en 1), inner = HTML al centro
+export function ring(p, inner, { size = 92, stroke = 9, color = "var(--acc)", over = false } = {}) {
+  const r = (size - stroke) / 2, C = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p || 0));
+  return `<div class="ringv" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="${stroke}"/>
+  <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${over ? "var(--y)" : color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - v)}" transform="rotate(-90 ${size / 2} ${size / 2})" class="ringarc"/></svg><div class="ringin">${inner}</div></div>`;
+}
+// Cápsula de cambio: +0,4 kg / −1 rep (verde/rojo según si subir es bueno)
+export const dpill = (v, unit = "", { good = 1, dec = 1 } = {}) => { if (v == null || isNaN(v)) return ""; const r = Math.round(v * 10 ** dec) / 10 ** dec; const cls = !r ? "z" : (r > 0) === (good > 0) ? "up" : "down"; return `<span class="dpill ${cls}">${r > 0 ? "▲" : r < 0 ? "▼" : "="} ${String(Math.abs(r)).replace(".", ",")}${unit}</span>`; };
