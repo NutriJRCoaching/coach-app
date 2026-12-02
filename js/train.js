@@ -7,6 +7,7 @@ import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd,
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
 import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE } from "./data.js";
 import { I } from "./icons.js";
+import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
 
 const P = () => "clients/" + S.cid;
@@ -21,7 +22,7 @@ const exColor = (i) => EXC[i % EXC.length];
 const exNum = (list, k) => list.slice(0, k + 1).filter((e) => !e.extra).length;
 const exCol = (list, k) => list[k]?.extra ? "var(--b)" : exColor(exNum(list, k) - 1);
 const kgTxt = (w) => String(w).replace(".", ",");
-const planTxt = (t) => `${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != null ? ` @RIR ${t.rir}` : ""}${t.w ? ` · ${esc(kgTxt(t.w))} kg` : ""}`;
+const planTxt = (t) => `${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != null ? ` · ${t.rir === "F" ? "al fallo" : "RIR " + t.rir}` : ""}${t.w ? ` · ${esc(kgTxt(t.w))} kg` : ""}`;
 
 // ================================================================ TU SEMANA
 export async function trainView() {
@@ -157,7 +158,7 @@ export async function sessionView(id) {
   if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
   const lims = limitsFor(S.client, ex.name, S.lib);
   const hasTips = ex.video || ex.notes || ex.alts?.length || exNote.text || exNote.photos?.length;
-  return `<header class="ch sess"><a href="#entreno" class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row"><span class="clock" id="clock">${timeSince(s.startedAt)}</span><button class="btn tiny primary" data-a="finishAsk">Terminar</button></span></header>
+  return `<header class="ch sess"><a href="#entreno" class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row"><span class="clock" id="clock">${timeSince(s.startedAt)}</span>${helpBtn("sesion")}<button class="btn tiny primary" data-a="finishAsk">Terminar</button></span></header>
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
   <div class="card ex ${ex.extra ? "extra" : ""}" style="--exc:${exCol(s.exercises, i)}">

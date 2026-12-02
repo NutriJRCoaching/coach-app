@@ -2,7 +2,7 @@
 import { CONFIG } from "./config.js";
 import { db, DEMO } from "./db.js";
 import { S, refresh, go } from "./state.js";
-import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promptBox, notify, $, $$ } from "./ui.js";
+import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promptBox, notify, ring, dpill, $, $$ } from "./ui.js";
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN } from "./data.js";
@@ -13,6 +13,7 @@ import { macroGuide, adjTxt, judge, weightCorr, waterAuto, payMsg, payState } fr
 import { has, loadMatrix } from "./features.js";
 import { GROUPS } from "./foods.js";
 import { maybeOnboard } from "./onboarding.js";
+import { helpBtn } from "./manual.js";
 import { pushReady, enablePush, pushOn, refreshPush } from "./push.js";
 import { parseMeal, describe, medidaInfo, estimateGrams, speechSupported, listen } from "./voice.js";
 import { menusHtml, shoppingView, homeMeasure as homeMeasureC, legPauta, legHtml, mealColor } from "./menus.js";
@@ -47,7 +48,7 @@ export async function clientView() {
   return (views[r] || home)();
 }
 
-const head = (title, back, right = "") => `<header class="ch">${back ? `<a href="#${back}" class="icon-btn">${I.back}</a>` : "<span></span>"}<h2>${esc(title)}</h2><span class="right">${right}</span></header>`;
+const head = (title, back, right = "") => `<header class="ch">${back ? `<a href="#${back}" class="icon-btn">${I.back}</a>` : "<span></span>"}<h2>${esc(title)}</h2><span class="right">${right}${helpBtn((S.route?.[0] || "").replace("fotos", "progreso"))}</span></header>`;
 
 // Qué toca cada día (debajo del número): rutina abreviada o descanso
 function dayTag(dow, d) {
@@ -97,7 +98,7 @@ async function home() {
     : plan.rotation && plan.next && plan.doneCount < plan.total ? `<small class="muted">Hoy descanso · próximo</small><b>${esc(plan.next.name)}${(() => { const n = plan.slots.find((x) => !x.rest && x.status === "proximo"); return n ? ` <span class="muted small">(${fmtDate(n.date)})</span>` : ""; })()}</b>` : `<small class="muted">Hoy</small><b>Descanso</b>`;
   const trainTxt = inProgress ? `<small class="muted">Sesión en curso</small><b>${esc(inProgress.routineName)}</b>` : slot && !slot.rest ? `<small class="muted">${slot.status === "hecho" ? "Completado" : date === today ? "Hoy te toca" : plan.rotation ? "Sugerido para este día" : "Este día toca"}</small><b>${esc(slot.name)}</b>` : restTxt;
   if (date === today) { setTimeout(maybeOnboard, 400); setTimeout(askYesterdaySteps, 1200); }
-  return `<header class="topbar ima"><img src="icons/logo.png?v=ima2" class="hdr-logo" alt="IMA"><div class="brand-t">INTELIGENCIA MUSCULAR APLICADA</div>${bellBtn(pend)}</header>${dayStrip()}
+  return `<header class="topbar ima"><img src="icons/logo.png?v=ima2" class="hdr-logo" alt="IMA"><div class="brand-t">INTELIGENCIA MUSCULAR APLICADA</div><span class="row">${helpBtn("inicio")}${bellBtn(pend)}</span></header>${dayStrip()}
   ${date === today && today < appStart(c) ? `<div class="card startcard"><div class="card-t">${I.info}Tu plan parte ${diffDays(appStart(c), today) === 1 ? "mañana" : "el " + fmtDate(appStart(c), true)}</div><p class="small">Ese día empieza tu semana 1. Mientras, puedes recorrer la app: revisa <a href="#plan">Mi plan</a>, tus rutinas en <a href="#entreno">Entreno</a> y ajusta tus recordatorios en Más → Ajustes.</p></div>` : ""}
   ${date === today ? `<details class="pendbox ${pend.length ? "" : "ok"}"><summary>${pend.length ? I.info : I.check}${pend.length ? `Tienes ${pend.length} pendiente${pend.length > 1 ? "s" : ""}` : "Todo al día"}${pend.length ? I.chevDown : ""}</summary>
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
@@ -112,11 +113,11 @@ async function home() {
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
   ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach respondió tu check-in · Semana ${+freshFb(c).week.slice(1)}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
   <div class="grid2">
-    ${has("home_kcal") ? `<a class="card tile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div><div class="big">${r0(tot.kcal).toLocaleString("es-CL")} <small>/ ${(c.kcal || 0).toLocaleString("es-CL")} kcal</small></div><div class="foot grow">${mini(tot.kcal, c.kcal, "k")}</div>${pctTxt(tot.kcal, c.kcal)}</a>
+    ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
     <a class="card tile" href="#comida"><div class="card-t">${I.macros}Macros</div>
       ${[["C", tot.cho, c.cho, "y"], ["L", tot.fat, c.fat, "b"], ["P", tot.prot, c.prot, "g"]].map(([l, v, g, cl]) => `<div class="mrow"><b>${l}</b>${mini(v, g, cl)}<span>${r0(v)}/${g || "–"}${g && v >= g * 0.95 ? " ✓" : ""}</span></div>`).join("")}</a>` : ""}
-    ${has("home_water") ? `<a class="card tile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div><div class="big">${r1(water / 1000)} <small>/ ${r1(waterGoal / 1000)} L</small></div>${pctTxt(water, waterGoal)}<div class="foot"><button class="btn tiny" data-a="water" data-ml="200">+200</button><button class="btn tiny" data-a="water" data-ml="500">+500</button></div></a>` : ""}
-    ${has("home_steps") ? `<div class="card tile" data-a="stepsEdit"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div><div class="big">${(day.steps || 0).toLocaleString("es-CL")}</div><div class="foot grow">${mini(day.steps || 0, c.steps || 8000, "g")}</div><div class="muted small">${day.steps ? `Llevas el <b class="pctv">${Math.round((day.steps / (c.steps || 8000)) * 100)} %</b> · ` : ""}Meta ${(c.steps || 8000).toLocaleString("es-CL")}</div></div>` : ""}
+    ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<b>${r1(water / 1000)}</b><small>de ${r1(waterGoal / 1000)} L</small>`, { size: 78, stroke: 8, color: "var(--b)" })}<div class="foot"><button class="btn tiny" data-a="water" data-ml="200">+200</button><button class="btn tiny" data-a="water" data-ml="500">+500</button></div></a>` : ""}
+    ${has("home_steps") ? `<div class="card tile ringtile" data-a="stepsEdit"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>meta ${((c.steps || 8000) / 1000).toLocaleString("es-CL")} mil</small>`, { size: 78, stroke: 8, color: "var(--g)" })}</div>` : ""}
     ${has("home_sleep") ? `<a class="card tile" href="#sueno"><div class="card-t">${I.moon}Sueño</div><div class="big" style="color:${sl != null ? sleepColor(sl) : "inherit"}">${sl != null ? fmtH(sl) : "—"}</div><div class="muted small">${day.sleep?.quality ? "Calidad " + day.sleep.quality + "/5" : "Registrar"} · meta ${c.sleep || 8} h</div></a>` : ""}
     ${has("home_weight") ? `<a class="card tile" href="#peso"><div class="card-t">${I.scale}Peso</div><div class="big">${day.weight ? r1(day.weight) + " <small>kg</small>" : "—"}</div><div class="muted small">${day.weight ? [day.weightFast === false ? "Sin ayuno" : "Ayunas ✓", day.weightBath === false ? "sin baño" : day.weightBath ? "baño ✓" : ""].filter(Boolean).join(" · ") : "En ayunas"}</div></a>` : ""}
     ${has("home_cardio") ? `<div class="card tile"><div class="card-t">${I.run}Cardio <span class="badge ${Object.keys(cardioDone).length >= (c.cardio?.perWeek || 0) && c.cardio?.perWeek ? "g" : ""}">${Object.keys(cardioDone).length}/${c.cardio?.perWeek || 0}</span></div>
@@ -236,7 +237,8 @@ async function food() {
   // Atajos a Mis comidas solo en la próxima comida vacía (la primera vacía después de la última con algo), para no llenar todo
   const ML = mealList(day), lastFull = ML.reduce((a, m, i) => ((day.meals?.[m] || []).length ? i : a), -1), nextEmpty = ML.slice(lastFull + 1).find((m) => !(day.meals?.[m] || []).length);
   return `${head("Alimentación")}${dayStrip()}
-  <div class="card sticky-macros">${bar("Calorías", tot.kcal, c.kcal, "kcal", "c-k")}${bar("CHO", tot.cho, c.cho, "g", "c-c")}${bar("Lípidos", tot.fat, c.fat, "g", "c-l")}${bar("Proteína", tot.prot, c.prot, "g", "c-p")}</div>
+  <div class="card sticky-macros macrohead">${ring(c.kcal ? tot.kcal / c.kcal : 0, `<b>${r0(tot.kcal).toLocaleString("es-CL")}</b><small>de ${(c.kcal || 0).toLocaleString("es-CL")} kcal</small>`, { size: 96, stroke: 9, over: c.kcal && tot.kcal > c.kcal * 1.05 })}
+    <div class="mbars">${[["CHO", tot.cho, c.cho, "c-c"], ["Lípidos", tot.fat, c.fat, "c-l"], ["Proteína", tot.prot, c.prot, "c-p"]].map(([l, v, g, cl]) => `<div class="mb ${cl}"><div class="row between"><span>${l}</span><span><b>${r0(v)}</b>/${g || "–"} g</span></div><div class="bar-o"><div class="bar-i" style="width:${g ? Math.min(100, (v / g) * 100) : 0}%"></div></div><small class="muted">${g ? (v >= g * 0.95 ? (v > g * 1.1 ? `${r0(v - g)} g sobre la meta` : "✓ cumplido") : `te quedan ${r0(g - v)} g`) : ""}</small></div>`).join("")}</div></div>
   ${mealList(day).map((m) => {
     const items = day.meals?.[m] || [], mt = items.reduce((t, it) => { const x = itemMacros(it); for (const k in t) t[k] += x[k]; return t; }, { kcal: 0, cho: 0, fat: 0, prot: 0 });
     const ph = photos.filter((p) => p.meal === m);
@@ -767,7 +769,7 @@ async function progress() {
     ${fb.text ? `<p class="fbmsg">${esc(fb.text)}</p>` : ""}
     ${!fb.videoUrl ? `<button class="btn small" data-a="openFeedback">Ver y calificar</button>` : ""}` : ""}
     ${(c.weeklyGoals || []).length ? `<div class="goals-t">Tu foco esta semana</div><ul>${c.weeklyGoals.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}</div>` : ""}
-  <a class="card" href="#peso"><div class="card-t">${I.scale}Peso corporal</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: wv, color: "var(--dim)", dots: true, w: 1 }, { vals: trend(wv), color: "var(--acc)" }], { h: 130 })}</a>
+  <a class="card" href="#peso"><div class="card-t">${I.scale}Peso corporal</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: trend(wv), color: "var(--acc)", area: true, noLine: true }, { vals: wv, color: "var(--dim)", dots: true, noLine: true, r: 2.5 }, { vals: trend(wv), color: "var(--acc)", w: 3 }], { h: 130 })}</a>
   <div class="list">${has("prog_timeline") ? `<a href="#timeline"><span>Timeline<small>Un resumen de tus estadísticas semana a semana</small></span>${I.chev}</a>` : ""}
   <a href="#sueno"><span>Sueño<small>Registro y estadísticas</small></span>${I.chev}</a>
   ${has("prog_photos") ? `<a href="#fotos"><span>Fotos<small>Por semana y comparador</small></span>${I.chev}</a>` : ""}
@@ -796,7 +798,7 @@ async function weightView() {
   <div class="wq"><span>¿Después de ir al baño?</span>${chips("bath", [["1", "Sí", "g"], ["0", "No", "r"]], WQ.bath ?? (d.weightBath === false ? "0" : d.weightBath ? "1" : ""), "wQ")}</div>
   <button class="btn primary big" data-a="wSave">${d.weight ? "Actualizar" : "Guardar"}</button><div class="muted small">Lo ideal: en ayunas y después de ir al baño.</div></div>
   <div class="card stats3"><div><b>${a1 ? r1(a1) : "—"}</b><small>Promedio semana</small></div><div><b class="${a1 && a0 ? (a1 - a0 > 0 ? "up" : "down") : ""}">${a1 && a0 ? (a1 - a0 > 0 ? "+" : "") + r1(a1 - a0) + " kg" : "—"}</b><small>vs semana anterior</small></div><div><b>${regs}/7</b><small>Días registrados</small></div></div>
-  <div class="card"><div class="card-t">Tendencia (90 días)</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals, color: "var(--muted)", dots: true, w: 1 }, { vals: tr, color: "var(--acc)" }], { unit: " kg" })}
+  <div class="card"><div class="card-t">Tendencia (90 días)</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: tr, color: "var(--acc)", area: true, noLine: true }, { vals, color: "var(--muted)", dots: true, noLine: true, r: 2.5 }, { vals: tr, color: "var(--acc)", w: 3 }], { unit: " kg" })}
   <div class="muted small">Puntos: pesajes diarios · Línea roja: tendencia (suaviza las subidas y bajadas del día a día).</div></div>
   ${S.client?.sex === "F" ? await cycleCard() : ""}`;
 }
@@ -902,7 +904,7 @@ act("measureSave", async () => {
 async function more() {
   return `${head("Más")}<div class="list">
   ${has("macro_guide") ? `<a href="#calc"><span>Mi calculadora de macros</span>${I.chev}</a>` : has("plan_menus") || has("plan_pdf") || has("plan_pauta") ? `<a href="#plan"><span>Mi plan de alimentación</span>${I.chev}</a>` : ""}${has("checkin") ? `<a href="#checkin"><span>Check-in semanal</span>${I.chev}</a>` : ""}${has("guides") ? `<a href="#guias"><span>Guías</span>${I.chev}</a>` : ""}${has("equipment") ? `<a href="#equipo"><span>Mi equipamiento</span>${I.chev}</a>` : ""}
-  <a href="#info"><span>Información personal</span>${I.chev}</a><a href="#ajustes"><span>Ajustes</span>${I.chev}</a><a data-a="obOpen"><span>Bienvenida a IMA<small>Cómo funciona la app</small></span>${I.chev}</a>
+  <a href="#info"><span>Información personal</span>${I.chev}</a><a href="#ajustes"><span>Ajustes</span>${I.chev}</a><a data-a="obOpen"><span>Bienvenida a IMA<small>Cómo funciona la app</small></span>${I.chev}</a><a data-a="helpAll"><span>Cómo usar IMA<small>Guías paso a paso de cada sección</small></span>${I.chev}</a>
   ${S.role === "coach" ? `<a data-a="asCoach"><span><b>Volver al panel de coach</b></span>${I.chev}</a>` : ""}${(await coachVideos()).length ? `<a href="#videos"><span>Videos de tu coach</span>${I.chev}</a>` : ""}<a data-a="logout"><span class="red">Cerrar sesión</span></a></div>
   <p class="muted small center">${navigator.onLine ? "Conectado · todo sincronizado" : "Sin conexión · tus datos se guardan y se suben al volver la señal"}${DEMO ? " · MODO DEMO" : ""}</p>`;
 }

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.69.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.70.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -715,6 +715,16 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **Micronutrientes** (js/micros.js, USDA SR28, dominio público; npm `fda-nutrient-database` trae ABBREV.txt): 466 de los 661 alimentos de `REAL_FOODS` emparejados por nombre con su equivalente USDA, aceptados solo si los macros por 100 g se parecen (distancia ≤ 0,6) + correcciones a mano (scripts en /tmp, no en el repo: q.py con la traducción, match.py, over.py). KFC y preparaciones sin datos. `MICROS[nombre] = [fib, sug, sat, na, k, ca, fe, mg, zn, vc, vd, b12, fol, va, descUSDA]` por 100 g.
 - Panel → Alimentación: "🧪 Micronutrientes · promedio por día" (plegado; `microCard`): promedio de los días con registro vs referencias de adulto según sexo (IOM/NIH; sodio máx. 2.000 mg OMS; grasa saturada como % de las kcal, máx. 10 %), con % de cobertura (kcal con datos). El cliente NO lo ve (decisión de Joaquín: por ahora solo él).
 - Pendiente: si quiere micros para envasados, Open Food Facts trae sodio/azúcares/saturada/fibra en la etiqueta (habría que regenerar offchile.js con esas columnas).
+
+## v1.70.0 (1-dic) — Más bonita (inspirada en tracked.gg) y manual paso a paso
+- **Piel nueva** (bloque "v1.70 · Piel nueva" al final de app.css): fondo negro más profundo (#050506), tarjetas con leve degradado, borde translúcido y sombra, radio 18 px, cifras grandes más marcadas, botón principal con degradado y brillo, barra inferior tipo vidrio, sidebar del panel más oscura con resaltado rojo del cliente abierto.
+- **Anillos** (`ring(p, inner, {size, stroke, color, over})` en ui.js; `--ring-track`): Calorías (al centro "te quedan" / "sobre la meta"), Agua (azul) y Pasos (verde) en el inicio; en Alimentación, anillo de calorías + barras de CHO/Lípidos/Proteína con "te quedan X g". Amarillo si se pasa >5 % de las kcal.
+- **Gráficos con degradado**: `lineChart` acepta `area: true` (relleno con degradado bajo la serie). Peso del cliente (Progreso y Peso) y del coach (`weightCard`).
+- `dpill(v, unit, {good, dec})` en ui.js: cápsula ▲/▼ verde/roja (para usar en tarjetas de cambio).
+- **Panel**: avatar con iniciales y color estable (`avatar(c)`) en la tabla de clientes y en el encabezado de la ficha; tarjetas resumen con franja de color (`.kpi`).
+- **Manual paso a paso** (js/manual.js, estilo docs.tracked.gg): `GUIDES` por sección (inicio, comida, plan, entreno, sesión, peso, agua, sueño, progreso, check-in) con pantallazo (icons/manual/*.webp, 585×1140), intro, pasos numerados y tips. Botón "?" en el encabezado de cada pantalla (`helpBtn` dentro de `head()`, en el inicio junto a la campana y en la sesión) y en Más → "Cómo usar IMA". Pantallazos: `scripts/manual-shots.py` (modo demo en localhost:8765).
+- "Lo que tienes que hacer hoy" y el detalle de series del panel ya no usan "@": "8 reps · RIR 2" / "al fallo".
+- Pendiente visual (si Joaquín aprueba de la lista del 1-dic): pantalla "Hoy" del coach, pestaña "Resumen" con tarjetas por cliente, comparador de fotos con cortina, calendario de constancia.
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

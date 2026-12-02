@@ -916,3 +916,51 @@ body.rec-on .sheet-bg { z-index: 500; } /* confirmaciones encima del grabador (v
 .supps .supck { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line, #2a2a2e); font-size: 14px; } .supps .supck:first-of-type { border-top: 0; } .supps .supck.on b { text-decoration: line-through; opacity: .6; }
 .ateall { margin-left: auto; }
 .lv.me { background: var(--acc); box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
+
+/* ================= v1.70 · Piel nueva (inspirada en tracked.gg: negro profundo, tarjetas suaves, anillos, degradados) ================= */
+:root, [data-theme="dark"] { --bg: #050506; --surf: #101013; --surf2: #18181c; --line: rgba(255,255,255,.07); --rad: 18px; --ring-track: rgba(255,255,255,.08); }
+[data-theme="light"] { --ring-track: rgba(0,0,0,.08); }
+.card { background: linear-gradient(180deg, color-mix(in srgb, var(--surf) 100%, #fff 2%), var(--surf)); border: 1px solid var(--line); box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px -16px rgba(0,0,0,.6); }
+[data-theme="light"] .card { background: var(--surf); box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px -12px rgba(0,0,0,.18); }
+.card-t { font-size: 10.5px; letter-spacing: .09em; }
+.big { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+.btn { border-radius: 12px; } .btn.primary { background: linear-gradient(180deg, #e03039, var(--acc)); box-shadow: 0 6px 16px -8px rgba(209,38,47,.7); }
+.btn.tiny, .chip { border-radius: 99px; }
+input, select, textarea { border-radius: 12px; }
+/* Anillos */
+.ringv { position: relative; display: grid; place-items: center; margin: 4px auto 6px; } .ringv svg { width: 100%; height: 100%; display: block; }
+.ringv .ringarc { transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 0%, transparent)); }
+.ringin { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; }
+.ringin b { font-size: 19px; font-weight: 800; letter-spacing: -.03em; } .ringin small { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.ringtile { display: flex; flex-direction: column; } .ringtile .foot { justify-content: center; }
+.macrohead { display: flex; gap: 14px; align-items: center; } .macrohead .ringv { margin: 0; flex: none; }
+.mbars { flex: 1; display: grid; gap: 7px; } .mb { font-size: 12.5px; } .mb .bar-o { height: 6px; margin: 3px 0 1px; } .mb small { font-size: 10.5px; }
+.mb.c-c .bar-i { background: var(--y); } .mb.c-l .bar-i { background: var(--b); } .mb.c-p .bar-i { background: var(--g); }
+/* Cápsulas de cambio */
+.dpill { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--surf2); color: var(--muted); }
+.dpill.up { background: var(--g-s); color: var(--g); } .dpill.down { background: var(--r-s); color: var(--r); }
+/* Barra inferior y encabezados */
+.tabs { background: color-mix(in srgb, #000 70%, transparent); border-top: 1px solid var(--line); backdrop-filter: blur(18px) saturate(1.4); }
+[data-theme="light"] .tabs { background: color-mix(in srgb, #fff 80%, transparent); }
+.tabs a.on { color: var(--acc); } .tabs a.on .ic { filter: drop-shadow(0 0 8px rgba(209,38,47,.55)); }
+.sd.on, .strip .on { box-shadow: 0 6px 16px -8px rgba(209,38,47,.8); }
+.chart .grid { stroke: rgba(255,255,255,.05); } [data-theme="light"] .chart .grid { stroke: rgba(0,0,0,.06); }
+/* Panel del coach */
+.side { background: linear-gradient(180deg, #0b0b0d, #070708); border-right: 1px solid var(--line); }
+[data-theme="light"] .side { background: var(--surf); }
+.side a.sub.on, .side a.on { background: var(--acc-s); box-shadow: inset 3px 0 0 var(--acc); }
+.av { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 11px; font-weight: 800; color: #fff; flex: none; margin-right: 8px; letter-spacing: 0; }
+.av.lg { width: 44px; height: 44px; font-size: 16px; margin-right: 12px; }
+.kpi { position: relative; overflow: hidden; } .kpi::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--kc, var(--acc)); opacity: .9; }
+.ctabs a.on { color: var(--txt); } .ctabs a.on::after, .ctabs a.on { border-color: var(--acc); }
+.tbl tr:hover td { background: rgba(255,255,255,.02); }
+.mb .bar-o { background: var(--ring-track); border-radius: 99px; overflow: hidden; } .mb .bar-i { height: 100%; border-radius: 99px; }
+/* v1.70: manual paso a paso */
+.helpb { font-size: 13px; font-weight: 800; width: 26px; min-width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--muted); margin: 0 2px; }
+.guide .gshot { display: block; width: min(260px, 70%); margin: 4px auto 12px; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 18px 40px -20px rgba(0,0,0,.8); }
+.gintro { color: var(--muted); margin: 0 0 10px; }
+.gsteps { counter-reset: st; list-style: none; padding: 0; margin: 0 0 10px; } .gsteps li { counter-increment: st; position: relative; padding: 8px 0 8px 38px; border-top: 1px solid var(--line); }
+.gsteps li::before { content: counter(st); position: absolute; left: 0; top: 9px; width: 26px; height: 26px; border-radius: 50%; background: var(--acc-s); color: var(--acc); font-weight: 800; display: grid; place-items: center; font-size: 13px; }
+.gsteps b { display: block; } .gsteps span { color: var(--muted); font-size: 13px; }
+.gtips p { background: var(--surf2); border-radius: 12px; padding: 8px 10px; font-size: 13px; margin: 6px 0; }
+.topbar.ima { grid-template-columns: 44px 1fr auto; } .topbar.ima .brand-t { font-size: clamp(11px, 3.3vw, 16px); }
