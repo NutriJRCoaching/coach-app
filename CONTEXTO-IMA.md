@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.68.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 1-dic-2026, versión **1.69.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -694,6 +694,21 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 ## v1.68.1 (1-dic) — Encuesta de la retro con Sí / No (pedido de Joaquín)
 - "¿Tienes alguna duda o consulta?" y "¿Sientes que me faltó mencionar algo?" ahora son **Sí / No** (obligatorias); el cuadro de texto aparece solo con "Sí" ("Escríbeme tu duda aquí" / "Cuéntame qué faltó") y si marca Sí tiene que escribir. Se guarda `dudaYN` / `faltoYN` ("si"/"no") en `fbreplies/{semana}`.
 - Campana: `dudaYN`/`faltoYN` = "no" nunca avisa. Para respuestas antiguas sigue `emptyAnswer` (se le sumaron palabras tipo "estuvo muy completo", "todo bien explicado"). Tarjeta del coach: "Sin dudas" / "No sintió que faltara nada".
+
+## v1.69.0 (1-dic) — Ideas de tracked.gg aprobadas por Joaquín (revisó todo su sitio y docs.tracked.gg)
+- **Lesiones y limitaciones** (`client.limits` = [{id, title, notes, kind "ex"|"mus", target, mode "evitar"|"precaucion", status "activa"|"recuperacion"|"resuelta"}]; `limitsFor`, `exGroup` en data.js; `MUSCLES`/`GUESS`/`guessMuscle` se movieron a data.js). Panel → Entrenamiento: tarjeta "🩹 Lesiones y limitaciones" (antes de ② Ajustes) con dónde aparece cada una; en la tabla semana a semana etiqueta 🩹 en el ejercicio. Cliente: aviso bajo el ejercicio en la sesión (rojo evitar / amarillo precaución, con botón a reemplazos), insignia en "Ver rutina", Reemplazos SOS oculta los que caen en "evitar". Botón **"🩹 Me molestó"** en la sesión → `clients/{id}/pains/{id}` {exName, date, level leve/moderada/fuerte, note, seen}: campana (rojo si fuerte) y lista en la tarjeta con "Crear limitación" (prellenada) / "Visto".
+- **Bloques sin duración fija** (`client.blocks` = [{from, to, at}]): tarjeta "Bloque N · desde la semana X" en Entrenamiento con "Ver resumen hasta hoy" y "Terminar bloque" (si esta semana aún no entrena, termina en la pasada). Resumen (`blockSummary`/`blockVerdict` en data.js): por rutina y ejercicio, primera semana del bloque con datos vs la última, contando el RIR, manda la serie 1. No cambia nada para el cliente.
+- **¿Dónde entrenas hoy?** al tocar Empezar (`gymAsk` en train.js): "En otro lugar" → `session.otherGym = {name, keep: [], by: "cliente"}` desde el inicio.
+- **Ritmo del peso por etapa** (`PHASE_RATE`, `stageRate`, `weightPace`, `paceTxt` en data.js): % del peso por semana esperado (de fábrica: déficit leve −0,5, moderado −0,75, agresivo/mini cut −1, mantención/recomposición/break 0, reversa +0,1, superávit +0,25), editable por etapa (columna "Ritmo del peso" en Etapas, `stage.rate`). Compara el promedio de 7 días (peso corregido) con los 7 anteriores; banda ±0,25 %. Se ve en Check-in (sección 1) y en Timeline (Peso promedio). No para solo entrenamiento.
+- **Comparador de fotos con datos** (`photoData`): peso promedio de cada semana y lo que comió en promedio entre ambas (Progreso, Check-in y visor grande).
+- **Nutrición**: en "Mi plan" del agregador, **"✓ Comí todo esto"** por comida (`planMealAll`: busca cada alimento en la base real; extras con sus macros; si no, aporte del grupo de intercambio marcado "(≈ del plan)"). **"Copiar todo lo que comí ayer"** en un día sin comida (`dayCopy`). **Suplementos** (`client.supps` [{id,name,dose,when}], editor en Plan alimentación; tarjeta con checks en el inicio → `day.supps`; en Check-in "Creatina 5/7 días").
+- **Guías por servicio o cliente** (`library/guides[].who` "" | servicio | "clientes" + `ids`, `at` al poner el link): el cliente solo ve las suyas (`guideFor`), con "Nueva" y tarjeta en el inicio (LS `ima-guides-seen-{cid}`).
+- **Testimonio a las 8 semanas** (una vez; "Ahora no" = 3 semanas): `settings/testimonial` {text, publish nombre/anonimo/no}. El coach lo ve arriba en Datos con "Copiar".
+- **Registro del ciclo** (solo clientas `sex === "F"`, apagado por defecto, en Peso): `settings/cycle` {on, share, periods [{start, end}]}. Si comparte, el coach ve las fechas en Check-in (junto al ritmo del peso) y en Progreso. Sin predicciones.
+- **Alerta de recuperación** (`recoveryFlags` en alerts.js, amarillo): <6 h en 3 de las últimas 4 noches, o 1 h menos que su promedio de las 4 semanas anteriores, o energía 1–2 en sus 3 últimos entrenamientos (de los últimos 10 días). `loadCtx` trae `days28` y `pains`.
+- Arreglo: "¡Bienvenidoa" → "¡Bienvenida" en la bienvenida.
+- Descartado por Joaquín: respuestas guardadas (punto 10), "ausente hasta" (12).
+- **Pendiente de esta tanda**: Joacoach como cliente en la lista del panel con sus estadísticas, micronutrientes (USDA, solo coach), manual paso a paso con pantallazos (estilo docs.tracked.gg), rediseño visual (inspirado en Tracked: negro profundo, anillos, gráficos con degradado, cápsulas de cambio) y la lista de ideas 1–14 enviada el 1-dic (esperando su elección).
 
 ## Estado al 28-nov-2026
 - **Hecho:** Marian y Gabriel ya empezaron a usar la app (fichas, rutinas y acceso listos). Datos para transferir llenos en Biblioteca.

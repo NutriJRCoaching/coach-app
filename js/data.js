@@ -859,3 +859,75 @@ export function maintEstimate(c, days, nWeeks = 4, today = ymd()) {
   return { start, end, nDays, nK: K.length, low, nW: W.length, wSpan, kAvg, slope, perWeek: slope != null ? slope * 7 : null, pctWeek: slope != null && lastW ? (slope * 7 * 100) / lastW : null, tdee, pm, conf, goal, lastW, weeks };
 }
 const dayTotals0 = (x) => { let k = 0; for (const items of Object.values(x?.meals || {})) for (const it of items) k += it.per100 === false ? +it.kcal || 0 : ((+it.kcal || 0) * (+it.g || 0)) / 100; return k; };
+
+// ---------- Grupos musculares (movidos desde coach.js en v1.69 para usarlos también en la app del cliente)
+export const MUSCLES = ["Pecho", "Espalda", "Hombros", "Bíceps", "Tríceps", "Antebrazos", "Cuádriceps", "Isquiotibiales", "Glúteos", "Aductores", "Abductores", "Pantorrillas", "Abdomen", "Cardio", "Otro"];
+export const GUESS = [[/pantorr|gemel|calf/i, "Pantorrillas"], [/abduct/i, "Abductores"], [/aduct/i, "Aductores"], [/abdom|crunch|plancha|core/i, "Abdomen"], [/hip thrust|gl[uú]te|patada|kickback/i, "Glúteos"], [/leg curl|curl femoral|femoral|rdl|rumano|isquio|nordic/i, "Isquiotibiales"], [/leg ext|extensi[oó]n de cu[aá]d|sentadilla|squat|prensa|hack|zancada|estocada|bulgar/i, "Cuádriceps"], [/tr[ií]cep|dip|fondos|press franc/i, "Tríceps"], [/b[ií]cep|curl|preacher|martillo/i, "Bíceps"], [/elevaci|lateral|militar|deltoid|face pull|hombro|overhead/i, "Hombros"], [/jal[oó]n|remo|dominad|pull ?up|pull ?over|espalda|row/i, "Espalda"], [/press|pec ?fly|pecfly|apertura|pecho|chest|banca|cruce/i, "Pecho"], [/bici|trote|cinta|el[ií]ptic|cardio/i, "Cardio"]];
+export const guessMuscle = (n) => (GUESS.find(([re]) => re.test(n || "")) || [])[1] || "";
+
+// ---------- Lesiones y limitaciones (v1.69, idea de tracked.gg): client.limits = [{ id, title, notes, kind: "ex"|"mus", target, mode: "evitar"|"precaucion", status: "activa"|"recuperacion"|"resuelta", at }]
+// No es un diagnóstico: es lo que el coach decidió cuidar al planificar. Coincide por ejercicio exacto o por grupo muscular.
+export const LIMIT_MODE = { evitar: "Evitar", precaucion: "Con precaución" };
+export const LIMIT_ST = { activa: "Activa", recuperacion: "En recuperación", resuelta: "Resuelta" };
+const nkL = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+export const exGroup = (name, lib = []) => lib.find((l) => nkL(l.name) === nkL(name))?.group || guessMuscle(name) || "";
+export function limitsFor(c, name, lib = []) {
+  const L = (c?.limits || []).filter((l) => l.status !== "resuelta" && l.target);
+  if (!L.length || !name) return [];
+  const g = exGroup(name, lib);
+  return L.filter((l) => (l.kind === "mus" ? l.target === g : nkL(l.target) === nkL(name)))
+    .sort((a, b) => (a.mode === "evitar" ? -1 : 1) - (b.mode === "evitar" ? -1 : 1));
+}
+
+// ---------- Resumen de un bloque (v1.69): el coach decide cuándo termina (no hay bloques de duración fija).
+// Por ejercicio: primera semana del bloque con datos vs la última. Manda la serie 1 (regla de Joaquín), contando el RIR.
+export function blockVerdict(first, last) {
+  const ks = last.map((y, j) => (first[j] ? blockSetK(y, first[j]) || "same" : null)).filter((k, j) => k && last[j]);
+  if (!ks.length) return null;
+  const f = ks[0], rest = ks.slice(1), up = rest.includes("up"), dn = rest.includes("down");
+  if (f === "up") return { k: "up", t: "Progresó" };
+  if (f === "down") return up ? { k: "part", t: "Progresó en otra serie, bajó la 1" } : { k: "down", t: "Bajó" };
+  if (up && !dn) return { k: "up", t: "Progresó" };
+  if (up) return { k: "part", t: "Mixto" };
+  return dn ? { k: "same", t: "Se mantuvo (bajó otra serie)" } : { k: "same", t: "Se mantuvo" };
+}
+export function blockSummary(routines, sessions, from, to) {
+  const ss = sessions.filter((s) => s.weekKey >= from && s.weekKey <= to);
+  const out = [];
+  for (const r of routines) {
+    const B = routineBlock(r, ss); if (!B.weeks.length) continue;
+    const ex = B.exs.map(({ e, cells }) => {
+      const ks = B.weeks.filter((w) => cells[w]?.sets?.length); if (ks.length < 2) return { e, v: null, n: ks.length };
+      const a = cells[ks[0]], b = cells[ks[ks.length - 1]];
+      return { e, a, b, wa: ks[0], wb: ks[ks.length - 1], v: blockVerdict(a.sets, b.sets) };
+    });
+    out.push({ r, weeks: B.weeks, ex });
+  }
+  const all = out.flatMap((x) => x.ex.filter((y) => y.v)), cnt = (k) => all.filter((y) => y.v.k === k).length;
+  return { routines: out, total: all.length, up: cnt("up"), part: cnt("part"), same: cnt("same"), down: cnt("down"), sessions: ss.filter((s) => s.status === "fin").length };
+}
+
+// ---------- Ritmo del peso por etapa (v1.69, idea de tracked.gg). % del peso por semana esperado; el coach lo cambia por etapa (stage.rate).
+// Se compara el promedio de 7 días (peso corregido) que termina en "end" con el de los 7 días anteriores. Banda de ±0,25 %/semana.
+export const PHASE_RATE = { "Break de dieta": 0, "Déficit leve": -0.5, "Déficit moderado": -0.75, "Déficit agresivo": -1, "Mini cut": -1, "Mantención": 0, "Recomposición corporal": 0, "Dieta reversa": 0.1, "Superávit / Volumen": 0.25 };
+export const stageRate = (st) => (!st ? null : st.rate !== "" && st.rate != null && !isNaN(+st.rate) ? +st.rate : PHASE_RATE[st.phase] ?? null);
+export function weightPace(c, days, end) {
+  const avg = (from, to) => { const v = []; for (let d = from; d <= to; d = addDays(d, 1)) { const w = weightCorr(days[d]); if (w) v.push(w); } return v.length >= 2 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const a = avg(addDays(end, -6), end), b = avg(addDays(end, -13), addDays(end, -7));
+  const st = stageAt(c, end), exp = stageRate(st);
+  if (a == null || b == null) return { a, b, exp, phase: st?.phase || "", pct: null, k: "nodata" };
+  const pct = ((a - b) / b) * 100, kg = a - b;
+  let k = "nogoal";
+  if (exp != null) k = Math.abs(pct - exp) <= 0.25 ? "ok" : pct < exp ? "below" : "above"; // below = bajó más (o subió menos) de lo esperado
+  return { a, b, exp, phase: st?.phase || "", pct, kg, k };
+}
+export function paceTxt(p) {
+  if (!p || p.k === "nodata") return "Ritmo del peso: faltan pesajes (al menos 2 en cada una de las últimas 2 semanas).";
+  const f = (x, d = 2) => (x > 0 ? "+" : "") + String(Math.round(x * 10 ** d) / 10 ** d).replace(".", ",");
+  const real = `${f(p.kg, 1)} kg (${f(p.pct)} % por semana)`;
+  if (p.k === "nogoal") return `Ritmo del peso: ${real}.`;
+  const exp = `${f(p.exp)} %`;
+  if (p.k === "ok") return `Ritmo del peso: ${real} · va al ritmo de su etapa (${p.phase}: ${exp}).`;
+  const dir = p.k === "below" ? (p.exp > 0 ? "sube más lento de lo esperado" : p.exp < 0 ? "baja más rápido de lo esperado" : "está bajando") : p.exp > 0 ? "sube más rápido de lo esperado" : p.exp < 0 ? "baja más lento de lo esperado" : "está subiendo";
+  return `Ritmo del peso: ${real} · ${dir} (${p.phase}: ${exp}).`;
+}

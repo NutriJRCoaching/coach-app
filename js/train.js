@@ -5,7 +5,7 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress } from "./data.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE } from "./data.js";
 import { I } from "./icons.js";
 import { has } from "./features.js";
 
@@ -104,7 +104,7 @@ act("viewRoutine", async (el) => {
   const mods = routineMods(r, weekInfo(S.client, ymd()).key, sessions), mids = mods.ids, MX = exModMap(r, mods);
   sheet(r.name, `${r.note ? `<div class="coachnote rnote"><b>Tu coach:</b> ${esc(r.note)}</div>` : ""}${MX.removed.length ? `<div class="chgnote">Se quitó de esta rutina: ${MX.removed.map(esc).join(", ")}</div>` : ""}${(r.exercises || []).map((e, k) => {
     const lx = lastEx(sessions, { id: "", startedAt: Infinity, routineId: r.id }, { exId: e.id, name: e.name })?.ex, done = (lx?.sets || []).filter((x) => x.w !== "" || x.r !== "");
-    return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(e.name)}</b>${pairTag(r.exercises, k)}${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
+    return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(e.name)}</b>${pairTag(r.exercises, k)}${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${(() => { const l = limitsFor(S.client, e.name, S.lib || []); return l.length ? ` <span class="badge y">🩹 ${LIMIT_MODE[l[0].mode]}</span>` : ""; })()}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
     <div class="small">${(e.sets || []).map((t, j) => `<span class="rvset">S${j + 1}: ${planTxt(t)}</span>`).join("") || '<span class="muted">Series libres</span>'}</div>
     ${chgHtml(MX.map[e.id])}
     ${e.notes ? `<ul class="tiplist small">${String(e.notes).split(/\n|•/).map((x) => x.trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
@@ -118,11 +118,25 @@ act("startRoutine", async (el) => {
   const cur = sessions.find((s) => s.status === "curso");
   if (cur && !(await confirmBox(`Tienes "${cur.routineName}" en curso. ¿Empezar otra igual?`, "Empezar otra"))) return go("sesion/" + cur.id);
   const r = (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r);
+  // v1.69: antes de empezar, ¿dónde entrena hoy? En otro gimnasio la sesión no cuenta para el progreso (salvo lo que el coach rescate)
+  const where = await gymAsk(); if (!where) return;
   const s = newSession(S.client, r, undefined, sessions);
+  if (where.other) s.otherGym = { name: where.name || "", keep: [], by: "cliente" };
   await db.set(`${P()}/sessions/${s.id}`, s);
   S.session = s; S.exIdx = 0; go("sesion/" + s.id);
 });
 
+function gymAsk() {
+  return new Promise((res) => {
+    let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
+    const b = sheet("¿Dónde entrenas hoy?", `<button class="btn primary big block" id="gaSame">En mi gimnasio de siempre</button>
+      <button class="btn big block mt" id="gaOther">En otro lugar</button>
+      <div id="gaBox" hidden><label>¿Dónde? (opcional)<input id="gaName" placeholder="Ej: gimnasio del hotel"></label><p class="muted small">Las máquinas cambian de un gimnasio a otro, así que esta sesión no se compara con las demás ni cuenta para tu progreso.</p><button class="btn primary block" id="gaGo">Empezar</button></div>`, { onClose: () => fin(null) });
+    b.querySelector("#gaSame").onclick = () => { fin({ other: false }); closeSheet(); };
+    b.querySelector("#gaOther").onclick = () => { b.querySelector("#gaBox").hidden = false; b.querySelector("#gaName").focus(); };
+    b.querySelector("#gaGo").onclick = () => { fin({ other: true, name: b.querySelector("#gaName").value.trim() }); closeSheet(); };
+  });
+}
 // ================================================================ SESIÓN
 let prev = null;
 async function loadSession(id) {
@@ -140,12 +154,15 @@ export async function sessionView(id) {
   document.getElementById("app")?.classList.add("in-session");
   const i = Math.min(S.exIdx || 0, s.exercises.length - 1), ex = s.exercises[i];
   const exNote = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {};
+  if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
+  const lims = limitsFor(S.client, ex.name, S.lib);
   const hasTips = ex.video || ex.notes || ex.alts?.length || exNote.text || exNote.photos?.length;
   return `<header class="ch sess"><a href="#entreno" class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row"><span class="clock" id="clock">${timeSince(s.startedAt)}</span><button class="btn tiny primary" data-a="finishAsk">Terminar</button></span></header>
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
   <div class="card ex ${ex.extra ? "extra" : ""}" style="--exc:${exCol(s.exercises, i)}">
     <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
+    ${lims.map((l) => `<div class="limwarn ${l.mode}">🩹 <b>${l.mode === "evitar" ? "Joacoach te pidió evitar este ejercicio" : "Hazlo con precaución"}</b>${l.title ? ` · ${esc(l.title)}` : ""}${l.notes ? `<br>${esc(l.notes)}` : ""}${l.mode === "evitar" && !ex.extra ? `<br><button class="btn tiny" data-a="sosOpen">Ver reemplazos</button>` : ""}</div>`).join("")}
     <button class="tips" data-a="tips"><span class="ti-ic">${I.play}</span><span><b>Tips de ejecución</b><small>${[ex.video && has("train_videos") ? "Video" : "", ex.notes ? "Indicaciones" : "", "Configuración", ex.alts?.length ? "Reemplazos SOS" : ""].filter(Boolean).join(" · ")}${exNote.text ? " ●" : ""}</small></span>${I.chev}</button>
     ${ex.weekNote || ex.wSug || ex.weekVideo?.url ? `<div class="coachnote">${ex.weekNote ? `<b>Joacoach:</b> ${esc(ex.weekNote)}` : ""}${ex.wSug ? `${ex.weekNote ? "<br>" : ""}<b>Peso sugerido:</b> ${esc(ex.wSug)} kg` : ""}${ex.weekVideo?.url ? `${ex.weekNote || ex.wSug ? "<br>" : ""}<button class="btn tiny" data-a="exCoachVid">🎥 Ver video de Joacoach</button>` : ""}</div>` : ""}
     ${!has("train_targets") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}${pairHint(s.exercises, i)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${ex.tempo || ex.rest ? `<small class="muted">${ex.tempo ? `Tempo ${esc(ex.tempo)} (bajada-pausa-subida-pausa)` : ""}${ex.tempo && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
@@ -155,7 +172,7 @@ export async function sessionView(id) {
     ${has("train_setvideo") ? `<div class="vidrem">🎥 Recuerda mandarle a tu coach el video de tu ejecución por WhatsApp, para asegurarte de que estás cumpliendo con la técnica e intensidad programada.</div>` : ""}
     <div id="sug-${i}">${sugHtml(ex)}</div>
   </div>
-  <div class="row gap pad-x"><button class="btn ghost small grow" data-a="addExtra">${I.plus} Ejercicio extra</button><button class="btn ghost small grow" data-a="sessComment">${I.note} Comentario${s.comment ? " ●" : ""}</button></div>
+  <div class="row gap pad-x"><button class="btn ghost small grow" data-a="addExtra">${I.plus} Ejercicio extra</button><button class="btn ghost small grow" data-a="painOpen">🩹 Me molestó</button><button class="btn ghost small grow" data-a="sessComment">${I.note} Comentario${s.comment ? " ●" : ""}</button></div>
   <div class="sessbar"><button class="btn" data-a="exGo" data-i="${i - 1}" ${i === 0 ? "disabled" : ""}>${I.back} Anterior</button>
     <button class="rest-btn ${S.rest ? (S.rest.fired ? "over" : "running") : ""}" data-a="${S.rest ? "restStop" : "restStart"}">${I.timer}<span id="restT">${S.rest ? fmtRest() : "Descanso " + fmtSec(restSec())}</span></button>
     <button class="btn" data-a="exGo" data-i="${i + 1}" ${i >= s.exercises.length - 1 ? "disabled" : ""}>Siguiente ${I.chev}</button></div>`;
@@ -324,8 +341,9 @@ act("sosOpen", () => {
   const line = (name, extra, attrs) => `<div class="li row between"><span><b>${esc(name)}</b>${extra ? `<br><small class="muted">${extra}</small>` : ""}</span><button class="btn tiny primary" ${attrs}>${ex.replaced && ex.name === name ? "Usando" : "Usar"}</button></div>`;
   sheet("Reemplazo SOS", `<p class="muted small">Solo para hoy, si <b>${esc(ex.replaced ? ex.replacedFrom : ex.name)}</b> está ocupado o no está disponible. Tu rutina no cambia: la próxima vez vuelve el original con lo que hiciste la última vez que lo hiciste.</p>
   ${ex.replaced ? `<button class="btn block mt" data-a="sosBack">↩ Volver a ${esc(ex.replacedFrom)}</button>` : ""}
-  ${(ex.alts || []).length ? `<div class="card-t mt">Reemplazos de tu coach</div>${ex.alts.map((a, k) => line(a.name, a.video ? `<a target="_blank" href="${esc(a.video)}">Ver video</a>` : "", `data-a="useAlt" data-k="${k}"`)).join("")}` : ""}
-  ${used.length ? `<div class="card-t mt">Reemplazos que ya usaste</div>${used.map((u) => line(u.name, "Última vez: " + fmtDate(u.date), `data-a="useAltName" data-n="${esc(u.name)}"`)).join("")}` : ""}
+  ${(() => { const L = (n) => limitsFor(S.client, n, S.lib || []); const ok = (ex.alts || []).map((a, k) => ({ a, k, l: L(a.name) })).filter((o) => !o.l.some((l) => l.mode === "evitar"));
+    return ok.length ? `<div class="card-t mt">Reemplazos de tu coach</div>${ok.map(({ a, k, l }) => line(a.name, [a.video ? `<a target="_blank" href="${esc(a.video)}">Ver video</a>` : "", l.length ? "🩹 Con precaución" : ""].filter(Boolean).join(" · "), `data-a="useAlt" data-k="${k}"`)).join("")}` : ""; })()}
+  ${used.length ? `<div class="card-t mt">Reemplazos que ya usaste</div>${used.filter((u) => !limitsFor(S.client, u.name, S.lib || []).some((l) => l.mode === "evitar")).map((u) => line(u.name, "Última vez: " + fmtDate(u.date), `data-a="useAltName" data-n="${esc(u.name)}"`)).join("")}` : ""}
   <div class="card-t mt">Otro ejercicio</div><div class="row gap"><input id="sosN" placeholder="Ej: Curl con apoyo en tríceps"><button class="btn primary" data-a="useAltFree">Usar</button></div>
   <p class="muted small">Elige uno del mismo patrón de movimiento. Tu coach verá que lo reemplazaste.</p>`);
 });
@@ -340,6 +358,21 @@ act("exCoachVid", () => { const v = cur().weekVideo; if (!v?.url) return; const 
 act("useAlt", (el) => doReplace(cur().alts[+el.dataset.k]));
 act("useAltName", (el) => doReplace({ name: el.dataset.n }));
 act("useAltFree", () => { const n = $("#sosN").value.trim(); if (!n) return toast("Escribe el nombre del ejercicio"); doReplace({ name: n }); });
+// v1.69: "Este ejercicio me molestó" → le llega al coach (campana y Entrenamiento → Lesiones y limitaciones)
+act("painOpen", () => {
+  const ex = cur();
+  sheet("¿Te molestó " + ex.name + "?", `<p class="muted small">Le avisaremos a Joacoach para que ajuste tu rutina. Si es un dolor fuerte, detén el ejercicio.</p>
+  <label>¿Cuánto?</label><div class="chips" id="painLv">${[["leve", "Leve"], ["moderada", "Moderada"], ["fuerte", "Fuerte"]].map(([v, t]) => `<button class="chip" data-a="painLv" data-v="${v}">${t}</button>`).join("")}</div>
+  <label>¿Dónde y en qué parte del movimiento?<textarea id="painN" rows="2" placeholder="Ej: hombro derecho al bajar"></textarea></label>
+  <button class="btn primary block" data-a="painSend">Avisar a Joacoach</button>`);
+});
+act("painLv", (el) => { $$("#painLv .chip").forEach((b) => b.classList.toggle("on", b === el)); $("#painLv").dataset.v = el.dataset.v; });
+act("painSend", async () => {
+  const ex = cur(), level = $("#painLv").dataset.v || "", note = $("#painN").value.trim();
+  if (!level) return toast("Elige cuánto te molestó");
+  if (!S.preview) await db.set(`${P()}/pains/${uid()}`, { exName: ex.name, exId: ex.exId || "", sessionId: S.session.id, date: S.session.date || ymd(), level, note, at: Date.now(), seen: false });
+  closeSheet(); toast("Listo, Joacoach ya sabe 🙏");
+});
 act("sosBack", () => {
   const ex = cur(), o = ex.orig || { name: ex.replacedFrom };
   ex.name = o.name; ex.video = o.video ?? ex.video; ex.notes = o.notes ?? ex.notes; ex.replaced = false; delete ex.replacedFrom; delete ex.orig;
