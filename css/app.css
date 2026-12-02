@@ -1015,3 +1015,8 @@ input, select, textarea { border-radius: 12px; }
 /* fecha bajo la tira de días más visible */
 .strip-sub span { color: var(--txt) !important; opacity: .92; font-weight: 600; }
 .mst > .row > span:last-child { white-space: nowrap; }
+/* v1.72.5: inicio más compacto e íconos en los anillos */
+.ringtile { justify-content: flex-start; } .ringtile .ringv { margin: 8px auto 6px; } .ringtile .foot { margin-top: auto; padding-top: 6px; }
+.ringtile .ringin b { font-size: 18px; } .ringin .rico { display: block; line-height: 0; margin: 0 auto 1px; } .ringin .rico .ic { width: 14px; height: 14px; }
+.rico.b { color: var(--b); } .rico.g { color: var(--g); } .rico.r { color: var(--acc); }
+.mactile .mstack { justify-content: center; gap: 12px; } .mst > .row { font-size: 11.5px; margin-bottom: 4px; } .mst b { font-size: 14px; } .mst small { font-size: 10.5px; } .mst .minibar { height: 6px; }

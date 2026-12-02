@@ -112,7 +112,7 @@ async function home() {
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
   ${date === today && c.paused ? `<div class="card"><div class="card-t">⏸ Asesoría en pausa</div><p class="small">Tu coach dejó tu asesoría en pausa${c.paused.note ? ` (${esc(c.paused.note)})` : ""}. Puedes seguir registrando si quieres; no se te pedirá check-in.</p></div>` : ""}
   ${date === today ? await annCards() : ""}
-  ${date === today && has("home_kcal") ? await streakCard(hasFood(day)) : ""}
+  ${date === today && has("home_kcal") ? await streakCard(anyLog(day, date, new Set(sessions.filter((x) => x.status === "fin").map((x) => x.date)))) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
   ${date === today ? await newGuidesCard() : ""}
@@ -122,11 +122,11 @@ async function home() {
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
   ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach respondió tu check-in · Semana ${+freshFb(c).week.slice(1)}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
   <div class="grid2">
-    ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { size: 96, stroke: 9, over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
+    ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<i class="rico r">${I.fire}</i><b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { size: 86, stroke: 8, over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
     <a class="card tile mactile" href="#comida"><div class="card-t">${I.macros}Macros</div>
       <div class="mstack">${[["CHO", tot.cho, c.cho, "y"], ["Lípidos", tot.fat, c.fat, "b"], ["Proteína", tot.prot, c.prot, "g"]].map(([l, v, g, cl]) => `<div class="mst ${cl}"><div class="row between"><span>${l}</span><span><b>${r0(v)}</b><small>/${g || "–"} g</small>${g && v >= g * 0.95 ? ' <i class="ok">✓</i>' : ""}</span></div>${mini(v, g, cl)}</div>`).join("")}</div></a>` : ""}
-    ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<b>${r1(water / 1000)}</b><small>litros</small>`, { size: 96, stroke: 9, color: "var(--b)" })}<div class="muted small center">meta ${r1(waterGoal / 1000)} L</div><div class="foot">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</div></a>` : ""}
-    ${has("home_steps") ? `<div class="card tile ringtile" data-a="stepsEdit"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>pasos</small>`, { size: 96, stroke: 9, color: "var(--g)" })}<div class="muted small center">meta ${(c.steps || 8000).toLocaleString("es-CL")}${day.steps ? ` · ${Math.round((day.steps / (c.steps || 8000)) * 100)} %` : ""}</div></div>` : ""}
+    ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<i class="rico b">${I.drop}</i><b>${r1(water / 1000)}</b><small>de ${r1(waterGoal / 1000)} L</small>`, { size: 86, stroke: 8, color: "var(--b)" })}<div class="foot">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</div></a>` : ""}
+    ${has("home_steps") ? `<div class="card tile ringtile" data-a="stepsEdit"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<i class="rico g">${I.steps}</i><b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>de ${((c.steps || 8000) / 1000).toLocaleString("es-CL")} mil</small>`, { size: 86, stroke: 8, color: "var(--g)" })}<div class="foot"><button class="btn tiny">${day.steps ? `✎ ${Math.round((day.steps / (c.steps || 8000)) * 100)} % de tu meta` : "＋ Anotar pasos"}</button></div></div>` : ""}
     ${has("home_sleep") ? `<a class="card tile" href="#sueno"><div class="card-t">${I.moon}Sueño</div><div class="big" style="color:${sl != null ? sleepColor(sl) : "inherit"}">${sl != null ? fmtH(sl) : "—"}</div><div class="muted small">${day.sleep?.quality ? "Calidad " + day.sleep.quality + "/5" : "Registrar"} · meta ${c.sleep || 8} h</div></a>` : ""}
     ${has("home_weight") ? `<a class="card tile" href="#peso"><div class="card-t">${I.scale}Peso</div><div class="big">${day.weight ? r1(day.weight) + " <small>kg</small>" : "—"}</div><div class="muted small">${day.weight ? [day.weightFast === false ? "Sin ayuno" : "Ayunas ✓", day.weightBath === false ? "sin baño" : day.weightBath ? "baño ✓" : ""].filter(Boolean).join(" · ") : "En ayunas"}</div></a>` : ""}
     ${has("home_cardio") ? `<div class="card tile"><div class="card-t">${I.run}Cardio <span class="badge ${Object.keys(cardioDone).length >= (c.cardio?.perWeek || 0) && c.cardio?.perWeek ? "g" : ""}">${Object.keys(cardioDone).length}/${c.cardio?.perWeek || 0}</span></div>
@@ -1313,14 +1313,18 @@ async function annCards() {
 act("annClose", (el) => { LS.set("ima-ann-" + el.dataset.id, 1); el.closest(".annc")?.remove(); });
 // ---------- Racha de días registrando comida (v1.64, pedido de Joaquín): "🔥 N días seguidos" en el inicio, "mantén tu racha" si hoy
 // aún no anota, y celebración (una vez, con confeti) cada vez que completa otra semana seguida registrando (7, 14, 21…).
-export function streakOf(days, today = ymd()) {
-  let n = 0, d = hasFood(days[today]) ? today : addDays(today, -1);
-  while (hasFood(days[d])) { n++; d = addDays(d, -1); }
-  let best = 0, run = 0; for (const k of Object.keys(days).sort()) { run = hasFood(days[k]) && (run === 0 || hasFood(days[addDays(k, -1)])) ? run + 1 : hasFood(days[k]) ? 1 : 0; best = Math.max(best, run); }
+// v1.72.5 (Joaquín): la racha cuenta cualquier registro del día (comida, peso, agua, pasos, sueño, cardio, digestión o entrenamiento), no solo comida.
+// trained = Set de fechas con entrenamiento terminado.
+const anyLog = (d, k, trained) => !!(hasFood(d) || d?.weight || (d?.water || []).length || d?.steps || d?.sleep?.bed || (d?.cardio || []).length || d?.depos != null || trained?.has(k));
+export function streakOf(days, today = ymd(), trained = null) {
+  const has = (k) => anyLog(days[k], k, trained);
+  let n = 0, d = has(today) ? today : addDays(today, -1);
+  while (has(d)) { n++; d = addDays(d, -1); }
+  let best = 0, run = 0, prev = null; for (const k of [...new Set([...Object.keys(days), ...(trained || [])])].sort()) { run = has(k) ? (prev && prev === addDays(k, -1) && run ? run + 1 : 1) : 0; prev = has(k) ? k : null; best = Math.max(best, run); }
   return { n, best: Math.max(best, n) };
 }
 async function streakCard(todayDone) {
-  const today = ymd(), days = await getDays(appStart(S.client) || addDays(today, -400), today), { n, best } = streakOf(days, today);
+  const today = ymd(), days = await getDays(appStart(S.client) || addDays(today, -400), today), trained = new Set((await getSessions(S.cid)).filter((x) => x.status === "fin").map((x) => x.date)), { n, best } = streakOf(days, today, trained);
   const wk = Math.floor(n / 7), key = `ima-streak-${S.cid}-${wk}`;
   if (wk >= 1 && n % 7 === 0 && todayDone && !S.preview && !LS.get(key)) { LS.set(key, 1); setTimeout(() => streakParty(wk), 700); }
   if (!n) return best >= 3 ? `<div class="streak off">🔥 <span>Empieza una racha nueva: anota lo que comas hoy <small class="muted">· tu mejor racha: ${best} días</small></span></div>` : "";
