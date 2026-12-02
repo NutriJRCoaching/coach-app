@@ -915,3 +915,4 @@ body.rec-on .sheet-bg { z-index: 500; } /* confirmaciones encima del grabador (v
 .blkcard { gap: 8px; }
 .supps .supck { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line, #2a2a2e); font-size: 14px; } .supps .supck:first-of-type { border-top: 0; } .supps .supck.on b { text-decoration: line-through; opacity: .6; }
 .ateall { margin-left: auto; }
+.lv.me { background: var(--acc); box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
