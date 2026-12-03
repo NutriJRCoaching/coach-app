@@ -9,6 +9,7 @@ import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, 
 import { I } from "./icons.js";
 import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
+import { reviewWeek, reviewHtml } from "./ownroutine.js";
 
 const P = () => "clients/" + S.cid;
 const head = (t, back, right = "") => `<header class="ch">${back ? `<a href="#${back}" class="icon-btn">${I.back}</a>` : "<span></span>"}<h2>${esc(t)}</h2><span class="right">${right}</span></header>`;
@@ -55,7 +56,8 @@ export async function trainView() {
     : `<div class="slot ${s.status}">${day(s.date)}<span class="grow"><b>${esc(s.name)}</b>${s.status !== "hecho" && modded.has(s.rid) ? '<span class="badge r adj">Ajustada</span>' : ""}<span class="badge ${s.status}${s.rot && s.status === "proximo" ? " sugd" : ""}">${s.extra && s.status !== "hecho" ? "Opcional" : s.rot && s.status === "proximo" ? (s.sug ? "Sugerido" : "Para completar") : STATUS[s.status]}</span></span>
       ${s.status === "hecho" ? `<a class="btn tiny" href="#resumen/${s.session.id}">Ver</a>` : `<span class="row gap"><button class="btn tiny ghost" data-a="viewRoutine" data-r="${s.rid}">Ver</button><button class="btn tiny ${s.status === "hoy" || s.status === "atrasado" ? "primary" : ""}" data-a="startRoutine" data-r="${s.rid}">Empezar</button></span>`}</div>`).join("")}</div>
   ${has("train_self")
-    ? `<div class="card"><div class="card-t">Mis rutinas</div><p class="muted small">Tu asesoría es de nutrición: tú diseñas tus rutinas con los ejercicios de la biblioteca y sus tips. Elige qué días toca cada una y registra tus entrenamientos aquí.</p>
+    ? `<div class="card"><div class="card-t">Mis rutinas</div><p class="muted small">Tu asesoría es de nutrición: tú diseñas tus rutinas. Crea tus ejercicios, elige qué días toca cada rutina y registra tus pesos aquí.</p>
+      <button class="btn ghost small block" data-a="ownGuide">📘 Cómo diseñar tu entrenamiento</button>${reviewHtml(reviewWeek(routines))}
       ${routines.map((r) => `<div class="li row between"><span><b>${esc(r.name)}</b><small class="muted"> · ${r.exercises?.length || 0} ejercicios${(r.days || []).length ? " · " + r.days.map((d) => D3[d]).join(", ") : ""}</small></span><span class="row gap"><button class="btn tiny ghost" data-a="myRoutine" data-r="${r.id}">Editar</button><button class="btn tiny" data-a="startRoutine" data-r="${r.id}">Empezar</button></span></div>`).join("") || `<p class="muted small">Aún no tienes rutinas.</p>`}
       <button class="btn primary block mt" data-a="myRoutine">${I.plus} Crear rutina</button></div>`
     : `<div class="card"><div class="card-t">Todas tus rutinas</div>${routines.map((r) => `<div class="li row between"><span><b>${esc(r.name)}</b><small class="muted"> · ${r.exercises?.length || 0} ejercicios${routineMods(r, plan.week.key, sessions).list.length ? ' · <span class="red">modificada</span>' : ""}</small></span><span class="row gap"><button class="btn tiny ghost" data-a="viewRoutine" data-r="${r.id}">Ver</button><button class="btn tiny" data-a="startRoutine" data-r="${r.id}">Empezar</button></span></div>`).join("") || `<p class="muted small">Tu coach aún no carga tus rutinas.</p>`}</div>`}${monthTrainCard(sessions)}`;
@@ -84,39 +86,7 @@ function rotCard(plan, today) {
     <p class="small muted mt">${R.everyOther ? `Alternas tus rutinas en orden: te toca la contraria de la última que hiciste. Tu objetivo es entrenar <b>al menos ${plan.total} veces por semana</b>, idealmente día por medio. Puedes hacer más: los días marcados “Opcional” también sirven. Si te saltas un día, la sugerencia se corre sola.` : `Alternas tus rutinas en orden: te toca la contraria de la última que hiciste. ${plan.total} por semana${sugDays ? `, idealmente ${sugDays}` : ""}, con al menos ${gap} día${gap > 1 ? "s" : ""} de descanso entre entrenamientos. Si te saltas un día, los que quedan se corren solos.`}</p>
     ${plan.missing ? `<p class="small red">Te ${plan.missing > 1 ? "faltan" : "falta"} ${plan.missing} entrenamiento${plan.missing > 1 ? "s" : ""} y ya no alcanzan los días con descanso entremedio. Habla con tu coach.</p>` : ""}</div>`;
 }
-// ---------- Solo nutrición: el cliente arma sus propias rutinas
-let MR = null;
-act("myRoutine", async (el) => {
-  const r = el.dataset.r ? (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r) : null;
-  MR = r ? JSON.parse(JSON.stringify(r)) : { id: uid(), name: "", days: [], exercises: [], own: true, isNew: true };
-  openMR();
-});
-async function openMR() {
-  const lib = (await db.get("library/exercises"))?.items || [];
-  sheet(MR.isNew ? "Nueva rutina" : "Editar rutina", `<label>Nombre<input id="mrN" value="${esc(MR.name)}" placeholder="Ej: Tren inferior"></label>
-  <div class="small muted">¿Qué días la haces?</div><div class="row gap wrap mt">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${MR.days.includes(d) ? "on" : ""}" data-a="mrDay" data-d="${d}">${D3[d]}</button>`).join("")}</div>
-  <div class="card-t mt">Ejercicios</div>
-  ${MR.exercises.map((e, k) => `<div class="row gap mrx"><b>${k + 1}</b><span class="grow">${esc(e.name)}</span><span class="stepper-s"><button data-a="mrSets" data-k="${k}" data-n="-1">−</button><b>${e.sets.length}</b><button data-a="mrSets" data-k="${k}" data-n="1">+</button></span><small class="muted">series</small><button class="icon-btn" data-a="mrDel" data-k="${k}">✕</button></div>`).join("") || `<p class="muted small">Agrega ejercicios desde la biblioteca.</p>`}
-  <div class="row gap mt"><input id="mrE" list="mrLib" placeholder="Buscar ejercicio…"><button class="btn" data-a="mrAdd">Agregar</button></div>
-  <datalist id="mrLib">${lib.map((e) => `<option value="${esc(e.name)}">`).join("")}</datalist>
-  <button class="btn primary big" data-a="mrSave">Guardar rutina</button>${MR.isNew ? "" : `<button class="btn ghost block red" data-a="mrRemove">Eliminar rutina</button>`}`);
-}
-const mrName = () => { const n = $("#mrN"); if (n) MR.name = n.value; };
-act("mrDay", (el) => { mrName(); const d = +el.dataset.d; MR.days = MR.days.includes(d) ? MR.days.filter((x) => x !== d) : [...MR.days, d]; openMR(); });
-act("mrSets", (el) => { mrName(); const e = MR.exercises[+el.dataset.k]; const n = Math.max(1, Math.min(8, e.sets.length + +el.dataset.n)); e.sets = Array.from({ length: n }, () => ({ reps: "", rir: "" })); openMR(); });
-act("mrDel", (el) => { mrName(); MR.exercises.splice(+el.dataset.k, 1); openMR(); });
-act("mrAdd", async () => {
-  mrName(); const name = $("#mrE").value.trim(); if (!name) return;
-  const l = ((await db.get("library/exercises"))?.items || []).find((x) => x.name.toLowerCase() === name.toLowerCase());
-  MR.exercises.push({ id: l?.id || "x-" + uid(), name: l?.name || name, sets: [{ reps: "", rir: "" }, { reps: "", rir: "" }], notes: l?.tips || "", alts: (l?.alts || []).map((a) => ({ name: a.name })), inc: l?.inc || 2.5 });
-  openMR();
-});
-act("mrSave", async () => {
-  mrName(); if (!MR.name.trim()) return toast("Ponle un nombre a la rutina"); if (!MR.exercises.length) return toast("Agrega al menos un ejercicio");
-  const { id, isNew, ...data } = MR; await db.set(`${P()}/routines/${id}`, { ...data, name: MR.name.trim(), own: true, updatedAt: Date.now() }, false);
-  closeSheet(); toast("Rutina guardada ✓"); refresh();
-});
-act("mrRemove", async () => { if (!(await confirmBox("¿Eliminar esta rutina? Tus entrenamientos ya registrados se mantienen."))) return; await db.del(`${P()}/routines/${MR.id}`); closeSheet(); refresh(); });
+// ---------- Solo nutrición: el cliente arma sus propias rutinas → js/ownroutine.js (v1.74.0)
 // Biserie (v1.65): e.pair = se hace seguido con el siguiente; el descanso va después de los dos
 const pairTag = (L, k) => (L[k]?.pair && L[k + 1] ? ` <span class="badge pair">Biserie con ${esc(L[k + 1].name)}</span>` : k && L[k - 1]?.pair ? ` <span class="badge pair">Biserie con ${esc(L[k - 1].name)}</span>` : "");
 const pairHint = (L, k) => (L[k]?.pair && L[k + 1] ? `<div class="pairhint">Biserie: haz esta serie y pasa directo a <b>${esc(L[k + 1].name)}</b>, sin descanso. Descansa después de los dos.</div>` : k && L[k - 1]?.pair ? `<div class="pairhint">Biserie con <b>${esc(L[k - 1].name)}</b>: ahora sí descansa antes de la siguiente ronda.</div>` : "");
@@ -186,11 +156,11 @@ export async function sessionView(id) {
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
   <div class="card ex ${ex.extra ? "extra" : ""}" style="--exc:${exCol(s.exercises, i)}">
-    <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈</button><button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
+    <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.alt ? ' <span class="badge b">Alternado</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈</button>${has("train_self") ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
     ${lims.map((l) => `<div class="limwarn ${l.mode}">🩹 <b>${l.mode === "evitar" ? "Joacoach te pidió evitar este ejercicio" : "Hazlo con precaución"}</b>${l.title ? ` · ${esc(l.title)}` : ""}${l.notes ? `<br>${esc(l.notes)}` : ""}${l.mode === "evitar" && !ex.extra ? `<br><button class="btn tiny" data-a="sosOpen">Ver reemplazos</button>` : ""}</div>`).join("")}
     <button class="tips" data-a="tips"><span class="ti-ic">${I.play}</span><span><b>Tips de ejecución</b><small>${[ex.video && has("train_videos") ? "Video" : "", ex.notes ? "Indicaciones" : "", "Configuración", ex.alts?.length ? "Reemplazos SOS" : ""].filter(Boolean).join(" · ")}${exNote.text ? " ●" : ""}</small></span>${I.chev}</button>
     ${ex.weekNote || ex.wSug || ex.weekVideo?.url ? `<div class="coachnote">${ex.weekNote ? `<b>Joacoach:</b> ${esc(ex.weekNote)}` : ""}${ex.wSug ? `${ex.weekNote ? "<br>" : ""}<b>Peso sugerido:</b> ${esc(ex.wSug)} kg` : ""}${ex.weekVideo?.url ? `${ex.weekNote || ex.wSug ? "<br>" : ""}<button class="btn tiny" data-a="exCoachVid">🎥 Ver video de Joacoach</button>` : ""}</div>` : ""}
-    ${!has("train_targets") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}${pairHint(s.exercises, i)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${ex.tempo || ex.rest ? `<small class="muted">${ex.tempo ? `Tempo ${esc(ex.tempo)} (bajada-pausa-subida-pausa)` : ""}${ex.tempo && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
+    ${!has("train_targets") && !has("train_self") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}${pairHint(s.exercises, i)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${ex.tempo || ex.rest ? `<small class="muted">${ex.tempo ? `Tempo ${esc(ex.tempo)} (bajada-pausa-subida-pausa)` : ""}${ex.tempo && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
     <div class="sets"><div class="sh"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>RIR</span>${has("train_tech") ? "<span>Técnica</span>" : ""}</div>
     ${ex.sets.map((st, j) => setRow(ex, i, j)).join("")}</div>
     <div class="row gap"><button class="btn tiny" data-a="addSet">${I.plus} Serie</button>${ex.extra ? "" : `<button class="btn tiny ghost" data-a="warmOpen">Aproximación</button>`}${ex.sets.length > (ex.target.length || 0) ? `<button class="btn tiny ghost" data-a="delSet">Quitar serie</button>` : ""}<span class="grow"></span>${has("train_tech") ? '<span class="muted small">Técnica vs. semana pasada</span>' : ""}</div>
@@ -349,7 +319,7 @@ act("tips", async () => {
   ${!has("train_videos") ? "" : `<div class="card-t mt">${I.play}Ejecución</div>
   ${e ? `<div class="video"><iframe src="${e}" allowfullscreen></iframe></div>` : ex.video ? `<a class="btn primary block" target="_blank" href="${esc(ex.video)}">${I.play} Ver video</a>` : `<p class="muted small">Tu coach aún no carga el video de este ejercicio.</p>`}`}
   <div class="card-t mt">Tips de ejecución</div>
-  ${tips.length ? `<ul class="tiplist">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="muted small">Tu coach aún no carga los tips de este ejercicio.</p>`}
+  ${tips.length ? `<ul class="tiplist">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="muted small">${has("train_self") ? "Aún no anotas tips para este ejercicio: agrégalos editando tu rutina." : "Tu coach aún no carga los tips de este ejercicio."}</p>`}
   ${ex.alts?.length ? `<div class="card-t mt">${I.swap}Reemplazos SOS</div><p class="muted small">Si la máquina está ocupada o no está disponible (mismo patrón de movimiento):</p>
   ${ex.alts.map((a, k) => `<div class="li row between"><b>${esc(a.name)}</b><span class="row gap">${a.video ? `<a class="btn tiny" target="_blank" href="${esc(a.video)}">Video</a>` : ""}<button class="btn tiny primary" data-a="useAlt" data-k="${k}">Usar</button></span></div>`).join("")}` : ""}`);
 });

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-dic-2026, versión **1.73.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.74.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -786,6 +786,18 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.74.0 (3-dic) — Solo nutrición: rutinas propias rehechas, Mis alimentos y racha nueva (pedidos de Joaquín)
+- **Racha**: el estado sin racha ya no usa la tarjeta antigua (`.streak.off`): sale la tarjeta nueva `.streakc` con 0 ("Empieza tu racha" / "Empieza una racha nueva", mejor racha). La racha ya no depende de `home_kcal`: sale en los 3 servicios.
+- **Comida**: se quitó la pestaña "🎤 Por voz" (voice.js sigue, solo se usa `medidaInfo`); se quitó la tarjeta de agua (está en el inicio); "📋 Ver mi plan de alimentación" pasó arriba, bajo los macros (`.planbtn`, solo si el servicio tiene plan o guía de macros).
+- **Crear → "Mis alimentos"** (`FS.cmode = "mine"` / `"edit"`): lista los alimentos propios (creados, escaneados, suplementos y preparaciones caseras; `mineList`) para corregirlos (`editFoodHtml`, `mineSave`) o borrarlos (`mineDel`). Al guardar, si ese alimento ya está anotado en los últimos 30 días (`it.fid === id`), pregunta si corregir también esos registros. Si tiene código de barras, actualiza `barcodes/`. OJO: `confirmBox` cierra la hoja de Agregar alimento → después se reabre con `openFoodSheet()` (leer los campos ANTES del confirm).
+- Lo de "Plan del 17/11 con progresión de hábitos 6 semanas…" que se ve en Mi plan es el texto de **indicaciones del plan** de la ficha (Plan alimentación → "PDF e indicaciones del plan"): se borra desde el panel, no es código.
+- **Rutinas propias (solo nutrición)** → js/ownroutine.js (reemplaza el editor viejo de train.js): sin biblioteca ni tips del coach. Editor a pantalla completa: nombre, días, ejercicios con ▲▼ para ordenar. Cada ejercicio: grupo muscular (`e.cat`: pecho, espalda, hombro, biceps, triceps, cuadriceps, isquios, gluteo, aductores, pantorrilla, core, antebrazo — `MG`), nombre (chips con ejercicios típicos y variantes por grupo, `EX_SUGG`, guiados por el Menú de ejercicios de Joaquín; o escrito a mano), unilateral (`e.uni`, en la sesión anota Izq/Der) y alternado (`e.alt`, badge en la sesión), series, rango de reps (`sets[].reps` "6-8") y cercanía al fallo (`sets[].rir` 3/2/1/0/F), tips propios (`e.notes`) y foto de la máquina (va a `exnotes/{exId}.photos`, la misma "Configuración" que ve al entrenar).
+- **Revisión de la semana** (`reviewWeek` + `reviewHtml`, en el editor y en "Mis rutinas"): verde/amarillo para días por semana, cada grupo 2–3×/semana (obligatorios: pecho, espalda, hombro, bíceps, tríceps, cuádriceps, isquios, glúteo; los demás solo si se usan), mismo grupo dos días seguidos, 2–4 series por grupo por rutina, reps entre 4 y 12, ejercicios sin grupo.
+- **Guía "📘 Cómo diseñar tu entrenamiento"** (`guideHtml`, acción `ownGuide`): los puntos de Joaquín (días mínimos, 2–3×/semana, no dos días seguidos, prioridades primero, 2–4 series, 4–12 reps y rango acotado, estandarizar técnica/orden/tempo, cercanía al fallo y qué es el fallo, registrar pesos).
+- Sesión con `train_self`: se ven los objetivos de cada serie (aunque `train_targets` esté apagado), sin botón Reemplazos SOS; si no hay tips: "agrégalos editando tu rutina".
+- Idea de Joaquín a futuro (no hecha): **programas básicos** (foco glúteo, foco brazos…) para vender dentro de la app, más baratos para quienes tienen plan nutricional.
+- Probado en modo demo (Chrome headless con rutas de Playwright, sin servidor): racha, comida, crear/editar alimento con corrección de registros, editor de rutina, revisión semanal, sesión unilateral y guía, sin errores.
 
 ## Ideas de tracked.gg por servicio (2-dic, esperando que Joaquín elija)
 Propuestas en el chat del 1-2 dic. OJO: "récords personales" ya existe (v1.64) y hambre/energía ya están en el check-in semanal (preguntas `hambre`, `saciedad`, `enerSes`, `enerFuera`).
