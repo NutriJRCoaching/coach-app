@@ -113,7 +113,7 @@ async function home() {
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
   ${date === today && c.paused ? `<div class="card"><div class="card-t">⏸ Asesoría en pausa</div><p class="small">Tu coach dejó tu asesoría en pausa${c.paused.note ? ` (${esc(c.paused.note)})` : ""}. Puedes seguir registrando si quieres; no se te pedirá check-in.</p></div>` : ""}
   ${date === today ? await annCards() : ""}
-  ${date === today && has("home_kcal") ? await streakCard(anyLog(day, date, new Set(sessions.filter((x) => x.status === "fin").map((x) => x.date)))) : ""}
+  ${date === today ? await streakCard(anyLog(day, date, new Set(sessions.filter((x) => x.status === "fin").map((x) => x.date)))) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
   ${date === today ? await newGuidesCard() : ""}
@@ -254,6 +254,7 @@ async function food() {
   return `${head("Alimentación")}${dayStrip()}
   <div class="card sticky-macros macrohead">${ring(c.kcal ? tot.kcal / c.kcal : 0, `<b>${r0(tot.kcal).toLocaleString("es-CL")}</b><small>de ${(c.kcal || 0).toLocaleString("es-CL")} kcal</small>`, { size: 96, stroke: 9, over: c.kcal && tot.kcal > c.kcal * 1.05 })}
     <div class="mbars">${[["CHO", tot.cho, c.cho, "c-c"], ["Lípidos", tot.fat, c.fat, "c-l"], ["Proteína", tot.prot, c.prot, "c-p"]].map(([l, v, g, cl]) => `<div class="mb ${cl}"><div class="row between"><span>${l}</span><span><b>${r0(v)}</b>/${g || "–"} g</span></div><div class="bar-o"><div class="bar-i" style="width:${g ? Math.min(100, (v / g) * 100) : 0}%"></div></div><small class="muted">${g ? (v >= g * 0.95 ? (v > g * 1.1 ? `${r0(v - g)} g sobre la meta` : "✓ cumplido") : `te quedan ${r0(g - v)} g`) : ""}</small></div>`).join("")}</div></div>
+  ${has("plan_pdf") || has("plan_menus") || has("plan_pauta") || has("macro_guide") ? `<a class="btn block planbtn" href="#plan">📋 Ver mi plan de alimentación</a>` : ""}
   ${mealList(day).map((m) => {
     const items = day.meals?.[m] || [], mt = items.reduce((t, it) => { const x = itemMacros(it); for (const k in t) t[k] += x[k]; return t; }, { kcal: 0, cho: 0, fat: 0, prot: 0 });
     const ph = photos.filter((p) => p.meal === m);
@@ -267,8 +268,7 @@ async function food() {
   }).join("")}
   ${!hasFood(day) && S.date >= addDays(ymd(), -1) ? `<button class="btn block ghost" data-a="dayCopy">⧉ Copiar todo lo que comí ayer</button>` : ""}
   <button class="btn block ghost addmeal" data-a="addMeal">${I.plus} Agregar otra comida</button>
-  <a class="card row between" href="#agua"><span><b>Agua</b> <span class="muted small">${r1(water / 1000)} / ${r1((c.water || 2500) / 1000)} L</span></span><span class="row gap">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</span></a>
-  <a class="btn big block" href="#plan">Ver mi plan de alimentación</a>`;
+`;
 }
 
 // v1.69: repetir el día anterior completo (para quienes comen casi igual todos los días). Solo en un día sin comida registrada.
@@ -338,7 +338,7 @@ act("delPhoto", async (el) => { if (!(await confirmBox("¿Eliminar foto?"))) ret
 const BARCODE = `<svg viewBox="0 0 26 20" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="2" height="16"/><rect x="5" y="2" width="1" height="16"/><rect x="8" y="2" width="3" height="16"/><rect x="13" y="2" width="1" height="16"/><rect x="16" y="2" width="2" height="16"/><rect x="20" y="2" width="1" height="16"/><rect x="23" y="2" width="2" height="16"/></svg>`;
 // Agregar alimento: pantalla completa, buscador siempre arriba (así lo que aparece no queda tapado por el teclado)
 let FS = { meal: "", tab: "frec", q: "", sel: null, results: [] };
-const FTABS = [["frec", "Frecuentes"], ["recetas", "⭐ Mis comidas"], ["fav", "Favoritos"], ["voz", "🎤 Por voz"], ["rapido", "Añadir rápido"], ["supl", "Suplementos"], ["crear", "Crear"]];
+const FTABS = [["frec", "Frecuentes"], ["recetas", "⭐ Mis comidas"], ["fav", "Favoritos"], ["rapido", "Añadir rápido"], ["supl", "Suplementos"], ["crear", "Crear"]];
 act("addFood", (el) => { rescueScanned(); FS = { meal: el.dataset.m, tab: "frec", q: "", sel: null, results: [], planG: 0 }; openFoodSheet(); });
 // Pestaña "Mi plan": atajo a los alimentos de las opciones del plan (solo si el cliente tiene opciones)
 const planMenus = () => (has("plan_menus") && S.client?.menus?.length ? S.client.menus : null);
@@ -385,8 +385,10 @@ async function renderFoodTab() {
     box.innerHTML = `${sup.map((f) => resRow(f)).join("") || `<p class="muted small">Aún no tienes suplementos.</p>`}<button class="btn block" data-a="foodTab" data-t="crear" data-supl="1">＋ Crear suplemento</button>`;
   } else if (FS.tab === "crear") {
     FS.cmode ||= "prod";
-    const seg = `<div class="seg"><button class="${FS.cmode === "prod" ? "on" : ""}" data-a="cMode" data-m="prod">Producto con etiqueta</button><button class="${FS.cmode === "prep" ? "on" : ""}" data-a="cMode" data-m="prep">Preparación casera</button></div>`;
+    const seg = `<div class="seg scroll"><button class="${FS.cmode === "prod" ? "on" : ""}" data-a="cMode" data-m="prod">Producto con etiqueta</button><button class="${FS.cmode === "prep" ? "on" : ""}" data-a="cMode" data-m="prep">Preparación casera</button><button class="${FS.cmode === "mine" ? "on" : ""}" data-a="cMode" data-m="mine">Mis alimentos</button></div>`;
     if (FS.cmode === "prep") { box.innerHTML = seg + prepHtml(); return drawPrep(); }
+    if (FS.cmode === "mine") return (box.innerHTML = seg + mineHtml(custom));
+    if (FS.cmode === "edit") { const f = custom.find((x) => x.id === FS.editId); if (!f) { FS.cmode = "mine"; return renderFoodTab(); } return (box.innerHTML = editFoodHtml(f)); }
     box.innerHTML = seg + `<div class="guide"><b>¿Cuándo usarlo?</b> Para un producto envasado que no aparece al buscar ni al escanear. Copia la tabla nutricional del envase: si viene “por porción”, anota de cuántos gramos es la porción; si no, anota los valores por 100 g. Para algo que cocinas en casa (lentejas, cazuela, queque) usa <b>Preparación casera</b>.</div><label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl">Suplemento</option></select></label>
     <label>Nombre *<input id="nN"></label><label>Marca<input id="nB"></label><div class="row gap"><label class="grow">Código de barras<input id="nCode" inputmode="numeric"></label><button class="btn scanbtn" data-a="scan" data-into="nCode" style="align-self:end">${BARCODE}<span>Escanear</span></button></div>
     <label>Tamaño de la porción (g)<input id="nPor" type="number" inputmode="decimal" placeholder="Ej: 30 (1 scoop)"></label>
@@ -662,6 +664,49 @@ act("createFood", async () => {
   const id = uid(); await db.set(`${P()}/foods/${id}`, food); toast("Creado");
   if (food.code) db.set(BC(food.code), { name, brand: food.brand, code: food.code, portion: food.portion, kcal: food.kcal, cho: food.cho, fat: food.fat, prot: food.prot, by: S.cid, at: Date.now() });
   FS.tab = food.type === "supl" ? "supl" : "frec"; $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
+});
+// ---------- v1.74.0 (Joaquín): "Mis alimentos" en Crear: lista de lo que creó (productos, suplementos, escaneados y preparaciones) para corregirlos o borrarlos
+const mineList = (custom) => custom.filter((f) => f.type !== "receta" && (f.src === "custom" || f.prep)).sort((a, b) => a.name.localeCompare(b.name));
+function mineHtml(custom) {
+  const L = mineList(custom);
+  return L.length ? `<p class="muted small">Toca uno para corregir sus datos o borrarlo.</p>${L.map((f) => `<div class="fi" data-a="mineEdit" data-id="${esc(f.id)}"><span>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ""}<small>${f.prep ? "Preparación casera · " : f.type === "supl" ? "Suplemento · " : ""}${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g</small></span><span class="add">✎</span></div>`).join("")}`
+    : `<p class="muted center pad">Aún no has creado alimentos. Los que crees (o escanees) aparecen aquí para poder corregirlos.</p>`;
+}
+function editFoodHtml(f) {
+  const por = f.portion || null, k = por ? por / 100 : 1, v = (x) => (x == null ? "" : r1(x * k));
+  return `<button class="btn ghost small" data-a="cMode" data-m="mine">‹ Mis alimentos</button><h3>Editar ${f.prep ? "preparación" : "alimento"}</h3>
+  ${f.prep ? `<p class="muted small">Aporte por 100 g de la preparación lista (calculado con tus ingredientes). Corrige si hace falta.</p>` : ""}
+  <label>Nombre *<input id="nN" value="${esc(f.name)}"></label>
+  ${f.prep ? "" : `<label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl" ${f.type === "supl" ? "selected" : ""}>Suplemento</option></select></label><label>Marca<input id="nB" value="${esc(f.brand || "")}"></label>
+  <label>Tamaño de la porción (g)<input id="nPor" type="number" inputmode="decimal" value="${por || ""}" placeholder="Vacío = valores por 100 g"></label>`}
+  <p class="muted small">${f.prep ? "Por 100 g:" : "Aporte por porción indicada (o por 100 g si no indicas porción):"}</p>
+  <div class="grid4"><label>Kcal<input id="nK" type="number" inputmode="decimal" value="${v(f.kcal)}"></label><label>CHO<input id="nC" type="number" inputmode="decimal" value="${v(f.cho)}"></label><label>Lípidos<input id="nF" type="number" inputmode="decimal" value="${v(f.fat)}"></label><label>Proteína<input id="nP" type="number" inputmode="decimal" value="${v(f.prot)}"></label></div>
+  <div class="row gap"><button class="btn danger" data-a="mineDel" data-id="${esc(f.id)}">Borrar</button><button class="btn primary big grow" data-a="mineSave" data-id="${esc(f.id)}">Guardar cambios</button></div>`;
+}
+act("mineEdit", (el) => { FS.cmode = "edit"; FS.editId = el.dataset.id; renderFoodTab(); });
+act("mineSave", async (el) => {
+  const id = el.dataset.id, f0 = await db.get(`${P()}/foods/${id}`); if (!f0) return toast("No se encontró");
+  const name = $("#nN").value.trim(); if (!name) return toast("Falta el nombre");
+  const por = f0.prep ? null : num($("#nPor").value) || null, k = por ? 100 / por : 1;
+  const m = { kcal: (num($("#nK").value) || 0) * k, cho: (num($("#nC").value) || 0) * k, fat: (num($("#nF").value) || 0) * k, prot: (num($("#nP").value) || 0) * k };
+  const km = 4 * m.cho + 9 * m.fat + 4 * m.prot, extra = f0.prep ? {} : { type: $("#nT").value, brand: $("#nB").value, portion: por };
+  if (m.kcal > 40 && Math.abs(m.kcal - km) / m.kcal > 0.2 && !(await confirmBox(`Las calorías no calzan con los macros (suman ${r0(km * (por ? por / 100 : 1))} kcal). Revisa la etiqueta. ¿Guardar igual?`, "Guardar igual"))) return openFoodSheet();
+  const upd = { name, ...m, ...extra };
+  await db.set(`${P()}/foods/${id}`, upd);
+  if (f0.code) db.set(BC(f0.code), { name, code: String(f0.code), brand: upd.brand || "", portion: por, ...m, by: S.cid, at: Date.now() });
+  // Lo ya anotado con este alimento guarda una copia de sus macros: ofrecer corregir también eso (últimos 30 días)
+  const days = await getDays(addDays(ymd(), -30), ymd()), hits = [];
+  for (const [dk, d] of Object.entries(days)) { let n = 0; for (const items of Object.values(d.meals || {})) for (const it of items) if (it.fid === id) n++; if (n) hits.push([dk, n]); }
+  const n = sum(hits, (h) => h[1]);
+  if (n && (await confirmBox(`Ya lo anotaste ${n} ${n === 1 ? "vez" : "veces"} en los últimos 30 días. ¿Corregir también esos registros con los datos nuevos?`, "Corregir"))) {
+    for (const [dk] of hits) { const d = await getDay(dk), meals = {}; for (const [ml, items] of Object.entries(d.meals || {})) meals[ml] = items.map((it) => (it.fid === id ? { ...it, name, ...m } : it)); await setDay(dk, { meals }); }
+    refresh();
+  }
+  toast("Cambios guardados ✓"); FS.cmode = "mine"; $("#fsb") ? renderFoodTab() : openFoodSheet();
+});
+act("mineDel", async (el) => {
+  if (!(await confirmBox("¿Borrar este alimento de tus alimentos? Lo que ya anotaste con él se mantiene.", "Borrar"))) return openFoodSheet();
+  await db.del(`${P()}/foods/${el.dataset.id}`); toast("Borrado"); FS.cmode = "mine"; openFoodSheet();
 });
 act("editItem", async (el) => {
   const m = el.dataset.m, i = +el.dataset.i, d = await getDay(S.date), it = d.meals[m][i];
@@ -1342,7 +1387,10 @@ async function streakCard(todayDone) {
   const today = ymd(), days = await getDays(appStart(S.client) || addDays(today, -400), today), trained = new Set((await getSessions(S.cid)).filter((x) => x.status === "fin").map((x) => x.date)), { n, best } = streakOf(days, today, trained);
   const wk = Math.floor(n / 7), key = `ima-streak-${S.cid}-${wk}`;
   if (wk >= 1 && n % 7 === 0 && todayDone && !S.preview && !LS.get(key)) { LS.set(key, 1); setTimeout(() => streakParty(wk), 700); }
-  if (!n) return best >= 3 ? `<div class="streak off">🔥 <span>Empieza una racha nueva: anota lo que comas hoy <small class="muted">· tu mejor racha: ${best} días</small></span></div>` : "";
+  // v1.74.0 (Joaquín): sin racha también sale la tarjeta nueva (antes quedaba la antigua `.streak.off`)
+  if (!n) return `<a class="streakc warn" href="#comida"><div class="sflame"><span>🔥</span><b>0</b></div>
+  <div class="sbody"><div class="row between"><b>${best ? "Empieza una racha nueva" : "Empieza tu racha"}</b>${best ? `<small class="muted">mejor: ${best}</small>` : ""}</div>
+  <div class="sdots">${Array.from({ length: 7 }, (_, k) => `<i class="${k === 0 ? "now" : ""}"></i>`).join("")}</div><small class="y">Anota algo hoy para empezarla</small></div></a>`;
   // v1.72.3: tarjeta de racha rediseñada (pedido de Joaquín: la anterior "no era estética"): llama con el número, 7 puntos de la semana en curso y la mejor racha
   const inW = n % 7 === 0 && todayDone ? 7 : n % 7, left = 7 - inW;
   const dots = Array.from({ length: 7 }, (_, k) => `<i class="${k < inW ? "on" : k === inW && !todayDone ? "now" : ""}"></i>`).join("");
