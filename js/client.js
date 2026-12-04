@@ -1443,18 +1443,45 @@ export function streakOf(days, today = ymd(), trained = null) {
 async function streakCard(todayDone) {
   const today = ymd(), days = await getDays(appStart(S.client) || addDays(today, -400), today), trained = new Set((await getSessions(S.cid)).filter((x) => x.status === "fin").map((x) => x.date)), { n, best } = streakOf(days, today, trained);
   const wk = Math.floor(n / 7), key = `ima-streak-${S.cid}-${wk}`;
-  if (wk >= 1 && n % 7 === 0 && todayDone && !S.preview && !LS.get(key)) { LS.set(key, 1); setTimeout(() => streakParty(wk), 700); }
+  // v1.78.0 (Joaquín): premio a la constancia — cada 90 días seguidos registrando, una evaluación antropométrica gratis.
+  // Se anota en settings/prize90 { wins: [{ id, date, n, done }] } para que al coach le salga el pendiente de coordinarla.
+  let won = false;
+  if (n >= PRIZE_N && !S.preview) {
+    const last = todayDone ? today : addDays(today, -1), id = `${addDays(last, -(n - 1))}-${Math.floor(n / PRIZE_N)}`;
+    const pz = (await db.get(`${P()}/settings/prize90`).catch(() => null)) || {}, wins = pz.wins || [];
+    if (!wins.some((w) => w.id === id)) { db.set(`${P()}/settings/prize90`, { wins: [...wins, { id, date: today, n: Math.floor(n / PRIZE_N) * PRIZE_N, done: false }] }); won = true; setTimeout(() => prizeParty(n), 700); }
+  }
+  if (!won && wk >= 1 && n % 7 === 0 && todayDone && !S.preview && !LS.get(key)) { LS.set(key, 1); setTimeout(() => streakParty(wk), 700); }
   // v1.74.0 (Joaquín): sin racha también sale la tarjeta nueva (antes quedaba la antigua `.streak.off`)
-  if (!n) return `<a class="streakc warn" href="#comida"><div class="sflame"><span>🔥</span><b>0</b></div>
+  if (!n) return `<a class="streakc warn" data-a="streakInfo" data-n="0" data-best="${best}"><div class="sflame"><span>🔥</span><b>0</b></div>
   <div class="sbody"><div class="row between"><b>${best ? "Empieza una racha nueva" : "Empieza tu racha"}</b>${best ? `<small class="muted">mejor: ${best}</small>` : ""}</div>
   <div class="sdots">${Array.from({ length: 7 }, (_, k) => `<i class="${k === 0 ? "now" : ""}"></i>`).join("")}</div><small class="y">Anota algo hoy para empezarla</small></div></a>`;
   // v1.72.3: tarjeta de racha rediseñada (pedido de Joaquín: la anterior "no era estética"): llama con el número, 7 puntos de la semana en curso y la mejor racha
   const inW = n % 7 === 0 && todayDone ? 7 : n % 7, left = 7 - inW;
   const dots = Array.from({ length: 7 }, (_, k) => `<i class="${k < inW ? "on" : k === inW && !todayDone ? "now" : ""}"></i>`).join("");
   const sub = !todayDone ? "Anota lo de hoy para no cortarla" : inW === 7 ? "¡Semana completa! 🎉" : `${left} día${left === 1 ? "" : "s"} para ${wk ? "otra semana completa" : "tu primera semana completa"}`;
-  return `<a class="streakc ${todayDone ? "" : "warn"}" href="#comida"><div class="sflame"><span>🔥</span><b>${n}</b></div>
+  return `<a class="streakc ${todayDone ? "" : "warn"}" data-a="streakInfo" data-n="${n}" data-best="${best}"><div class="sflame"><span>🔥</span><b>${n}</b></div>
   <div class="sbody"><div class="row between"><b>${n === 1 ? "1 día registrando" : `Racha de ${n} días`}</b>${best > n ? `<small class="muted">mejor: ${best}</small>` : n >= 3 ? `<small class="g">¡tu mejor racha!</small>` : ""}</div>
   <div class="sdots">${dots}</div><small class="${todayDone ? "muted" : "y"}">${sub}</small></div></a>`;
+}
+// Al tocar la racha (no siempre a la vista, pedido de Joaquín): cómo funciona y el premio de los 90 días
+const PRIZE_N = 90;
+act("streakInfo", (el) => {
+  const n = +el.dataset.n || 0, best = +el.dataset.best || 0, goal = (Math.floor(n / PRIZE_N) + 1) * PRIZE_N, left = goal - n, pct = Math.round(((n % PRIZE_N) / PRIZE_N) * 100), wonBefore = n >= PRIZE_N;
+  sheet("Tu racha", `<div class="prz"><div class="party-n">🔥 ${n}</div><p class="small center">${n === 1 ? "1 día seguido registrando" : `${n} días seguidos registrando`}${best > n ? ` · tu mejor racha: ${best}` : ""}</p>
+    <p class="muted small">Cuenta cualquier registro del día: comida, peso, agua, pasos, sueño, digestión o un entrenamiento.</p>
+    <div class="card przc"><b>🎁 Premio a la constancia</b>
+    <p class="small">Si llegas a <b>${PRIZE_N} días seguidos</b> registrando, te ganas una <b>evaluación antropométrica gratis</b> con Joacoach.</p>
+    ${wonBefore ? `<p class="small g">¡Ya te ganaste ${Math.floor(n / PRIZE_N) > 1 ? Math.floor(n / PRIZE_N) + " evaluaciones" : "tu evaluación"}! Joacoach te va a escribir para coordinarla.</p>` : ""}
+    <div class="przbar"><i style="width:${pct}%"></i></div><small class="muted">${n % PRIZE_N} de ${PRIZE_N} · ${left === 1 ? "te falta 1 día" : `te faltan ${left} días`}${wonBefore ? " para la siguiente" : ""}</small></div>
+    <button class="btn primary big" data-a="streakGo">Anotar lo de hoy</button></div>`);
+});
+act("streakGo", () => { closeSheet(); go("comida"); });
+function prizeParty(n) {
+  sheet("", `<div class="party"><div class="party-n">🎁 ${n}</div><h3>¡${n} días seguidos registrando!</h3>
+    <p class="small">Te ganaste una <b>evaluación antropométrica gratis</b>. Joacoach te va a escribir para coordinarla. ¡Eso es constancia de verdad! 💪</p>
+    <button class="btn primary big" data-a="closeSheet">¡Vamos!</button></div>`);
+  confetti(1.2);
 }
 function streakParty(wk) {
   const f = S.client?.sex === "F";
