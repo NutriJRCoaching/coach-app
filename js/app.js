@@ -45,17 +45,16 @@ function loginView(msg = "") {
     ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
     <label>Correo<input name="email" type="email" autocomplete="username email" required value="${esc(LS.get("lastEmail") || "")}"></label>
     <label>Contraseña<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
-    <label class="chkrow"><input type="checkbox" name="keep" ${LS.get("keep") === "0" ? "" : "checked"}> Mantener sesión iniciada</label>
     <label class="chkrow"><input type="checkbox" name="remember" ${LS.get("lastEmail") !== null || LS.get("rememberEmail") !== "0" ? "checked" : ""}> Recordar mi correo</label>
     <button class="btn primary big">Entrar</button>
     <button type="button" class="btn ghost small" data-a="forgot">Olvidé mi contraseña</button>
     <div class="login-sep"><span>¿Primera vez?</span></div>
     <button type="button" class="btn big" data-a="signupView">Crear mi cuenta</button><p class="ver">v${CONFIG.appVersion}</p></form>`;
   $("#loginF").onsubmit = async (e) => {
-    e.preventDefault(); const f = new FormData(e.target), email = f.get("email").trim(), keep = !!f.get("keep");
-    LS.set("keep", keep ? "1" : "0");
+    e.preventDefault(); const f = new FormData(e.target), email = f.get("email").trim();
+    LS.set("keep", "1"); // v1.78.1: se quitó "Mantener sesión iniciada": la sesión siempre queda guardada
     if (f.get("remember")) { LS.set("lastEmail", email); LS.set("rememberEmail", "1"); } else { try { localStorage.removeItem("lastEmail"); } catch {} LS.set("rememberEmail", "0"); }
-    try { await db.signIn(email, f.get("pass"), keep); }
+    try { await db.signIn(email, f.get("pass")); }
     catch (err) { loginView(navigator.onLine ? "Correo o contraseña incorrectos" : "Necesitas conexión para iniciar sesión la primera vez"); }
   };
 }

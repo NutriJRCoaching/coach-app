@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -28,7 +28,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 |---|---|
 | js/config.js | Firebase, `coachEmailHash` (SHA-256 del correo del coach; el correo NO va en el código), `vapidKey`, `appName`, `appVersion`, comidas por defecto |
 | js/db.js | Capa de datos (`get`, `list`, `set`, `del`, `watch`, auth). Lectura rápida: caché si ya se descargó + revisión del servidor en segundo plano (`onStale` → re-render). v1.17.1: **memoria de 20 s** (`remember`/`forget`) que entrega al instante lo ya leído y comparte lecturas iguales; al guardar se olvida el doc y su colección. El panel precarga las colecciones del cliente al abrir su ficha (era lento cambiar de pestaña) |
-| js/app.js | Login (mantener sesión, recordar correo), roles, `enterClient` (el coach como cliente, carga su rutina y sus metas una vez), render, transición `.enter`, aviso de actualización |
+| js/app.js | Login (recordar correo; la sesión siempre queda guardada), roles, `enterClient` (el coach como cliente, carga su rutina y sus metas una vez), render, transición `.enter`, aviso de actualización |
 | js/client.js | Vistas del cliente: inicio (campana de pendientes que se mueve, días con rutina abreviada), comida (Comida 1…N + "Agregar otra comida", sin mostrar hora, comidas con borde rojo brillante, voz, código de barras (lee una vez y espera ~1 s con "Cargando datos del producto…"), macros C/L/P de cada alimento bajo su nombre, renombrar alimento escaneado o registrado), agua (+200), peso (dos preguntas Sí/No: "¿En ayunas?" → `weightFast` y "¿Después de ir al baño?" → `weightBath`; obliga a responder ambas), progreso, ajustes (recordatorios, horario, avisos push, "Probar notificación"), pasos de ayer + informe de ayer en 3 niveles con confeti |
 | js/train.js | Entrenamiento: semana (botón **Ver** rutina sin empezarla, con la última vez), sesión (reps del plan pegadas a la izquierda del casillero de reps, estilo app de referencia) (objetivo destacado, técnica Mejor/Igual/Peor en azul/verde/rojo, unilaterales Izq/Der con diferencia, video por serie guardado en el celular, descanso ajustable con pantalla encendida y alarma a pantalla completa que suena y vibra, reiniciar/descartar), resumen con progreso por serie y botón "Eliminar este entrenamiento" (borra sesión + audio), imagen para compartir, audio para el coach (graba en m4a si se puede; se guarda en el panel y se comparte con un toque) |
 | js/data.js | Helpers de datos, `weekPlan`, `setVerdict` / `suggest` (progresión), `setProgress`, `mealList`, etapas (`applyStage`), CHECKIN |
@@ -787,6 +787,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.78.1 (4-dic) — La sesión ya no se cierra sola en la app instalada
+- Joaquín: en el celular, con la app instalada, le pedía correo y clave a cada rato. Causa probable: la casilla "Mantener sesión iniciada" desmarcada usaba `browserSessionPersistence` (sesión guardada solo mientras la app está abierta; el celular cierra las apps instaladas seguido), y como la app recordaba la casilla desmarcada (`LS keep = "0"`), quedaba así en cada login.
+- Se quitó la casilla: `db.signIn(email, pass)` ya no llama a `setPersistence`, así que se usa siempre lo de `initializeAuth` (IndexedDB y, de respaldo, localStorage). En `onAuth`, si el celular tenía `keep = "0"`, pasa la sesión actual a `indexedDBLocalPersistence` y deja `keep = "1"` (quien está dentro no tiene que volver a entrar para que se arregle).
+- Si vuelve a pasar con la casilla ya eliminada, revisar: si es iPhone (iOS puede borrar los datos de apps web), si abre IMA desde un enlace (abre el navegador, que tiene otra sesión) o si toca "Cerrar sesión" sin querer.
 
 ## v1.78.0 (4-dic) — Pesos por gimnasio, audios con duración en WhatsApp y premio de la racha (pedidos de Joaquín)
 - **Gimnasios** (entrena en Príncipe de Gales, Los Dominicos, Melipilla…): al tocar Empezar, "¿Dónde entrenas hoy?" (`gymAsk(sessions)` en train.js) muestra "En mi gimnasio de siempre" (con nombre opcional: `clients/{id}/settings/gyms.home`, se edita ahí mismo con ✎; la sesión guarda `s.gym`), la lista de **otros gimnasios donde ha entrenado** (`gymList` en data.js: nombre, última vez y n° de entrenamientos, del más reciente) y "＋ En otro gimnasio" (pide gimnasio y sede; si escribe uno que ya existe sin tildes/mayúsculas iguales usa la escritura anterior; si escribe el de siempre, cuenta como el de siempre).
