@@ -1441,7 +1441,9 @@ export function streakOf(days, today = ymd(), trained = null) {
   return { n, best: Math.max(best, n) };
 }
 async function streakCard(todayDone) {
-  const today = ymd(), days = await getDays(appStart(S.client) || addDays(today, -400), today), trained = new Set((await getSessions(S.cid)).filter((x) => x.status === "fin").map((x) => x.date)), { n, best } = streakOf(days, today, trained);
+  // v1.78.2 (Joaquín): la racha cuenta TODO lo registrado, aunque se cambie la fecha de inicio (semana 1). Antes solo leía los días
+  // desde el inicio y los entrenos de siempre: al mover el inicio al 4-dic, su racha bajó a 5 (solo seguían contando los entrenos).
+  const today = ymd(), days = await getDays(addDays(today, -400), today), trained = new Set((await getSessions(S.cid)).filter((x) => x.status === "fin").map((x) => x.date)), { n, best } = streakOf(days, today, trained);
   const wk = Math.floor(n / 7), key = `ima-streak-${S.cid}-${wk}`;
   // v1.78.0 (Joaquín): premio a la constancia — cada 90 días seguidos registrando, una evaluación antropométrica gratis.
   // Se anota en settings/prize90 { wins: [{ id, date, n, done }] } para que al coach le salga el pendiente de coordinarla.

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -787,6 +787,10 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.78.2 (4-dic) — La racha ya no se corta al cambiar la fecha de inicio
+- Joaquín vio su racha en 5 (mejor 6) con "Semana 1" el viernes 4-dic: `streakCard` leía los días solo desde `appStart` (inicio del servicio / empieza a usar la app), pero los entrenos de toda la historia; al mover su inicio, los registros anteriores dejaron de contar y solo quedaban los días con entreno (lun–jue + hoy = 5; la semana anterior lun–sáb = 6).
+- Ahora la racha lee los últimos 400 días sin importar la fecha de inicio (lo registrado es real; "Empezar de cero" igual borra los días).
 
 ## v1.78.1 (4-dic) — La sesión ya no se cierra sola en la app instalada
 - Joaquín: en el celular, con la app instalada, le pedía correo y clave a cada rato. Causa probable: la casilla "Mantener sesión iniciada" desmarcada usaba `browserSessionPersistence` (sesión guardada solo mientras la app está abierta; el celular cierra las apps instaladas seguido), y como la app recordaba la casilla desmarcada (`LS keep = "0"`), quedaba así en cada login.
