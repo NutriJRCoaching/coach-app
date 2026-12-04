@@ -24,7 +24,7 @@ const P = () => "clients/" + S.cid;
 export function clientTabs() {
   const r = S.route[0];
   const t = [["inicio", "Inicio", I.home], ["comida", "Comida", I.food], ["entreno", "Entreno", I.dumbbell], ["progreso", "Progreso", I.chart], ["mas", "Más", I.menu]].filter(([k]) => (k !== "comida" || has("food_log")) && (k !== "entreno" || has("train_tab")));
-  const active = { sesion: "entreno", encuesta: "entreno", resumen: "entreno", peso: "progreso", sueno: "progreso", fotos: "progreso", medidas: "progreso", timeline: "progreso", plan: "mas", compras: "mas", checkin: "mas", guias: "mas", equipo: "mas", info: "mas", ajustes: "mas", agua: "comida" }[r] || r;
+  const active = { sesion: "entreno", encuesta: "entreno", resumen: "entreno", peso: "progreso", sueno: "progreso", fotos: "progreso", medidas: "progreso", timeline: "progreso", plan: "mas", compras: "mas", checkin: "mas", guias: "mas", equipo: "mas", info: "mas", ajustes: "mas", agua: "comida", pasos: "inicio", digestion: "inicio" }[r] || r;
   return `${restBar()}<nav class="tabs">${t.map(([k, l, i]) => `<a href="#${k}" class="${active === k ? "on" : ""}">${i}${l}</a>`).join("")}</nav>`;
 }
 
@@ -43,7 +43,7 @@ export async function clientView() {
   // Solo nutrición: el calendario sale de los días que el cliente le puso a cada rutina suya
   if (S.feat.selfTrain) { const rs = await getRoutines(S.cid); S.client.schedule = {}; rs.forEach((r) => (r.days || []).forEach((d) => (S.client.schedule[d] = r.id))); }
   if (["inicio", "comida", "agua", "peso", "sueno", undefined, ""].includes(r)) S.rtNames = Object.fromEntries((await getRoutines(S.cid)).map((x) => [x.id, x.name]));
-  const views = { inicio: home, comida: food, agua: waterView, entreno: trainView, sesion: () => sessionView(a), encuesta: () => surveyView(a), resumen: () => summaryView(a),
+  const views = { inicio: home, comida: food, agua: waterView, pasos: stepsView, digestion: digestView, entreno: trainView, sesion: () => sessionView(a), encuesta: () => surveyView(a), resumen: () => summaryView(a),
     progreso: progress, timeline: timelineView, peso: weightView, sueno: sleepView, fotos: photosView, medidas: measuresView,
     mas: more, plan: planView, calc: calcView, videos: videosView, compras: () => shoppingView(head), checkin: checkinView, guias: guidesView, equipo: equipView, info: infoView, ajustes: settingsView };
   return (views[r] || home)();
@@ -122,19 +122,19 @@ async function home() {
   ${ps === "hoy" ? `<div class="card paycard">${payMsg(c, pay)}</div>` : ""}
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
   ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach respondió tu check-in · Semana ${+freshFb(c).week.slice(1)}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
-  ${date === today ? (() => { const wk = weekInfo(c, today), G = ciGoalsFor(c, wk.key); return G.length ? `<div class="card goalsc"><div class="card-t">🎯 Tus metas de la semana ${wk.n}</div><ul>${G.map((g) => { const t = g.obj || g.q || ""; return `<li>${esc(t ? t[0].toUpperCase() + t.slice(1) : "")}</li>`; }).join("")}</ul></div>` : ""; })() : ""}
+  ${date === today ? (() => { const wk = weekInfo(c, today), G = ciGoalsFor(c, wk.key); return G.length ? `<details class="card goalsc"><summary><span>🎯 Haz clic para ver aquí tus metas de la semana ${wk.n}</span></summary><ul>${G.map((g) => { const t = g.obj || g.q || ""; return `<li>${esc(t ? t[0].toUpperCase() + t.slice(1) : "")}</li>`; }).join("")}</ul></details>` : ""; })() : ""}
   <div class="grid2">
     ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<i class="rico r">${I.fire}</i><b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { size: 86, stroke: 8, over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
     <a class="card tile mactile" href="#comida"><div class="card-t">${I.macros}Macros</div>
       <div class="mstack">${[["CHO", tot.cho, c.cho, "y"], ["Lípidos", tot.fat, c.fat, "b"], ["Proteína", tot.prot, c.prot, "g"]].map(([l, v, g, cl]) => `<div class="mst ${cl}"><div class="row between"><span>${l}</span><span><b>${r0(v)}</b><small>/${g || "–"} g</small>${g && v >= g * 0.95 ? ' <i class="ok">✓</i>' : ""}</span></div>${mini(v, g, cl)}</div>`).join("")}</div></a>` : ""}
     ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${I.drop}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<i class="rico b">${I.drop}</i><b>${r1(water / 1000)}</b><small>de ${r1(waterGoal / 1000)} L</small>`, { size: 86, stroke: 8, color: "var(--b)" })}<div class="foot">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</div></a>` : ""}
-    ${has("home_steps") ? `<div class="card tile ringtile" data-a="stepsEdit"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<i class="rico g">${I.steps}</i><b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>de ${((c.steps || 8000) / 1000).toLocaleString("es-CL")} mil</small>`, { size: 86, stroke: 8, color: "var(--g)" })}<div class="foot"><button class="btn tiny">${day.steps ? `✎ ${Math.round((day.steps / (c.steps || 8000)) * 100)} % de tu meta` : "＋ Anotar pasos"}</button></div></div>` : ""}
+    ${has("home_steps") ? `<a class="card tile ringtile" href="#pasos"><div class="card-t">${I.steps}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<i class="rico g">${I.steps}</i><b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>de ${((c.steps || 8000) / 1000).toLocaleString("es-CL")} mil</small>`, { size: 86, stroke: 8, color: "var(--g)" })}<div class="foot"><button class="btn tiny" data-a="stepsEdit">${day.steps ? `✎ ${Math.round((day.steps / (c.steps || 8000)) * 100)} % de tu meta` : "＋ Anotar pasos"}</button></div></a>` : ""}
     ${has("home_sleep") ? `<a class="card tile" href="#sueno"><div class="card-t">${I.moon}Sueño</div><div class="big" style="color:${sl != null ? sleepColor(sl) : "inherit"}">${sl != null ? fmtH(sl) : "—"}</div><div class="muted small">${day.sleep?.quality ? "Calidad " + day.sleep.quality + "/5" : "Registrar"} · meta ${c.sleep || 8} h</div></a>` : ""}
     ${has("home_weight") ? `<a class="card tile" href="#peso"><div class="card-t">${I.scale}Peso</div><div class="big">${day.weight ? r1(day.weight) + " <small>kg</small>" : "—"}</div><div class="muted small">${day.weight ? [day.weightFast === false ? "Sin ayuno" : "Ayunas ✓", day.weightBath === false ? "sin baño" : day.weightBath ? "baño ✓" : ""].filter(Boolean).join(" · ") : "En ayunas"}</div></a>` : ""}
     ${has("home_cardio") ? `<div class="card tile"><div class="card-t">${I.run}Cardio <span class="badge ${Object.keys(cardioDone).length >= (c.cardio?.perWeek || 0) && c.cardio?.perWeek ? "g" : ""}">${Object.keys(cardioDone).length}/${c.cardio?.perWeek || 0}</span></div>
       <div class="cweek">${w.days.map((d) => { const dw = new Date(d + "T12:00").getDay(); return `<span class="${cardioDone[d] ? "ok" : cdays.includes(dw) ? "plan" : ""} ${d === today ? "today" : ""}">${D1[dw]}</span>`; }).join("")}</div>
       <div class="legend-mini"><span>● hecho</span><span>○ sugerido</span></div><div class="foot">${c.cardio?.desc || c.cardio?.type ? `<button class="btn tiny ghost" data-a="cardioPlan">Ver</button>` : ""}<button class="btn tiny" data-a="cardioAdd">Registrar</button></div></div>` : ""}
-    ${has("home_digest") ? `<div class="card tile"><div class="card-t">${I.gut}Digestión</div><div class="row between"><span class="small muted">Deposiciones</span><div class="stepper-s"><button data-a="depo" data-n="-1">−</button><b>${day.depos ?? 0}</b><button data-a="depo" data-n="1">+</button></div></div>
+    ${has("home_digest") ? `<div class="card tile"><a class="card-t" href="#digestion">${I.gut}Digestión <small class="muted">· ver ›</small></a><div class="row between"><span class="small muted">Deposiciones</span><div class="stepper-s"><button data-a="depo" data-n="-1">−</button><b>${day.depos ?? 0}</b><button data-a="depo" data-n="1">+</button></div></div>
       <div class="foot"><button class="btn tiny" data-a="gutNote">${day.gut ? "Molestias ●" : "¿Molestias?"}</button></div></div>` : ""}
     ${(c.supps || []).filter((x) => x.name).length ? `<div class="card tile wide supps"><div class="card-t">💊 Tus suplementos</div>${c.supps.filter((x) => x.name).map((x) => `<label class="supck ${day.supps?.[x.id] ? "on" : ""}"><input type="checkbox" ${day.supps?.[x.id] ? "checked" : ""} data-a-change="suppTick" data-id="${x.id}"><span><b>${esc(x.name)}</b>${x.dose ? ` · ${esc(x.dose)}` : ""}${x.when ? `<small class="muted"> · ${esc(x.when)}</small>` : ""}</span></label>`).join("")}</div>` : ""}
     ${has("home_train") && has("train_tab") ? `<a class="card tile wide train-tile" href="#${inProgress ? "sesion/" + inProgress.id : "entreno"}"><div class="card-t" style="margin:0">${I.dumbbell}</div><div class="tt">${trainTxt}<span class="muted small">${plan.doneCount} de ${plan.total} entrenamientos esta semana</span></div>${slot && !slot.rest && slot.status !== "hecho" || inProgress || slot?.freeToday ? `<span class="btn primary small">${inProgress ? "Continuar" : "Empezar"}</span>` : I.chev}</a>` : ""}
@@ -239,7 +239,8 @@ async function waterView() {
   <div class="row gap center-row wrap">${WB.map((ml) => `<button class="btn" data-a="water" data-ml="${ml}">+${ml} ml</button>`).join("")}<button class="btn ghost small" data-a="wbEdit">✎ Mis envases</button></div>
   <div class="row gap center-row"><input id="wC" type="number" inputmode="numeric" placeholder="Otra cantidad (ml)" style="max-width:170px"><button class="btn primary" data-a="water" data-ml="custom">Registrar</button></div></div>
   <div class="card"><div class="card-t">Registros del día</div>${(day.water || []).map((w, i) => `<div class="li row between"><span><b>${w.ml} ml</b> <span class="muted">${w.t}</span></span><button class="icon-btn" data-a="waterDel" data-i="${i}">🗑</button></div>`).join("") || `<div class="muted small">Sin registros</div>`}</div>
-  <div class="card stats3"><div><b>${r1((avg(totals.slice(-7)) || 0) / 1000)} L</b><small>Promedio 7 días</small></div><div><b>${totals.filter((t) => t >= goal).length}</b><small>Días en meta (30 d)</small></div><div><b>${totals.length}</b><small>Días registrados</small></div></div>`;
+  <div class="card stats3"><div><b>${r1((avg(totals.slice(-7)) || 0) / 1000)} L</b><small>Promedio 7 días</small></div><div><b>${totals.filter((t) => t >= goal).length}</b><small>Días en meta (30 d)</small></div><div><b>${totals.length}</b><small>Días registrados</small></div></div>
+  ${await (async () => { const [ma, mb] = monthSpan("agua"), md = await getDays(ma, [mb, ymd()].sort()[0]); return habitCal("agua", (k, n) => { const v = sum(md[k]?.water || [], (x) => x.ml), col = devCol(v, goal); return `<b style="${col ? `background:${col}` : "color:var(--dim)"}" title="${v ? r1(v / 1000) + " L" : ""}">${n}${v ? `<small>${r1(v / 1000).toString().replace(".", ",")} L</small>` : ""}</b>`; }, devLegend); })()}`;
 }
 
 // ================================================================ COMIDA
@@ -366,8 +367,8 @@ async function renderFoodTab() {
     box.innerHTML = `<p class="muted small">Lo que más has registrado en el último mes. Tócalo y queda con la cantidad de la última vez.</p><div id="frecL"></div>`;
     drawFrequent();
   } else if (FS.tab === "rapido") {
-    box.innerHTML = `<label>Nombre<input id="qN" placeholder="Ej: avena"></label><label>Gramos consumidos<input id="qG" type="number" inputmode="decimal" placeholder="Opcional"></label>
-    <div class="grid4"><label>Kcal<input id="qK" type="number" inputmode="decimal" data-a-input="qCheck"></label><label>CHO<input id="qC" type="number" inputmode="decimal" data-a-input="qCheck"></label><label>Lípidos<input id="qF" type="number" inputmode="decimal" data-a-input="qCheck"></label><label>Proteína<input id="qP" type="number" inputmode="decimal" data-a-input="qCheck"></label></div>
+    box.innerHTML = `<label>Nombre<input id="qN" placeholder="Ej: avena"></label><label>Gramos consumidos<input id="qG" type="text" inputmode="decimal" placeholder="Opcional"></label>
+    <div class="grid4"><label>Kcal<input id="qK" type="text" inputmode="decimal" data-a-input="qCheck"></label><label>CHO<input id="qC" type="text" inputmode="decimal" data-a-input="qCheck"></label><label>Lípidos<input id="qF" type="text" inputmode="decimal" data-a-input="qCheck"></label><label>Proteína<input id="qP" type="text" inputmode="decimal" data-a-input="qCheck"></label></div>
     <div id="qMsg" class="small"></div><button class="btn primary big" data-a="quickAdd">Añadir a ${esc(FS.meal)}</button>`;
   } else if (FS.tab === "fav") {
     const favs = custom.filter((f) => f.fav);
@@ -392,9 +393,9 @@ async function renderFoodTab() {
     if (FS.cmode === "edit") { const f = custom.find((x) => x.id === FS.editId); if (!f) { FS.cmode = "mine"; return renderFoodTab(); } return (box.innerHTML = editFoodHtml(f)); }
     box.innerHTML = seg + `<div class="guide"><b>¿Cuándo usarlo?</b> Para un producto envasado que no aparece al buscar ni al escanear. Copia la tabla nutricional del envase: si viene “por porción”, anota de cuántos gramos es la porción; si no, anota los valores por 100 g. Para algo que cocinas en casa (lentejas, cazuela, queque) usa <b>Preparación casera</b>.</div><label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl">Suplemento</option></select></label>
     <label>Nombre *<input id="nN"></label><label>Marca<input id="nB"></label><div class="row gap"><label class="grow">Código de barras<input id="nCode" inputmode="numeric"></label><button class="btn scanbtn" data-a="scan" data-into="nCode" style="align-self:end">${BARCODE}<span>Escanear</span></button></div>
-    <label>Tamaño de la porción (g)<input id="nPor" type="number" inputmode="decimal" placeholder="Ej: 30 (1 scoop)"></label>
+    <label>Tamaño de la porción (g)<input id="nPor" type="text" inputmode="decimal" placeholder="Ej: 30 (1 scoop)"></label>
     <p class="muted small">Aporte por porción indicada (o por 100 g si no indicas porción):</p>
-    <div class="grid4"><label>Kcal<input id="nK" type="number" inputmode="decimal"></label><label>CHO<input id="nC" type="number" inputmode="decimal"></label><label>Lípidos<input id="nF" type="number" inputmode="decimal"></label><label>Proteína<input id="nP" type="number" inputmode="decimal"></label></div>
+    <div class="grid4"><label>Kcal<input id="nK" type="text" inputmode="decimal"></label><label>CHO<input id="nC" type="text" inputmode="decimal"></label><label>Lípidos<input id="nF" type="text" inputmode="decimal"></label><label>Proteína<input id="nP" type="text" inputmode="decimal"></label></div>
     <button class="btn primary big" data-a="createFood">Crear</button>`;
   }
 }
@@ -503,7 +504,7 @@ function foodDetail(f) {
   ${(() => { const w = foodCheck(f); return w.length ? `<div class="warnbox">⚠ Ojo, estos datos parecen raros: ${w.map(esc).join("; ")}. Revisa la etiqueta${f.src !== "base" ? " y corrígelo con ✎" : ""} o avísale a tu coach.</div>` : ""; })()}
   <div class="card-t mt">¿Cómo lo vas a registrar?</div>
   <div class="seg">${opts.map(([k, l]) => `<button class="${u[0] === k ? "on" : ""}" data-a="dUnit" data-u="${k}">${esc(l)}</button>`).join("")}</div>
-  <div class="qtyrow"><button class="btn" data-a="dStep" data-n="-1">−</button><label class="grow"><span>${u[0] === "g" ? "Gramos" : "Cantidad (" + esc(u[1]) + ")"}</span><input id="dQ" type="number" inputmode="decimal" step="${u[0] === "g" ? 1 : 0.25}" value="${FS.qty}" placeholder="–" data-a-input="dSync"></label><button class="btn" data-a="dStep" data-n="1">＋</button></div>
+  <div class="qtyrow"><button class="btn" data-a="dStep" data-n="-1">−</button><label class="grow"><span>${u[0] === "g" ? "Gramos" : "Cantidad (" + esc(u[1]) + ")"}</span><input id="dQ" type="text" inputmode="decimal" step="${u[0] === "g" ? 1 : 0.25}" value="${FS.qty}" placeholder="–" data-a-input="dSync"></label><button class="btn" data-a="dStep" data-n="1">＋</button></div>
   <p class="muted small center" id="dEq">${u[0] === "g" ? "" : `≈ ${r0(FS.selG)} g · 1 ${esc(u[1])} ≈ ${r0(u[2])} g`}</p>
   <div id="dMac" class="macros4"></div>
   <div class="row gap"><button class="btn" data-a="favToggle">${f.fav ? "♥" : "♡"}</button><button class="btn primary big grow" data-a="foodAdd">Añadir a ${esc(FS.meal)}</button></div>`;
@@ -552,7 +553,7 @@ function drawVoice() {
   box.innerHTML = `<div class="card-t mt">Revisa y ajusta los gramos</div>${it.map((x, k) => `<div class="vitem ${x.f ? "" : "miss"}">
     <div class="row between"><small class="muted">“${esc(x.chunk)}” · ${esc(describe(x.p))}</small><button class="icon-btn" data-a="vDel" data-k="${k}">✕</button></div>
     ${x.f ? `<div class="row gap"><select data-a-change="vPick" data-k="${k}" class="grow">${x.options.map((o, j) => `<option value="${j}" ${o === x.f ? "selected" : ""}>${esc(o.name)}</option>`).join("")}</select>
-      <label class="vg"><input type="number" inputmode="decimal" value="${x.g}" data-a-change="vG" data-k="${k}"><span>g</span></label></div>
+      <label class="vg"><input type="text" inputmode="decimal" value="${x.g}" data-a-change="vG" data-k="${k}"><span>g</span></label></div>
       <small class="muted">${r0(itemMacros({ ...x.f, g: x.g }).kcal)} kcal · P ${r1(itemMacros({ ...x.f, g: x.g }).prot)} g</small>` : `<small class="warn">No encontré “${esc(x.p.query)}”. Búscalo en “Buscar” o usa “Añadir rápido”.</small>`}</div>`).join("")}
   <div class="row between mt"><b>Total ≈ ${r0(tot.kcal)} kcal</b><span class="muted small">Proteína ${r1(tot.prot)} g</span></div>
   <button class="btn primary big" data-a="vAdd">Añadir todo a ${esc(FS.meal)}</button>`;
@@ -620,7 +621,7 @@ function prepHtml() {
   <label>Nombre de la preparación<input id="pN" value="${esc(p.name)}" placeholder="Ej: Lentejas con arroz" data-a-input="prepName"></label>
   <div class="card-t mt">Ingredientes crudos</div><div id="prepL"></div>
   <button class="btn small" data-a="prepAdd">＋ Ingrediente</button>
-  <label class="mt">Peso total de la preparación lista (g)<input id="pW" type="number" inputmode="decimal" value="${p.cooked}" placeholder="Ej: 1850" data-a-input="prepW"></label>
+  <label class="mt">Peso total de la preparación lista (g)<input id="pW" type="text" inputmode="decimal" value="${p.cooked}" placeholder="Ej: 1850" data-a-input="prepW"></label>
   <div id="prepT" class="prep-tot"></div>
   <button class="btn primary big" data-a="prepSave">Guardar preparación</button>`;
 }
@@ -628,7 +629,7 @@ async function drawPrep() {
   if (!PREP_POOL) { const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta" && !f.prep); PREP_POOL = [...custom, ...(await getFoodBase())]; }
   const L = $("#prepL"); if (!L) return;
   if (!$("#prepDL")) L.insertAdjacentHTML("beforebegin", `<datalist id="prepDL">${PREP_POOL.map((f) => `<option value="${esc(f.name)}">`).join("")}</datalist>`);
-  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name); return `<div class="prep-row"><input class="grow" list="prepDL" value="${esc(it.name)}" placeholder="Escribe y elige…" data-a-change="prepIng" data-k="${k}" data-f="name"><input type="number" inputmode="decimal" value="${it.g}" placeholder="g" data-a-input="prepIng" data-k="${k}" data-f="g"><button class="icon-btn" data-a="prepDel" data-k="${k}">✕</button></div><small class="warn" id="pw${k}">${it.name && !f ? PREP_WARN : ""}</small>`; }).join("");
+  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name); return `<div class="prep-row"><input class="grow" list="prepDL" value="${esc(it.name)}" placeholder="Escribe y elige…" data-a-change="prepIng" data-k="${k}" data-f="name"><input type="text" inputmode="decimal" value="${it.g}" placeholder="g" data-a-input="prepIng" data-k="${k}" data-f="g"><button class="icon-btn" data-a="prepDel" data-k="${k}">✕</button></div><small class="warn" id="pw${k}">${it.name && !f ? PREP_WARN : ""}</small>`; }).join("");
   prepTot();
 }
 const PREP_WARN = "No está en la base: elige uno de la lista o créalo antes como producto.";
@@ -679,9 +680,9 @@ function editFoodHtml(f) {
   ${f.prep ? `<p class="muted small">Aporte por 100 g de la preparación lista (calculado con tus ingredientes). Corrige si hace falta.</p>` : ""}
   <label>Nombre *<input id="nN" value="${esc(f.name)}"></label>
   ${f.prep ? "" : `<label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl" ${f.type === "supl" ? "selected" : ""}>Suplemento</option></select></label><label>Marca<input id="nB" value="${esc(f.brand || "")}"></label>
-  <label>Tamaño de la porción (g)<input id="nPor" type="number" inputmode="decimal" value="${por || ""}" placeholder="Vacío = valores por 100 g"></label>`}
+  <label>Tamaño de la porción (g)<input id="nPor" type="text" inputmode="decimal" value="${por || ""}" placeholder="Vacío = valores por 100 g"></label>`}
   <p class="muted small">${f.prep ? "Por 100 g:" : "Aporte por porción indicada (o por 100 g si no indicas porción):"}</p>
-  <div class="grid4"><label>Kcal<input id="nK" type="number" inputmode="decimal" value="${v(f.kcal)}"></label><label>CHO<input id="nC" type="number" inputmode="decimal" value="${v(f.cho)}"></label><label>Lípidos<input id="nF" type="number" inputmode="decimal" value="${v(f.fat)}"></label><label>Proteína<input id="nP" type="number" inputmode="decimal" value="${v(f.prot)}"></label></div>
+  <div class="grid4"><label>Kcal<input id="nK" type="text" inputmode="decimal" value="${v(f.kcal)}"></label><label>CHO<input id="nC" type="text" inputmode="decimal" value="${v(f.cho)}"></label><label>Lípidos<input id="nF" type="text" inputmode="decimal" value="${v(f.fat)}"></label><label>Proteína<input id="nP" type="text" inputmode="decimal" value="${v(f.prot)}"></label></div>
   <div class="row gap"><button class="btn danger" data-a="mineDel" data-id="${esc(f.id)}">Borrar</button><button class="btn primary big grow" data-a="mineSave" data-id="${esc(f.id)}">Guardar cambios</button></div>`;
 }
 act("mineEdit", (el) => { FS.cmode = "edit"; FS.editId = el.dataset.id; renderFoodTab(); });
@@ -711,7 +712,7 @@ act("mineDel", async (el) => {
 });
 act("editItem", async (el) => {
   const m = el.dataset.m, i = +el.dataset.i, d = await getDay(S.date), it = d.meals[m][i];
-  sheet(it.name, `<label>Nombre<input id="eN" value="${esc(it.name)}"></label>${it.per100 === false ? `<p class="muted small">${r0(it.kcal)} kcal · C${r0(it.cho)} L${r0(it.fat)} P${r0(it.prot)}</p>` : `<label>Gramos<input id="eG" type="number" inputmode="decimal" value="${it.g}"></label>`}
+  sheet(it.name, `<label>Nombre<input id="eN" value="${esc(it.name)}"></label>${it.per100 === false ? `<p class="muted small">${r0(it.kcal)} kcal · C${r0(it.cho)} L${r0(it.fat)} P${r0(it.prot)}</p>` : `<label>Gramos<input id="eG" type="text" inputmode="decimal" value="${it.g}"></label>`}
   <div class="row gap"><button class="btn danger grow" data-a="itemDel" data-m="${m}" data-i="${i}">Eliminar</button><button class="btn primary grow" data-a="itemSave" data-m="${m}" data-i="${i}">Guardar</button></div>
   <button class="btn ghost block" data-a="itemRecur" data-m="${m}" data-i="${i}">🔁 Lo como todos los días (sugerírmelo)</button>`);
 });
@@ -878,7 +879,7 @@ async function weightView() {
   const a1 = avgW(w), a0 = avgW(pw), regs = w.days.filter((x) => days[x]?.weight != null).length;
   const last = d.weight ?? [...vals].reverse().find((v) => v != null) ?? 70;
   return `${head("Peso", "progreso")}${dayStrip()}
-  <div class="card center"><div class="card-t">${fmtDate(S.date, true)}</div><div class="stepper"><button class="btn" data-a="wStep" data-n="-0.1">−</button><input id="wI" type="number" step="0.1" inputmode="decimal" value="${r1(last)}"><button class="btn" data-a="wStep" data-n="0.1">＋</button></div>
+  <div class="card center"><div class="card-t">${fmtDate(S.date, true)}</div><div class="stepper"><button class="btn" data-a="wStep" data-n="-0.1">−</button><input id="wI" type="text" step="0.1" inputmode="decimal" value="${r1(last)}"><button class="btn" data-a="wStep" data-n="0.1">＋</button></div>
   <div class="wq"><span>¿En ayunas?</span>${chips("fast", [["1", "Sí", "g"], ["0", "No", "r"]], WQ.fast ?? (d.weightFast === false ? "0" : d.weight ? "1" : ""), "wQ")}</div>
   <div class="wq"><span>¿Después de ir al baño?</span>${chips("bath", [["1", "Sí", "g"], ["0", "No", "r"]], WQ.bath ?? (d.weightBath === false ? "0" : d.weightBath ? "1" : ""), "wQ")}</div>
   <button class="btn primary big" data-a="wSave">${d.weight ? "Actualizar" : "Guardar"}</button><div class="muted small">Lo ideal: en ayunas y después de ir al baño.</div></div>
@@ -901,6 +902,40 @@ act("wSave", async () => {
 
 
 // ---------- Sueño
+// ---------- v1.76.4 (Joaquín): calendario del mes para hábitos (agua, pasos, digestión), como el de sueño y entrenamientos
+const HCAL = {}; // mes visible por vista
+function habitCal(key, cell, legend = "") {
+  const base = parseYmd(ymd()), mo = HCAL[key] || 0, first = new Date(base.getFullYear(), base.getMonth() + mo, 1), nd = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), off = (first.getDay() + 6) % 7, today = ymd();
+  return `<div class="card"><div class="row between"><button class="icon-btn" data-a="hcalNav" data-k="${key}" data-n="-1">‹</button><div class="card-t" style="margin:0">${MONTHS[first.getMonth()]} ${first.getFullYear()}</div><button class="icon-btn" data-a="hcalNav" data-k="${key}" data-n="1" ${mo >= 0 ? "disabled" : ""}>›</button></div>
+  <div class="cal hcal"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${"<i></i>".repeat(off)}${Array.from({ length: nd }, (_, i) => { const k = `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(i + 1)}`; return k > today ? `<b class="fut">${i + 1}</b>` : cell(k, i + 1); }).join("")}</div>${legend}</div>`;
+}
+act("hcalNav", (el) => { HCAL[el.dataset.k] = Math.min(0, (HCAL[el.dataset.k] || 0) + +el.dataset.n); refresh(); });
+const monthSpan = (key) => { const b = parseYmd(ymd()), mo = HCAL[key] || 0, f = new Date(b.getFullYear(), b.getMonth() + mo, 1), l = new Date(f.getFullYear(), f.getMonth() + 1, 0); return [ymd(f), ymd(l)]; };
+// Color según la desviación de la meta: verde ±5 %, azul más de +5 %, amarillo −5 a −15 %, rojo bajo −15 %
+const devCol = (v, goal) => { if (!v || !goal) return null; const d = (v - goal) / goal; return d > 0.05 ? "#3b82f6" : d >= -0.05 ? "#22c55e" : d >= -0.15 ? "#eab308" : "#ef4444"; };
+const devLegend = `<div class="legend"><span><i style="background:#22c55e"></i>en la meta (±5 %)</span><span><i style="background:#3b82f6"></i>sobre la meta</span><span><i style="background:#eab308"></i>hasta 15 % bajo</span><span><i style="background:#ef4444"></i>más de 15 % bajo</span></div>`;
+const kfmt = (n) => (n >= 1000 ? (Math.round(n / 100) / 10).toString().replace(".", ",") + "k" : String(n));
+async function stepsView() {
+  const goal = S.client.steps || 8000, day = await getDay(S.date), today = ymd();
+  const [a, b] = monthSpan("pasos"), days = await getDays([a, addDays(today, -30)].sort()[0], [b, today].sort()[0]);
+  const vals = (n) => Array.from({ length: n }, (_, i) => days[addDays(today, -i)]?.steps).filter(Boolean);
+  const v7 = vals(7), v30 = vals(30);
+  return `${head("Pasos", "inicio")}${dayStrip()}
+  <div class="card center"><div class="ring" style="--p:${Math.min(100, ((day.steps || 0) / goal) * 100)}"><div><b>${(day.steps || 0).toLocaleString("es-CL")}</b><small>de ${goal.toLocaleString("es-CL")}</small></div></div>
+  <button class="btn primary" data-a="stepsEdit">${day.steps ? "✎ Editar" : "＋ Anotar"} pasos del ${S.date === today ? "día" : fmtDate(S.date)}</button></div>
+  <div class="card stats3"><div><b>${v7.length ? r0(avg(v7)).toLocaleString("es-CL") : "—"}</b><small>Promedio 7 días</small></div><div><b>${v30.length ? r0(avg(v30)).toLocaleString("es-CL") : "—"}</b><small>Promedio 30 días</small></div><div><b>${v30.filter((x) => x >= goal * 0.95).length}</b><small>Días en meta (30 d)</small></div></div>
+  ${habitCal("pasos", (k, n) => { const v = days[k]?.steps, col = devCol(v, goal); return `<b style="${col ? `background:${col}` : "color:var(--dim)"}" title="${v ? v.toLocaleString("es-CL") + " pasos" : ""}">${n}${v ? `<small>${kfmt(v)}</small>` : ""}</b>`; }, devLegend)}`;
+}
+async function digestView() {
+  const day = await getDay(S.date), today = ymd(), [a, b] = monthSpan("digestion"), days = await getDays(a, [b, today].sort()[0]);
+  const reg = Object.entries(days).filter(([, d]) => d.depos != null), tot = sum(reg, ([, d]) => d.depos || 0);
+  const w = weekInfo(S.client, today), wd = w.days.filter((d) => d <= today), wk = await getDays(w.first, w.last);
+  return `${head("Digestión", "inicio")}${dayStrip()}
+  <div class="card"><div class="row between"><span><b>Deposiciones del ${S.date === today ? "día" : fmtDate(S.date)}</b></span><div class="stepper-s"><button data-a="depo" data-n="-1">−</button><b>${day.depos ?? 0}</b><button data-a="depo" data-n="1">+</button></div></div>
+  <button class="btn tiny mt" data-a="gutNote">${day.gut ? "Molestias ● (ver)" : "¿Molestias?"}</button></div>
+  <div class="card stats3"><div><b>${sum(wd, (d) => wk[d]?.depos || 0)}</b><small>Esta semana</small></div><div><b>${wd.filter((d) => (wk[d]?.depos || 0) > 0).length} de ${wd.length}</b><small>Días con deposición</small></div><div><b>${reg.length ? r1(tot / reg.length).toString().replace(".", ",") : "—"}</b><small>Promedio por día (mes)</small></div></div>
+  ${habitCal("digestion", (k, n) => { const v = days[k]?.depos || 0, g = days[k]?.gut; return `<b class="poo ${v ? "has" : ""}" title="${v ? v + " deposición" + (v > 1 ? "es" : "") : ""}">${v ? `<em style="font-size:${v === 1 ? 17 : v === 2 ? 23 : 28}px">💩</em>` : ""}<small>${n}</small>${g ? `<u title="Molestias">•</u>` : ""}</b>`; }, `<div class="legend"><span>💩 1 vez</span><span style="font-size:15px">💩</span><span>2 veces</span><span style="font-size:19px">💩</span><span>3 o más</span><span><u style="color:var(--r);text-decoration:none">•</u> molestias</span></div>`)}`;
+}
 async function sleepView() {
   const today = ymd(), d = await getDay(S.date), s = d.sleep || {};
   const days = await getDays(addDays(today, -40), today);
@@ -987,7 +1022,7 @@ async function measuresView() {
   return `${head("Medidas", "progreso")}
   <div class="card"><div class="row between"><div class="card-t">Nueva medición · ${fmtDate(ymd())}</div><button class="btn tiny" data-a="measureGuide">¿Cómo medir?</button></div>
   <p class="muted small">Cada 4 semanas, en centímetros.${last ? ` Última: ${fmtDate(last.id)}.` : ""}</p>
-  <div class="grid2">${MEASURE_ZONES.map(([k, l]) => `<label>${l}<input data-z="${k}" type="number" step="0.1" inputmode="decimal" placeholder="${last?.[k] ?? ""}"></label>`).join("")}</div>
+  <div class="grid2">${MEASURE_ZONES.map(([k, l]) => `<label>${l}<input data-z="${k}" type="text" step="0.1" inputmode="decimal" placeholder="${last?.[k] ?? ""}"></label>`).join("")}</div>
   <button class="btn primary big" data-a="measureSave">Guardar medición</button></div>
   ${all.length ? `<div class="card scroll-x"><table class="tbl"><tr><th>Zona</th>${all.slice(0, 6).map((m) => `<th>${fmtDate(m.id)}</th>`).join("")}</tr>${MEASURE_ZONES.map(([k, l]) => `<tr><td>${l}</td>${all.slice(0, 6).map((m) => `<td>${m[k] ?? "—"}</td>`).join("")}</tr>`).join("")}</table></div>` : ""}`;
 }
@@ -1067,8 +1102,8 @@ function calcHtml() {
   return `<div class="card"><div class="card-t">1 · Tus datos</div><div class="grid2">
     <label>Sexo<select data-a-change="calcF" data-k="sex"><option value="">—</option><option value="M" ${x.sex === "M" ? "selected" : ""}>Hombre</option><option value="F" ${x.sex === "F" ? "selected" : ""}>Mujer</option></select></label>
     <label>Fecha de nacimiento${r.age ? ` · ${r.age} años` : ""}<input type="date" value="${esc(x.birth)}" data-a-change="calcF" data-k="birth"></label>
-    <label>Estatura (cm)<input type="number" inputmode="decimal" value="${esc(x.height)}" data-a-change="calcF" data-k="height"></label>
-    <label>Peso (kg)<input type="number" inputmode="decimal" step="0.1" value="${esc(x.kg)}" data-a-change="calcF" data-k="kg"><small class="muted">Se llena con tu último pesaje</small></label></div>
+    <label>Estatura (cm)<input type="text" inputmode="decimal" value="${esc(x.height)}" data-a-change="calcF" data-k="height"></label>
+    <label>Peso (kg)<input type="text" inputmode="decimal" step="0.1" value="${esc(x.kg)}" data-a-change="calcF" data-k="kg"><small class="muted">Se llena con tu último pesaje</small></label></div>
     <label>Nivel de actividad<select data-a-change="calcF" data-k="act">${ACT_LEVELS.map(([v, l, d]) => `<option value="${v}" ${+x.act === v ? "selected" : ""}>${l} · ${d}</option>`).join("")}</select></label></div>
   ${r.miss ? `<div class="card"><p class="muted">Para calcular falta: <b>${r.miss.join(", ")}</b>.</p></div>` : `
   <div class="card"><div class="card-t">2 · Tu objetivo</div><p class="muted small">Tu mantención (lo que gastas en un día normal) es de <b>${r.maint.toLocaleString("es-CL")} kcal</b>. Elige qué quieres hacer:</p>
@@ -1136,7 +1171,7 @@ async function checkinView() {
     if (type === "text") inp = `<textarea rows="2" data-a-input="ciTxt" data-k="${k}">${esc(CI[k] || "")}</textarea>`;
     else if (type === "line") inp = `<input data-a-input="ciTxt" data-k="${k}" value="${esc(CI[k] || "")}" placeholder="${esc(ph || "Ejercicio, peso × reps")}">`;
     else if (type === "list3") inp = [1, 2, 3].map((n) => `<div class="ci-num"><b>${n}</b><input data-a-input="ciTxt" data-k="${k}${n}" value="${esc(CI[k + n] || "")}"></div>`).join("");
-    else if (type === "num") inp = `<input type="number" step="0.1" inputmode="decimal" data-a-input="ciTxt" data-k="${k}" value="${esc(CI[k] ?? "")}">`;
+    else if (type === "num") inp = `<input type="text" step="0.1" inputmode="decimal" data-a-input="ciTxt" data-k="${k}" value="${esc(CI[k] ?? "")}">`;
     else if (type.sc) inp = `<div class="ci-sc">${chips(k, scOpts(type).map((o) => [o, o]), CI[k], "ciChip")}<div class="ci-ends"><small>${esc(gtxt(type.lo))}</small><small>${esc(gtxt(type.hi))}</small></div></div>`;
     else if (type.d8) inp = chips(k, ["0", "1", "2", "3", "4", "5", "6", "7"].map((o) => [o, o]), CI[k], "ciChip");
     else if (type.urine) inp = `<div class="urine">${chips(k, ["1", "2", "3", "4", "5", "6", "7", "8"].map((o) => [o, o]), CI[k], "ciChip")}</div><small class="muted">1–3: bien hidratada/o · 4–5: toma más agua · 6–8: deshidratación</small>`;
