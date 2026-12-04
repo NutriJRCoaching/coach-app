@@ -15,7 +15,7 @@ import "./onboarding.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD } from "./data.js";
+import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { GROUPS } from "./foods.js";
 import { REAL_FOODS } from "./realfoods.js";
@@ -1164,12 +1164,14 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- Check-in (v1.66, pedido de Joaquín): UNA sola página con todo lo de la semana, en el orden en que la revisa:
 // números de la semana → macros día a día (toca un día y ve lo que comió) → peso → entrenamiento → fotos → su check-in → preanálisis (solo para él).
-const SEC_COL = { "Entrenamiento": "#ef4444", "Nutrición": "#22c55e", "Encuesta de tendencia de consumo": "#eab308", "Digestión": "#f97316", "Recuperación, rendimiento y energía": "#a855f7", "Estrés y ánimo": "#3b82f6", "Sintomatología": "#ec4899", "Experiencia con la asesoría": "#14b8a6", "Consultas / dudas": "#94a3b8" };
+const SEC_COL = { "Tus metas de la semana": "#eab308", "Peso y medidas": "#94a3b8", "Alimentación": "#22c55e", "Tendencia de consumo": "#eab308", "Hidratación": "#0ea5e9", "Actividad física": "#ef4444", "Sueño, bienestar y digestión": "#a855f7", "Ciclo menstrual": "#ec4899", "Síntomas": "#ec4899", "Cierre de la semana": "#14b8a6", "Entrenamiento": "#ef4444", "Nutrición": "#22c55e", "Encuesta de tendencia de consumo": "#eab308", "Digestión": "#f97316", "Recuperación, rendimiento y energía": "#a855f7", "Estrés y ánimo": "#3b82f6", "Sintomatología": "#ec4899", "Experiencia con la asesoría": "#14b8a6", "Consultas / dudas": "#94a3b8" };
 // Opción(es) ideales de cada escala: la elegida va en verde si es ideal, amarillo si está a un paso y rojo si está más lejos.
 // v1.66.2 (Joaquín): fuerza como la disposición; DOMS sin dolor/molestias leves verde, adolorido amarillo, muy adolorido e incapacitante rojo;
 // articular nada verde, leve amarillo; sueño vs semana anterior NEUTRO (depende de cómo fue la anterior). Sin ideal = azul neutro.
-const IDEAL = { entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [2, 3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4] };
-const FOOD_COL = { "Frutas": "#f43f5e", "Verduras": "#22c55e", "Lácteos": "#e2e8f0", "Carne/Pollo/Cerdo": "#b45309", "Pescado/Mariscos": "#0ea5e9", "Legumbres": "#a16207", "Huevo": "#facc15", "Frutos secos": "#d97706", "Semillas": "#84cc16", "Ultraprocesados": "#a855f7", "Mayo/Mantequilla/Margarina": "#fde68a", "Azúcar de mesa": "#f9a8d4", "Embutidos": "#ef4444", "Alcohol": "#8b5cf6" };
+const IDEAL = { entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [2, 3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4],
+  // v1.75.0 check-in de solo nutrición (escalas 1..n: índice 0 = 1)
+  nEnergia: [3, 4], nAdh: [7, 8, 9], nFuera: [0, 1], nHambre: [3, 4, 5], nSaciedad: [4, 5, 6], nOrina: [0, 1, 2], nRend: [2, 3, 4], nHoras: [3, 4], nCalSueno: [3, 4], nAnimo: [3, 4], nEstres: [0, 1], nDepos: [2], nBristol: [2, 3], nProg: [3, 4] };
+const FOOD_COL = { "Frutas": "#f43f5e", "Verduras": "#22c55e", "Lácteos": "#e2e8f0", "Carne/Pollo/Cerdo": "#b45309", "Pescado/Mariscos": "#0ea5e9", "Legumbres": "#a16207", "Huevo": "#facc15", "Frutos secos": "#d97706", "Semillas": "#84cc16", "Ultraprocesados": "#a855f7", "Mayo/Mantequilla/Margarina": "#fde68a", "Azúcar de mesa": "#f9a8d4", "Embutidos": "#ef4444", "Alcohol": "#8b5cf6", "Carnes rojas": "#b45309", "Carnes blancas": "#fdba74", "Pescados y mariscos": "#0ea5e9", "Huevos": "#facc15", "Azúcar": "#f9a8d4", "Miel": "#f59e0b", "Bebidas y jugos azucarados": "#c084fc", "Comidas fuera de casa o delivery": "#fb923c" };
 const freqN = (v) => (v === "Todos los días" ? 7 : parseInt(v, 10) || 0);
 function ciAnswers(ci, c) {
   const FG = c.freqGoals || {};
@@ -1178,10 +1180,14 @@ function ciAnswers(ci, c) {
   // v1.66.2: "Fuerza y rendimiento" pasó a la escala de la disposición (Muy baja…Muy alta); las respuestas antiguas se traducen
   const OLD_F = { "Muy malos": "Muy baja", "Malos": "Baja", "Regulares": "Normal", "Buenos": "Alta", "Muy buenos": "Muy alta" };
   if (OLD_F[ci.fuerza]) ci = { ...ci, fuerza: OLD_F[ci.fuerza] };
-  const scale = (k, label, opts) => { const i = opts.indexOf(ci[k]), id = IDEAL[k], dist = id && i >= 0 ? Math.min(...id.map((x) => Math.abs(x - i))) : null, col = dist == null ? "a" : dist === 0 ? "g" : dist === 1 ? "y" : "r";
-    return `<div class="qs"><div class="ql">${esc(label)}</div><div class="scale">${opts.map((o, j) => `<span class="${j === i ? "on " + col : id?.includes(j) ? "id" : ""}">${esc(o)}</span>`).join("")}${i < 0 ? `<span class="on a">${esc(ci[k])}</span>` : ""}</div>${det(k)}</div>`; };
+  const scale = (k, label, opts, disp = opts) => { const i = opts.indexOf(ci[k]), id = IDEAL[k], dist = id && i >= 0 ? Math.min(...id.map((x) => Math.abs(x - i))) : null, col = dist == null ? "a" : dist === 0 ? "g" : dist === 1 ? "y" : "r";
+    return `<div class="qs"><div class="ql">${esc(label)}</div><div class="scale">${opts.map((o, j) => `<span class="${j === i ? "on " + col : id?.includes(j) ? "id" : ""}">${esc(disp[j])}</span>`).join("")}${i < 0 ? `<span class="on a">${esc(ci[k])}</span>` : ""}</div>${det(k)}</div>`; };
   const text = (k, label) => `<div class="qt"><div class="ql">${esc(label)}</div><div class="qa2">${esc(Array.isArray(ci[k]) ? ci[k].join(", ") : ci[k])}</div>${det(k)}</div>`;
-  const secs = CHECKIN.filter((sec) => !sec.open).map((sec) => {
+  const FORM = ciFormFor(c), NUT = isNutCi(c);
+  // v1.75.0: las metas de la semana (las que definió el coach) con lo que respondió, en verde/amarillo/rojo según el objetivo
+  const metas = NUT && (ci.metasDef || []).length ? `<div class="cisec" style="--sc:#eab308"><h4>Metas de la semana</h4><div class="mtab">${ci.metasDef.map((g) => { const v = ci["m_" + g.id], col = goalColor(g, v);
+    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Objetivo: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? " días" : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
+  const secs = (NUT ? FORM.filter((sec) => !sec.body) : FORM.filter((sec) => !sec.open)).map((sec) => {
     const col = SEC_COL[sec.t] || "var(--acc)";
     if (sec.freq) { const qs = sec.q.filter(([k]) => show(ci[k])); if (!qs.length) return "";
       // v1.66.1: el color solo sale si Joaquín definió lo ideal para ESE cliente (c.freqGoals), porque depende de su plan
@@ -1192,14 +1198,18 @@ function ciAnswers(ci, c) {
         return `<div class="fr" style="--fc:${FOOD_COL[l] || "#888"}"><span class="fn"><i></i>${esc(l)}${g && !CI_FG ? ` <small class="muted">${goalTxt(g)}</small>` : ""}</span><span class="fbar">${[1, 2, 3, 4, 5, 6, 7].map((x) => `<b class="${x <= n ? "on" : ""}"></b>`).join("")}</span><span class="fv ${j}">${n === 7 ? "Todos los días" : n === 0 ? "0" : n + "×/sem"}</span>${ed}</div>`; }).join("")}</div></div>`; }
     const qs = sec.q.flatMap((x) => (x[2] === "list3" ? [[x[0], x[1], "list3"]] : [x])).filter(([k, , t]) => (t === "list3" ? [1, 2, 3].some((n) => show(ci[k + n])) : show(ci[k])));
     if (!qs.length) return "";
-    return `<div class="cisec" style="--sc:${col}"><h4>${esc(sec.t)}</h4>${qs.map(([k, label, t]) => t === "list3" ? `<div class="qt"><div class="ql">${esc(label)}</div><ol class="qa2 top3">${[1, 2, 3].filter((n) => show(ci[k + n])).map((n) => `<li>${esc(ci[k + n])}</li>`).join("")}</ol></div>`
+    return `<div class="cisec" style="--sc:${col}"><h4>${esc(sec.metas ? "Sobre sus metas" : sec.t)}</h4>${qs.map(([k, label, t]) => t === "list3" ? `<div class="qt"><div class="ql">${esc(label)}</div><ol class="qa2 top3">${[1, 2, 3].filter((n) => show(ci[k + n])).map((n) => `<li>${esc(ci[k + n])}</li>`).join("")}</ol></div>`
+      : t?.sc ? scale(k, label, scOpts(t), scOpts(t).map((o, j) => (j === 0 ? `1 · ${t.lo}` : j === t.sc - 1 ? `${t.sc} · ${t.hi}` : o))) : t?.d8 ? scale(k, label, ["0", "1", "2", "3", "4", "5", "6", "7"]) : t?.urine ? scale(k, label, ["1", "2", "3", "4", "5", "6", "7", "8"])
       : Array.isArray(t) ? scale(k, label, t) : t?.multi ? `<div class="qt"><div class="ql">${esc(label)}</div><div class="chips2">${(ci[k] || []).map((x) => `<span>${esc(x)}</span>`).join("") || '<span class="g">Ninguno</span>'}</div></div>` : text(k, label)).join("")}</div>`;
   }).join("");
   const shown = new Set(CHECKIN.flatMap((x) => x.q.map(([k]) => k)).concat(["facil", "barrera", "orgullo", "proxSemana", "foco", "accion", "accionDet", "accionFoco", "top1", "top2", "top3"]));
   const legacy = Object.entries(CHECKIN_OLD).filter(([k]) => !shown.has(k) && show(ci[k])).map(([k, l]) => text(k, l)).join("");
-  return `<div class="cisecs">${secs}${legacy ? `<div class="cisec"><h4>Otras respuestas (versión anterior)</h4>${legacy}</div>` : ""}${ci.ciclo ? `<div class="cisec" style="--sc:#ec4899"><h4>Ciclo</h4>${text("ciclo", "En ciclo menstrual")}</div>` : ""}</div>`;
+  const body = NUT && (show(ci.nCintura) || show(ci.nPeso) || ci.pesoApp) ? `<div class="cisec" style="--sc:#94a3b8"><h4>Peso y medidas</h4>${show(ci.nPeso) ? text("nPeso", "Peso promedio que anotó (kg)") : ""}${ci.pesoApp ? `<div class="qt"><div class="ql">Peso promedio según la app</div><div class="qa2">${String(ci.pesoApp).replace(".", ",")} kg</div></div>` : ""}${show(ci.nCintura) ? text("nCintura", "Cintura (cm)") : ""}</div>` : "";
+  return `<div class="cisecs">${metas}${body}${secs}${legacy ? `<div class="cisec"><h4>Otras respuestas (versión anterior)</h4>${legacy}</div>` : ""}${ci.ciclo ? `<div class="cisec" style="--sc:#ec4899"><h4>Ciclo</h4>${text("ciclo", "En ciclo menstrual")}</div>` : ""}</div>`;
 }
 function ciKey(ci) {
+  if (ci.form === "nut") { const it = [["Meta que más le costó", ci.nMetaCosto, "#ef4444"], ["Lo más difícil con la alimentación", ci.nDificil, "#ef4444"], ["Lo más fácil", ci.nFacil, "#22c55e"], ["Orgullosa/o de", ci.nOrgullo, "#22c55e"], ["Quiere mejorar", ci.nMejorar, "#eab308"], ["Dudas", ci.nDudas, "#3b82f6"], ["Necesita de ti", ci.nNecesita, "#3b82f6"], ["Algo más", ci.nOtro, "#94a3b8"]].filter(([, v]) => v);
+    return it.length ? `<div class="cikey">${it.map(([l, v, col]) => `<div class="ck2" style="--kc:${col}"><small>${l}</small><p>${esc(v)}</p></div>`).join("")}</div>` : ""; }
   const it = [["Seguimiento de su foco", ci.accionFoco ? `${ci.accionFoco} → ${ci.accion || "sin responder"}${ci.accionDet ? ` · ${ci.accionDet}` : ""}` : "", "#eab308"], ["Progreso · qué se le hace más fácil", ci.facil, "#22c55e"], ["Barreras", ci.barrera, "#ef4444"], ["De qué está orgulloso", ci.orgullo, "#22c55e"], ["La próxima semana", ci.proxSemana, "#3b82f6"], ["Foco que propone", ci.foco, "#eab308"]].filter(([, v]) => v);
   return it.length ? `<div class="cikey">${it.map(([l, v, col]) => `<div class="ck2" style="--kc:${col}"><small>${l}</small><p>${esc(v)}</p></div>`).join("")}</div>` : "";
 }
@@ -1233,6 +1243,7 @@ act("fgSet", async (el) => {
 let CI_W = false; // el gráfico de peso plegado queda abierto o cerrado al refrescar
 act("ciWTog", (el) => { CI_W = !el.parentElement.open; });
 async function checkinsView(c0, w) {
+  CW.ciW = w;
   const c = applyStage(c0, w.first), prevW = weekInfo(c, addDays(w.first, -7)), cid = c.id;
   const [ci, fbs, days, pdays, allDays, sessions, routines, photosAll] = await Promise.all([db.get(`clients/${cid}/checkins/${w.key}`), db.list(`clients/${cid}/feedbacks`), getDays(w.first, w.last, cid), getDays(prevW.first, prevW.last, cid), getDays(addDays(ymd(), -120), ymd(), cid), getSessions(cid), getRoutines(cid), db.list(`clients/${cid}/photos`).catch(() => [])]);
   const done = fbs.find((f) => f.id === w.key && (f.at || f.answered));
@@ -1252,11 +1263,13 @@ async function checkinsView(c0, w) {
   const cy = await db.get(`clients/${cid}/settings/cycle`).catch(() => null);
   const cyP = cy?.on && cy.share ? (cy.periods || []).filter((p) => p.start <= w.last && (p.end || w.last) >= addDays(w.first, -7)) : [];
   const wDet = `${pace ? `<p class="pace ${pace.k}">⚖️ ${paceTxt(pace)}</p>` : ""}${cyP.length ? `<p class="small cyline">🩸 Periodo: ${cyP.map((p) => `${fmtDate(p.start)}${p.end ? " – " + fmtDate(p.end) : " (en curso)"}`).join(" · ")} · puede explicar retención de líquido.</p>` : ""}<details class="wdet" ${CI_W ? "open" : ""}><summary data-a="ciWTog">📈 Ver cómo se movió el peso</summary>${weightCard(allDays)}</details>`;
-  return head + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet)
+  const nextW = weekInfo(c, addDays(w.last, 1));
+  const mg = isNutCi(c) ? `<div class="card coach-only" id="mgcard">${mgHtml(c0, w, nextW)}</div>` : "";
+  return head + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet)
     + sec(2, "Alimentación · macros del día a día") + `<div class="card">${macroTable(c, days, regDays, foodPh)}${(() => { const L = (c.supps || []).filter((x) => x.name); if (!L.length) return ""; const ds = w.days.filter((d) => d <= ymd()); return `<p class="small">💊 Suplementos: ${L.map((x) => `${esc(x.name)} <b>${ds.filter((d) => days[d]?.supps?.[x.id]).length}/${ds.length}</b> días`).join(" · ")}</p>`; })()}</div>`
     + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
     + sec(4, "Fotos") + `<div class="card">${fotos}</div>`
-    + sec(5, "Su check-in") + (ci ? `${ciKey(ci)}${ci.entrenos ? `<p class="small muted">Entrenamientos según él: <b>${esc(ci.entrenos)}</b> · días con registro de comida: ${ci.diasRegistrados ?? "—"}/7</p>` : ""}${ciAnswers(ci, c)}` : `<div class="card"><p class="muted">Aún no envía el check-in de esta semana.</p></div>`)
+    + sec(5, "Su check-in") + (ci ? `${ciKey(ci)}${ci.entrenos && ci.entrenos !== "0/0" ? `<p class="small muted">Entrenamientos según ${c.sex === "F" ? "ella" : "él"}: <b>${esc(ci.entrenos)}</b> · días con registro de comida: ${ci.diasRegistrados ?? "—"}/7</p>` : ""}${ciAnswers(ci, c)}` : `<div class="card"><p class="muted">Aún no envía el check-in de esta semana.</p></div>`)
     + `<details class="predet coach-only" open><summary>${sec(6, "Preanálisis <small class=\"muted\">(solo para ti)</small>")}</summary>${await preanalysis(c0, w)}</details>`
     + `<div class="coach-only">${sec(7, "Tu retro")}${await fbBlock(c0, w)}</div>`;
 }
@@ -1265,6 +1278,33 @@ act("ciMark", async (el) => { await db.set(`clients/${CW.cid}/feedbacks/${el.dat
 // ---------- Retroalimentación semanal
 // Preanálisis: lo que vale la pena decir en el video. v1.66: ordenado igual que la página de Check-in (números → alimentación → peso →
 // entrenamiento → fotos → su check-in → responder → foco), y cada punto con su color: verde destacar · rojo a trabajar · azul responder · gris normal.
+// ---------- v1.75.0: metas semanales del check-in de solo nutrición, editables por cliente y por semana (client.ciGoals[SNN])
+let MGW = null; // semana que se está editando
+function mgHtml(c, w, nextW) {
+  const wk = MGW && [w.key, nextW.key].includes(MGW) ? MGW : nextW.key, W = wk === w.key ? w : nextW, G = ciGoalsFor(c, wk);
+  const prevKey = "S" + String(W.n - 1).padStart(2, "0"), prevG = ciGoalsFor(c, prevKey);
+  return `<div class="row between"><div class="card-t">🎯 Metas semanales <small class="muted">· las ve en su inicio y en su check-in</small></div>
+    <div class="seg small"><button class="${wk === w.key ? "on" : ""}" data-a="mgWeek" data-w="${w.key}">Semana ${w.n}</button><button class="${wk === nextW.key ? "on" : ""}" data-a="mgWeek" data-w="${nextW.key}">Semana ${nextW.n}</button></div></div>
+  <p class="small muted">${wk === w.key ? "Metas de la semana que estás revisando (las que respondió o va a responder en este check-in)." : "Metas para la próxima semana: defínelas al dar la retro."} Se guardan solas.</p>
+  <div class="mged" data-w="${wk}">${G.map((g, i) => `<div class="mgr"><input value="${esc(g.q)}" placeholder="Pregunta: ¿Cuántos días…?" data-a-change="mgSet" data-i="${i}" data-f="q">
+    <input value="${esc(g.obj || "")}" placeholder="Objetivo: 4 días" data-a-change="mgSet" data-i="${i}" data-f="obj">
+    <select data-a-change="mgSet" data-i="${i}" data-f="type">${GOAL_TYPES.map(([v, l]) => `<option value="${v}" ${g.type === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <span class="row"><button class="icon-btn" data-a="mgMove" data-i="${i}" data-n="-1" ${i ? "" : "disabled"}>▲</button><button class="icon-btn" data-a="mgMove" data-i="${i}" data-n="1" ${i < G.length - 1 ? "" : "disabled"}>▼</button><button class="icon-btn" data-a="mgDel" data-i="${i}">✕</button></span>
+    ${["dias", "veces"].includes(g.type) && g.obj && goalTarget(g) == null ? `<small class="y">No encuentro el número de días/veces en el objetivo: escribe por ejemplo "4 días" o "5 de 7" para que se pinte el resultado.</small>` : ""}</div>`).join("") || `<p class="muted small">Sin metas para esta semana.</p>`}</div>
+  <div class="row gap wrap"><button class="btn small" data-a="mgAdd">＋ Agregar meta</button>${prevG.length && !G.length ? `<button class="btn small ghost" data-a="mgCopy" data-from="${prevKey}">Copiar las de la semana ${W.n - 1}</button>` : ""}</div>`;
+}
+async function mgSave(wk, G) {
+  const c0 = await getClient(CW.cid); await db.set("clients/" + CW.cid, { ciGoals: { ...(c0.ciGoals || {}), [wk]: G } }); // mapa completo (el modo demo no mezcla mapas anidados)
+  const c = await getClient(CW.cid), w = CW.ciW, box = $("#mgcard"); if (box && w) box.innerHTML = mgHtml(c, w, weekInfo(c, addDays(w.last, 1)));
+}
+const mgCur = async () => { const wk = $(".mged")?.dataset.w, c = await getClient(CW.cid); return [wk, JSON.parse(JSON.stringify(ciGoalsFor(c, wk)))]; };
+act("mgWeek", async (el) => { MGW = el.dataset.w; const c = await getClient(CW.cid), w = CW.ciW; $("#mgcard").innerHTML = mgHtml(c, w, weekInfo(c, addDays(w.last, 1))); });
+act("mgAdd", async () => { const [wk, G] = await mgCur(); G.push({ id: uid().slice(0, 6), q: "", obj: "", type: "dias" }); MGW = wk; mgSave(wk, G); });
+act("mgSet", async (el) => { const [wk, G] = await mgCur(), g = G[+el.dataset.i]; if (!g) return; g[el.dataset.f] = el.value.trim(); MGW = wk; mgSave(wk, G); });
+act("mgDel", async (el) => { const [wk, G] = await mgCur(); G.splice(+el.dataset.i, 1); MGW = wk; mgSave(wk, G); });
+act("mgMove", async (el) => { const [wk, G] = await mgCur(), i = +el.dataset.i, j = i + +el.dataset.n; if (j < 0 || j >= G.length) return; [G[i], G[j]] = [G[j], G[i]]; MGW = wk; mgSave(wk, G); });
+act("mgCopy", async (el) => { const [wk] = await mgCur(), c = await getClient(CW.cid); MGW = wk; mgSave(wk, ciGoalsFor(c, el.dataset.from).map((g) => ({ ...g, id: uid().slice(0, 6) }))); });
+
 async function preanalysis(c0, w) {
   const c = applyStage(c0, w.first), ph = c.phase || "", pw = weekInfo(c, addDays(w.first, -7));
   const [days, pdays, routines, sessions, ci, photos] = await Promise.all([getDays(w.first, w.last, c.id), getDays(pw.first, pw.last, c.id), getRoutines(c.id), getSessions(c.id), db.get(`clients/${c.id}/checkins/${w.key}`), db.list(`clients/${c.id}/photos`).catch(() => [])]);
@@ -1315,6 +1355,22 @@ async function preanalysis(c0, w) {
   if (ph0.length) add("fotos", "g", `Subió ${ph0.length} foto${ph0.length === 1 ? "" : "s"} esta semana: muéstralas lado a lado con las anteriores`);
   // su check-in
   if (ci) {
+    if (ci.form === "nut") {
+      for (const g of ci.metasDef || []) { const v = ci["m_" + g.id], col = goalColor(g, v); if (v == null || v === "") continue; add("ci", col === "g" ? "g" : col === "r" ? "r" : "m", `Meta “${esc(g.q)}”: <b>${esc(v)}</b>${g.obj ? ` (objetivo: ${esc(g.obj)})` : ""}`); }
+      if (ci.nMetaCosto) add("ci", "r", `La meta que más le costó: ${esc(ci.nMetaCosto)}`);
+      if (ci.nDificil) add("ci", "r", `Lo más difícil con la alimentación: ${esc(ci.nDificil)}`);
+      if (ci.nFacil) add("ci", "g", `Lo más fácil: ${esc(ci.nFacil)}`);
+      if (ci.nOrgullo) add("ci", "g", `Orgullo: ${esc(ci.nOrgullo)}`);
+      if (+ci.nAdh && +ci.nAdh <= 5) add("ci", "r", `Seguimiento del plan: <b>${ci.nAdh}/10</b>`);
+      if (+ci.nProg && +ci.nProg <= 2) add("ci", "r", `Conformidad con su progreso: <b>${ci.nProg}/5</b> — muéstrale lo que sí avanzó`);
+      if (+ci.nEstres >= 4) add("ci", "r", `Estrés ${ci.nEstres}/5${ci.nComEst ? `: ${esc(ci.nComEst)}` : ""}`);
+      if (+ci.nCalSueno && +ci.nCalSueno <= 2) add("ci", "r", `Calidad de sueño ${ci.nCalSueno}/5${ci.nHoras ? ` · ${esc(ci.nHoras)} h` : ""}`);
+      const sint = (ci.nSint || []).filter((x) => x !== "Ninguno"); if (sint.length) add("ci", "r", `Síntomas: ${sint.map(esc).join(", ")}${ci.nSintOtro ? ` · ${esc(ci.nSintOtro)}` : ""}`);
+      if (ci.nMejorar) add("resp", "b", `Quiere mejorar: ${esc(ci.nMejorar)}`);
+      if (ci.nDudas) add("resp", "b", `Dudas: ${esc(ci.nDudas)}`);
+      if (ci.nNecesita) add("resp", "b", `Necesita de ti: ${esc(ci.nNecesita)}`);
+      if (ci.nAjustes) add("resp", "b", `Ajustes que hizo por su cuenta: ${esc(ci.nAjustes)}`);
+    }
     if (ci.accionFoco) add("ci", ci.accion === "Lo logré" ? "g" : "r", `Su foco “${esc(ci.accionFoco)}”: <b>${esc(ci.accion || "sin responder")}</b>${ci.accionDet ? ` · ${esc(ci.accionDet)}` : ""}`);
     if (ci.orgullo) add("ci", "g", `Está orgulloso de: ${esc(ci.orgullo)}`);
     if (ci.facil) add("ci", "g", `Más fácil que hace un mes: ${esc(ci.facil)}`);

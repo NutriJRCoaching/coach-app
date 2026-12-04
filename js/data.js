@@ -635,6 +635,87 @@ export const PLAN_Q = new Set(["adhPlan", "nutDificil", "nutFacil", "nutMejorar"
 export const CHECKIN_OLD = { cintura: "Circunferencia de cintura (cm)", momentoDificil: "¿Qué comida o momento del día te costó más?", todos: "¿Hiciste todos los entrenamientos?", progCarga: "¿Hubo progreso de carga/repeticiones?", progTec: "¿Hubo progreso de técnica?", comEnt: "Comentarios de entrenamiento", motivNut: "Motivación para tomar buenas decisiones alimentarias", contribuyen: "¿Las decisiones que tomaste contribuyen a tus objetivos?", comNut: "Comentarios de nutrición", comFreq: "Comentarios de consumo", comRec: "Comentarios de recuperación", dificil: "¿Algo que se te haya dificultado más?", mejorar: "¿Algo que desees mejorar para la semana que viene?", expResp: "Tiempo de respuesta", expServ: "Servicio en general" };
 
 
+// ---------- v1.75.0 (Joaquín): check-in de los clientes de SOLO NUTRICIÓN = su formulario de Google (el de Déborah),
+// con un bloque de "metas de la semana" que el coach edita por cliente y por semana (client.ciGoals = { S03: [meta…] }).
+// Meta: { id, q (pregunta), obj (objetivo que ve el cliente), type: "dias" (0–7) | "veces" (0–3 o más) | "num" | "texto" }.
+// Tipos nuevos de pregunta: { sc: n, lo, hi } escala 1..n con etiquetas en los extremos · { d8: 1 } días 0–7 · { urine: 1 } color de orina 1–8.
+export const isNutCi = (c) => c?.service === "nutricion";
+export const ciGoalsFor = (c, wkey) => (c?.ciGoals || {})[wkey] || [];
+export const GOAL_TYPES = [["dias", "Días (0–7)"], ["veces", "Veces (0–3 o más)"], ["num", "Número"], ["texto", "Texto corto"]];
+export const VECES = ["0", "1", "2", "3 o más"];
+// Número de días/veces que pide el objetivo ("4 días", "5 de 7", "al menos 1 vez", "diarios") → para pintar el resultado
+export function goalTarget(g) {
+  const o = String(g?.obj || "").toLowerCase();
+  if (g?.type === "veces") { const m = o.match(/(\d+)\s*(vez|veces)/); return m ? +m[1] : null; }
+  if (g?.type !== "dias") return null;
+  let m = o.match(/(\d)\s*de\s*7/); if (m) return +m[1];
+  m = o.match(/(\d)\s*(días|dias|noches?|d\b)/); if (m) return +m[1];
+  if (/diari|todos los días|cada día|todas las noches/.test(o)) return 7;
+  return null;
+}
+export const goalVal = (g, v) => (v == null || v === "" ? null : g.type === "veces" ? (v === "3 o más" ? 3 : +v) : g.type === "dias" ? +v : null);
+export const goalColor = (g, v) => { const t = goalTarget(g), n = goalVal(g, v); if (t == null || n == null || isNaN(n)) return ""; return n >= t ? "g" : t >= 3 && n >= t - 1 ? "y" : "r"; };
+export const SC = (n, lo, hi) => ({ sc: n, lo, hi });
+export const scOpts = (t) => Array.from({ length: t.sc }, (_, i) => String(i + 1));
+export const CHECKIN_NUT = [
+  { t: "Tus metas de la semana", metas: true, open: true, q: [
+    ["nEnergia", "¿Cómo estuvo tu energía esta semana?", SC(5, "Muy baja", "Muy alta")],
+    ["nMetaCosto", "¿Qué meta te costó más esta semana y por qué?", "text"]
+  ] },
+  { t: "Peso y medidas", body: true, q: [
+    ["nCintura", "Circunferencia de cintura (cm) · a la altura del ombligo, en ayunas", "num"]
+  ] },
+  { t: "Alimentación", q: [
+    ["nAdh", "Del 1 al 10, ¿qué tanto pudiste seguir el plan de alimentación esta semana?", SC(10, "Nada", "Completamente")],
+    ["nFuera", "¿Cuántas comidas fuera del plan tuviste esta semana?", ["0", "1–2", "3–4", "5 o más"]],
+    ["nHambre", "Del 1 al 10, ¿cómo estuvo tu hambre esta semana?", SC(10, "Casi sin hambre", "Mucha hambre todo el día")],
+    ["nSaciedad", "Del 1 al 10, ¿qué tan satisfecho quedabas después de comer?", SC(10, "Seguía con hambre", "Demasiado lleno")],
+    ["nAntojos", "¿Tuviste antojos? ¿En qué momento?", { multi: ["No tuve antojos", "En la mañana", "En la tarde", "En la noche", "El fin de semana"] }],
+    ["nDistrib", "¿Sientes que la distribución de tus tiempos de comida se adapta bien a ti y a tu rutina?", "text"],
+    ["nAjustes", "Si no se adapta del todo, ¿has hecho ajustes por tu cuenta para cumplir tus requerimientos? ¿Cuáles?", "text"],
+    ["nPorcionar", "¿Tuviste dificultades para porcionar algún alimento? ¿Cuál?", "text"],
+    ["nFacil", "¿Qué se te hizo más fácil con la alimentación esta semana?", "text"],
+    ["nDificil", "¿Qué se te hizo más difícil con la alimentación esta semana y por qué?", "text"]
+  ] },
+  { t: "Tendencia de consumo", freq: true, q: ["Lácteos", "Carnes rojas", "Carnes blancas", "Pescados y mariscos", "Huevos", "Frutos secos", "Semillas", "Mayo/Mantequilla/Margarina", "Ultraprocesados", "Embutidos", "Azúcar", "Miel", "Bebidas y jugos azucarados", "Comidas fuera de casa o delivery"].map((f) => ["f_" + f, f, { d8: 1 }]) },
+  { t: "Hidratación", q: [["nOrina", "¿De qué color fue tu orina la mayor parte de la semana?", { urine: 1 }]] },
+  { t: "Actividad física", q: [
+    ["nDiasEnt", "¿Cuántos días entrenaste o hiciste deporte esta semana?", { d8: 1 }],
+    ["nIntens", "Intensidad promedio de tus entrenamientos", SC(10, "Muy suave", "Esfuerzo máximo")],
+    ["nPreEnt", "¿Comiste algo antes de entrenar? ¿Qué y cuánto tiempo antes?", "text"],
+    ["nRend", "¿Cómo estuvo tu rendimiento entrenando esta semana?", SC(5, "Mucho peor de lo habitual", "Mucho mejor de lo habitual")],
+    ["nCambioRend", "¿Notaste algún cambio en tu rendimiento deportivo o en tu recuperación? Cuéntame.", "text"]
+  ] },
+  { t: "Sueño, bienestar y digestión", sleep: true, q: [
+    ["nHoras", "Horas de sueño promedio por noche", ["Menos de 5", "5–6", "6–7", "7–8", "Más de 8"]],
+    ["nCalSueno", "Calidad del sueño", SC(5, "Muy mala", "Excelente")],
+    ["nHorario", "Hora promedio de dormir y de despertar", "line", null, "Ej: 0:30 y 8:00"],
+    ["nAnimo", "Ánimo esta semana", SC(5, "Muy bajo", "Muy alto")],
+    ["nEstres", "Estrés esta semana", SC(5, "Muy bajo", "Muy alto")],
+    ["nComEst", "Si quieres, cuéntame más sobre tu energía, ánimo o estrés esta semana", "text"],
+    ["nDepos", "¿Cuántas veces fuiste al baño (deposiciones) esta semana?", ["Menos de 3", "3–6", "1 al día", "Más de 1 al día"]],
+    ["nBristol", "¿Cómo fueron tus deposiciones la mayor parte de la semana? (escala de Bristol)", ["Tipo 1: trozos duros separados, como nueces", "Tipo 2: forma de salchicha, con grumos", "Tipo 3: salchicha con grietas en la superficie", "Tipo 4: salchicha lisa y blanda", "Tipo 5: trozos blandos con bordes definidos", "Tipo 6: trozos blandos con bordes irregulares, pastosa", "Tipo 7: líquida, sin trozos sólidos"]]
+  ] },
+  { t: "Ciclo menstrual", fem: true, q: [
+    ["nMenst", "¿Tuviste tu menstruación esta semana?", ["Sí", "No", "No aplica"]],
+    ["nCiclo", "¿Notaste cambios por tu ciclo?", { multi: ["Más hambre o antojos", "Menos energía", "Hinchazón o retención", "Cambios en la digestión", "Cambios de ánimo", "Ninguno"] }]
+  ] },
+  { t: "Síntomas", q: [
+    ["nSint", "¿Tuviste alguno de estos síntomas esta semana?", { multi: ["Dolores de cabeza", "Debilidad o fatiga sin motivo aparente", "Mareos o visión borrosa", "Adormecimiento de alguna parte del cuerpo", "Calambres", "Falta de aire (disnea)", "Sed excesiva", "Ganas de orinar frecuentemente", "Orina oscura o turbia", "Apetito muy aumentado", "Pérdida de apetito", "Pitido en el oído", "Piel pálida", "Caída de cabello abundante", "Uñas quebradizas o muy blandas", "Acné", "Picazón", "Alergias", "Cicatrización lenta", "Náuseas y/o vómitos", "Diarrea", "Estreñimiento", "Distensión abdominal (hinchazón)", "Gases excesivos", "Reflujo", "Acidez", "Cambios de ánimo", "Irritabilidad excesiva", "Insomnio", "Dificultad para concentrarse", "Ninguno"] }],
+    ["nSintOtro", "Otro síntoma o comentario", "line", null, "Opcional"]
+  ] },
+  { t: "Cierre de la semana", q: [
+    ["nProg", "¿Cómo te sientes con el progreso que tuviste esta semana?", SC(5, "Nada conforme", "Muy conforme")],
+    ["nOrgullo", "Menciona 3 cosas de las que te sientes orgulloso esta semana", "text"],
+    ["nMejorar", "¿Qué te gustaría mejorar para la próxima semana?", "text"],
+    ["nDudas", "¿Tienes dudas o consultas sobre tu plan de alimentación o sobre nutrición en general?", "text"],
+    ["nNecesita", "¿Necesitas algo en específico de mí esta semana?", "text"],
+    ["nSuger", "¿Tienes alguna sugerencia para mejorar tu experiencia con la asesoría?", "text"],
+    ["nOtro", "¿Hay algo más que quieras comentarme?", "text"]
+  ] }
+];
+export const ciFormFor = (c) => (isNutCi(c) ? CHECKIN_NUT : CHECKIN);
+
 // ---------- Calendario del mes con las etapas (lu–do), como un calendario normal
 const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 // opts: { month: "AAAA-MM", selWeek: n, act: "acción al tocar un día", nav: "acción ‹ ›", paint: true }
@@ -703,11 +784,11 @@ export function payMsg(c, pay, late = false) {
 }
 
 // ---------- Textos en femenino si la clienta es mujer (c.sex === "F"). Las respuestas se guardan igual (en masculino) para no romper comparaciones; solo cambia lo que se muestra.
-const FEM = { orgulloso: "orgullosa", adolorido: "adolorida", seguro: "segura", hambriento: "hambrienta", satisfecho: "satisfecha", recuperado: "recuperada", relajado: "relajada", despierto: "despierta" };
+const FEM = { lleno: "llena", orgulloso: "orgullosa", adolorido: "adolorida", seguro: "segura", hambriento: "hambrienta", satisfecho: "satisfecha", recuperado: "recuperada", relajado: "relajada", despierto: "despierta" };
 export const isFem = (c = S.client) => c?.sex === "F";
 export function gtxt(s, c = S.client) {
   if (!isFem(c) || !s) return s;
-  return String(s).replace(/\b(orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto)\b/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
+  return String(s).replace(/\b(lleno|orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto)\b/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
 }
 
 // ---------- Check-in: a qué semana corresponde

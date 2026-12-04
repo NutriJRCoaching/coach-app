@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.75.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.76.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -786,6 +786,14 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.76.0 (3-dic) — Check-in de solo nutrición = formulario de Déborah, con metas semanales editables (pedido de Joaquín)
+- Joaquín eligió: los clientes de **solo nutrición** (`service === "nutricion"`, `isNutCi`) usan como check-in su formulario de Google (el de Déborah) → `CHECKIN_NUT` en data.js (`ciFormFor(c)` elige el formulario). Los de 1 a 1 y solo entrenamiento siguen con `CHECKIN`.
+- Secciones: Tus metas de la semana (metas + energía 1–5 + qué meta costó más) · Peso y medidas (peso promedio automático desde los pesajes de la app, o la pregunta si no hay; cintura) · Alimentación (adherencia 1–10, comidas fuera del plan, hambre y saciedad 1–10, antojos, distribución, ajustes, porcionar, fácil, difícil; días registrados automático) · Tendencia de consumo (sus 14 grupos, días 0–7) · Hidratación (color de orina 1–8 con colores) · Actividad física · Sueño, bienestar y digestión (+ resumen automático del sueño) · Ciclo menstrual (solo `sex === "F"`) · Síntomas (lista completa del formulario) · Cierre. Claves con prefijo `n…`; el check-in guarda `form: "nut"`, `metasDef` (copia de las metas de esa semana) y `pesoApp`.
+- Tipos nuevos de pregunta: `{ sc: n, lo, hi }` (escala 1..n con etiquetas), `{ d8 }` (0–7), `{ urine }` (1–8). En el panel se muestran con la escala completa y verde/amarillo/rojo según `IDEAL` (claves `n…`).
+- **Metas semanales**: `client.ciGoals = { S03: [{ id, q, obj, type }] }`, type `dias` (0–7) / `veces` (0–3 o más) / `num` / `texto`. Se editan en el panel → Check-in → tarjeta "🎯 Metas semanales" (solo coach), con pestañas semana que se revisa / semana siguiente, ▲▼, ✕, "Copiar las de la semana anterior"; se guardan solas (se escribe el mapa completo de `ciGoals`, porque el modo demo no mezcla mapas anidados). `goalTarget` saca el número del objetivo ("4 días", "5 de 7", "al menos 1 vez", "diarios") para pintar el resultado (`goalColor`); si no lo encuentra, avisa en el editor.
+- El cliente ve sus metas en el inicio ("🎯 Tus metas de la semana N") y en el check-in (con "Objetivo: …"). Panel: bloque "Metas de la semana" con lo que respondió vs objetivo, `ciKey` propio (meta que más costó, difícil, fácil, orgullo, mejorar, dudas, necesita) y preanálisis con las metas, adherencia, conformidad, estrés, sueño y síntomas.
+- Probado en modo demo (cliente de nutrición llenando el check-in y coach revisándolo y editando metas) sin errores.
 
 ## v1.74.0 (3-dic) — Solo nutrición: rutinas propias rehechas, Mis alimentos y racha nueva (pedidos de Joaquín)
 - **Racha**: el estado sin racha ya no usa la tarjeta antigua (`.streak.off`): sale la tarjeta nueva `.streakc` con 0 ("Empieza tu racha" / "Empieza una racha nueva", mejor racha). La racha ya no depende de `home_kcal`: sale en los 3 servicios.
