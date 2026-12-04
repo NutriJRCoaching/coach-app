@@ -1051,3 +1051,14 @@ input, select, textarea { border-radius: 12px; }
 .mgpick small { display: block; margin: 6px 0 4px; }
 .exsug { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; margin-top: 6px; padding: 2px; }
 .tgl { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; } .tgl input { margin-top: 3px; width: 18px; height: 18px; } .tgl small { display: block; }
+/* v1.75.0 check-in de solo nutrición y metas semanales */
+.ci-sc .ci-ends { display: flex; justify-content: space-between; margin-top: 2px; } .ci-sc .ci-ends small { color: var(--muted); font-size: 11px; }
+.ci-obj { display: block; color: var(--y); font-size: 12px; margin-top: 2px; }
+.urine .chips button:nth-child(1) { background: #fffbe6; color: #333; } .urine .chips button:nth-child(2) { background: #fff5b8; color: #333; } .urine .chips button:nth-child(3) { background: #fdec82; color: #333; } .urine .chips button:nth-child(4) { background: #f8dc4a; color: #333; }
+.urine .chips button:nth-child(5) { background: #eec428; color: #222; } .urine .chips button:nth-child(6) { background: #d9a514; color: #111; } .urine .chips button:nth-child(7) { background: #b9820c; color: #fff; } .urine .chips button:nth-child(8) { background: #8f5c06; color: #fff; }
+.urine .chips button.on { outline: 3px solid var(--acc); outline-offset: 1px; }
+.goalsc ul { margin: 4px 0 0; padding-left: 18px; } .goalsc li { margin: 3px 0; font-size: 13.5px; }
+.mtab { display: grid; gap: 6px; } .mrow { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); } .mrow small { display: block; }
+.mv { padding: 3px 10px; border-radius: 99px; white-space: nowrap; } .mv.g { background: var(--g-s); color: var(--g); } .mv.y { background: var(--y-s); color: var(--y); } .mv.r { background: var(--r-s, rgba(239,68,68,.15)); color: var(--r); } .mv.a { background: var(--b-s); color: var(--b); }
+.mged { display: grid; gap: 8px; margin: 8px 0; } .mgr { display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 6px; align-items: center; } .mgr small { grid-column: 1 / -1; }
+@media (max-width: 700px) { .mgr { grid-template-columns: 1fr 1fr; } .mgr input:first-child { grid-column: 1 / -1; } }
