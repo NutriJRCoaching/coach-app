@@ -151,11 +151,17 @@ const fire = {
     return onSnapshot(ref, (s) => cb(isCol ? s.docs.map((d) => ({ id: d.id, ...d.data() })) : s.exists() ? s.data() : null), (e) => console.error(e));
   },
   whenSynced() { return this.m.waitForPendingWrites(this.db); },
-  onAuth(cb) { this.m.onAuthStateChanged(this.auth, (u) => { this.user = u; cb(u); }); },
-  async signIn(email, pass, keep = true) {
-    await this.m.setPersistence(this.auth, keep ? this.m.indexedDBLocalPersistence : this.m.browserSessionPersistence);
-    await this.m.signInWithEmailAndPassword(this.auth, email, pass);
+  onAuth(cb) {
+    this.m.onAuthStateChanged(this.auth, (u) => {
+      this.user = u;
+      // v1.78.1: quien entró antes con "Mantener sesión iniciada" desmarcado tenía la sesión guardada solo mientras la app
+      // estuviera abierta (el celular cierra las apps instaladas seguido → pedía correo y clave a cada rato). Se pasa a guardada.
+      if (u) { try { if (localStorage.getItem("keep") === "0") { localStorage.setItem("keep", "1"); this.m.setPersistence(this.auth, this.m.indexedDBLocalPersistence).catch(() => {}); } } catch {} }
+      cb(u);
+    });
   },
+  // La sesión SIEMPRE queda guardada en el celular (IndexedDB y, de respaldo, localStorage, como se configuró en init).
+  async signIn(email, pass) { await this.m.signInWithEmailAndPassword(this.auth, email, pass); },
   // Cuenta nueva del cliente: queda creada y se le manda el correo de verificación
   async signUp(email, pass) {
     const cred = await this.m.createUserWithEmailAndPassword(this.auth, email, pass);
