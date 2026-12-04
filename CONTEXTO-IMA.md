@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.76.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.76.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -786,6 +786,9 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.76.2 (4-dic) — Tu guion en el preanálisis
+- En el preanálisis de cada semana, arriba: "📝 Tu guion" (`clients/{id}/prenotes/{SNN}.text`, acciones `scrEdit`/`scrSave`): texto propio de Joaquín para decir en la retro. Como está dentro de `.pre`, sale en el guion a la derecha al grabar (no en el video). Primer uso: guion de la semana 2 de Déborah.
 
 ## v1.76.0 (3-dic) — Check-in de solo nutrición = formulario de Déborah, con metas semanales editables (pedido de Joaquín)
 - Joaquín eligió: los clientes de **solo nutrición** (`service === "nutricion"`, `isNutCi`) usan como check-in su formulario de Google (el de Déborah) → `CHECKIN_NUT` en data.js (`ciFormFor(c)` elige el formulario). Los de 1 a 1 y solo entrenamiento siguen con `CHECKIN`.
