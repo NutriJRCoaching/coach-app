@@ -1066,3 +1066,11 @@ input, select, textarea { border-radius: 12px; }
 .myscr { border-left: 3px solid var(--acc); padding: 6px 12px; margin: 8px 0 12px; background: var(--surf2); border-radius: 8px; } .myscr h4 { margin: 4px 0; }
 .scrtxt { white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
 .recguide .myscr button { display: none; }
+/* v1.76.4 calendarios de hábitos y metas plegables */
+.goalsc summary { cursor: pointer; font-weight: 700; font-size: 13.5px; list-style: none; display: flex; justify-content: space-between; align-items: center; } .goalsc summary::-webkit-details-marker { display: none; }
+.goalsc summary::after { content: "▾"; color: var(--muted); } .goalsc[open] summary::after { content: "▴"; } .goalsc ul { margin-top: 8px; }
+.hcal b, .hcal i { aspect-ratio: auto; height: 46px; } .hcal b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.05; font-size: 10.5px; background: var(--surf2); } .hcal b small { font-size: 8.5px; opacity: .9; font-weight: 600; } .hcal b.fut { color: var(--dim); background: transparent; }
+.hcal b.poo { background: var(--surf2); color: var(--muted); position: relative; } .hcal b.poo em { font-style: normal; line-height: 1; } .hcal b.poo.has small { position: absolute; top: 2px; left: 4px; font-size: 8px; }
+.hcal b.poo u { position: absolute; top: 0; right: 4px; color: var(--r); text-decoration: none; font-size: 14px; }
+a.card-t { color: inherit; text-decoration: none; display: block; }
+.pvquick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 14px; } .pvquick .chip { padding: 5px 11px; }

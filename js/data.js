@@ -651,7 +651,7 @@ export function goalTarget(g) {
   if (g?.type === "veces") { const m = o.match(/(\d+)\s*(vez|veces|d[ií]as?|noches?)/); return m ? +m[1] : null; }
   if (g?.type !== "dias") return null;
   let m = o.match(/(\d)\s*de\s*(los\s*)?7/); if (m) return +m[1];
-  m = o.match(/(\d)\s*(días|dias|noches?|d\b)/); if (m) return +m[1];
+  m = o.match(/(\d)\s*(días|dias|día|dia|noches?|veces|vez|d\b)/); if (m) return +m[1];
   if (/diari|todos los días|cada día|todas las noches/.test(o)) return 7;
   return null;
 }

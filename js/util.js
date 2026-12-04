@@ -12,7 +12,7 @@ export const diffDays = (a, b) => Math.round((parseYmd(a) - parseYmd(b)) / 864e5
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const r1 = (n) => Math.round((+n || 0) * 10) / 10;
 export const r0 = (n) => Math.round(+n || 0);
-export const num = (v) => (v === "" || v == null || isNaN(+v) ? null : +v);
+export const num = (v) => { if (typeof v === "string") v = v.trim().replace(",", "."); return v === "" || v == null || isNaN(+v) ? null : +v; };
 export const sum = (a, f = (x) => x) => a.reduce((t, x) => t + (+f(x) || 0), 0);
 export const avg = (a) => (a.length ? sum(a) / a.length : null);
 export const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;

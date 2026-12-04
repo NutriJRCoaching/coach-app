@@ -168,3 +168,10 @@ export function exTrendHtml(T, name) {
   <div class="small muted">${T.slice(-6).reverse().map((x) => `${x.date.slice(8)}/${x.date.slice(5, 7)}: <b>${x.w}×${x.r}</b>${x.rir !== "" && x.rir != null ? (x.rir === "F" ? " al fallo" : " RIR " + x.rir) : ""} → ${String(Math.round(x.v * 10) / 10).replace(".", ",")} kg`).join(" · ")}</div>
   <p class="muted small">Estimación con la fórmula de Brzycki contando las reps en reserva, con la mejor serie de cada sesión de esta rutina. No es un máximo probado: sirve para ver la tendencia.</p>`;
 }
+
+// v1.76.4: iPhone en español muestra "," en el teclado decimal; los campos decimales son type="text" inputmode="decimal"
+// y aquí se cambia la coma por punto antes de que lo lea cualquier acción (captura → corre primero)
+document.addEventListener("input", (e) => {
+  const t = e.target; if (!(t instanceof HTMLInputElement) || t.inputMode !== "decimal" || !t.value.includes(",")) return;
+  const p = t.selectionStart; t.value = t.value.replace(/,/g, "."); try { t.setSelectionRange(p, p); } catch {}
+}, true);

@@ -176,7 +176,7 @@ function setRow(ex, i, j) {
   const st = ex.sets[j], ref = refSet(prev, ex.exId, j), t = ex.target[j] || {};
   const grp = ex.sides && j % 2 === 0 ? `<div class="sgrp"><b>Serie ${j / 2 + 1}</b><span id="diff-${i}-${j / 2}">${pairDiff(ex, j / 2)}</span></div>` : "";
   return `${grp}<div class="set ${st.done ? "done" : ""} ${ex.sides ? "sided" : ""}" id="set-${i}-${j}"><span class="sn">${ex.sides ? `<small class="sidel ${j % 2 ? "d" : "i"}">– ${j % 2 ? "Der." : "Izq."}</small>` : `<b>${j + 1}</b>`}</span>
-  <input type="number" inputmode="decimal" step="0.5" value="${st.w}" placeholder="${t.w ?? ref?.w ?? ""}" data-a-change="setVal" data-j="${j}" data-k="w">
+  <input type="text" inputmode="decimal" step="0.5" value="${st.w}" placeholder="${t.w ?? ref?.w ?? ""}" data-a-change="setVal" data-j="${j}" data-k="w">
   <label class="repbox ${t.reps ? "" : "free"}">${t.reps ? `<span class="rt" title="Reps de tu plan">${esc(t.reps)}</span>` : ""}<input type="number" inputmode="numeric" value="${st.r}" placeholder="${ref?.r ?? (parseInt(t.reps) || "")}" data-a-change="setVal" data-j="${j}" data-k="r"></label>
   <button class="rirb ${st.rir === "" ? "" : "rir" + st.rir}" data-a="rirPick" data-j="${j}">${st.rir === "" ? "–" : st.rir}</button>
   ${!has("train_tech") ? "" : `<button class="techb ${st.tech || ""}" data-a="techPick" data-j="${j}">${TECH_L[st.tech || ""]}</button>`}
@@ -256,7 +256,7 @@ const warmHtml = (w, inc) => { const L = w > 0 ? warmSets(w, inc) : [];
     <p class="muted small">Sin llegar a cansarte: descansa ~1 min entre cada una. No se anotan en el registro.</p>` : `<p class="muted small">Anota el peso de tu primera serie para ver la aproximación.</p>`; };
 act("warmOpen", () => {
   const ex = cur(), ref = refSet(prev, ex.exId, 0), w = +ex.sets[0]?.w || parseFloat(String(ex.wSug || "").replace(",", ".")) || +ref?.w || 0;
-  sheet(`Aproximación · ${ex.name}`, `<label>Peso de tu primera serie (kg)<input type="number" inputmode="decimal" step="0.5" value="${w || ""}" data-a-input="warmW"></label><div id="warmOut">${warmHtml(w, +ex.inc || 2.5)}</div>`);
+  sheet(`Aproximación · ${ex.name}`, `<label>Peso de tu primera serie (kg)<input type="text" inputmode="decimal" step="0.5" value="${w || ""}" data-a-input="warmW"></label><div id="warmOut">${warmHtml(w, +ex.inc || 2.5)}</div>`);
 });
 act("warmW", (el) => { const o = document.getElementById("warmOut"); if (o) o.innerHTML = warmHtml(+el.value || 0, +cur().inc || 2.5); });
 act("addSet", () => {

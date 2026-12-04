@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.76.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.77.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -786,6 +786,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.77.0 (4-dic) — Calendarios de hábitos, metas plegables, decimales con coma y "Ver como cliente" en Hoy
+- **Calendario del mes de hábitos** (`habitCal(key, cell, legend)` en client.js, con ‹ › por mes en `HCAL`), para todos los servicios: **Pasos** (vista nueva `#pasos`: anotar, promedios 7/30 días, días en meta y calendario con los pasos de cada día), **Agua** (calendario al final de `#agua`, con los litros) y **Digestión** (vista nueva `#digestion`: deposiciones del día, molestias, resumen de la semana y calendario con 💩 de tamaño según 1 / 2 / 3+ veces; punto rojo = molestias). Color por desviación de la meta (`devCol`): verde ±5 %, azul sobre +5 %, amarillo −5 a −15 %, rojo bajo −15 %. En el inicio la tarjeta de Pasos abre `#pasos` (el botón sigue anotando) y "Digestión · ver ›" abre `#digestion`.
+- Metas de la semana en el inicio: desplegable "🎯 Haz clic para ver aquí tus metas de la semana N" (`details.goalsc`).
+- **Decimales con coma (iPhone)**: René no podía poner decimales en el entrenamiento: en iPhone en español el teclado decimal trae "," y un `type="number"` la rechaza (queda vacío). Todos los campos `inputmode="decimal"` del cliente pasaron a `type="text"`; ui.js cambia la coma por punto en captura antes de cualquier acción y `num()` también acepta coma.
+- **Hoy (coach)**: fila "👁 Ver como cliente:" con un botón por cliente activo, y 👁 en cada tarjeta de pendientes.
 
 ## v1.76.3 (4-dic) — Metas redactadas como metas
 - Cada meta semanal tiene la **pregunta** del check-in (`q`) y la **meta redactada** como la ve el cliente (`obj`, ej. "Desayunar antes de empezar a trabajar 3 de 7 días de la semana"). El inicio del cliente muestra solo la meta redactada; en el check-in sale "Tu meta: …" bajo la pregunta. `goalTarget` lee el número desde la meta (acepta "3 de 7", "4 de los 7", "5 días", "4 noches", "diarios" y números en palabras: "una vez", "un día").
