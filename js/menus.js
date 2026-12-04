@@ -207,7 +207,7 @@ const loadMW = (c, phase) => { const P = c.plans?.[phase] || null; MW = { cid: c
 export async function menusEditor(c) {
   if (!MW || MW.cid !== c.id || !c.phaseList.some((x) => x.phase === MW.phase)) loadMW(c, c.curPhase);
   else if (!MW.dirty) loadMW(c, MW.phase);
-  const idx = await foodIndex();
+  const idx = await foodIndex(); FIX = idx;
   return `<datalist id="foodDL">${[...idx.values()].map((f) => `<option value="${esc(f.name)}">`).join("")}</datalist><div id="menuEd">${editorHtml(c)}</div>`;
 }
 function totals(mn) {
@@ -222,6 +222,23 @@ function totals(mn) {
   return { t, por };
 }
 const hasBudget = (m) => m.free && +m.budget?.kcal > 0;
+// Índice de alimentos del editor (se llena en menusEditor) y alimentos de cada grupo para el desplegable
+let FIX = null;
+const FREE_ROW = new WeakSet(); // filas donde el coach eligió "Escribir otro…"
+const groupFoods = (cat) => [...(FIX?.values() || [])].filter((f) => f.cat === cat && f.portion > 0).sort((a, b) => a.name.localeCompare(b.name, "es"));
+const isPG = (cat) => !!GROUPS[cat]?.[4];
+// Huevos contados como carne magra (planes pasados desde PDF): el huevo tiene su propio grupo (75 kcal · C 0,5 · L 5 · P 6)
+const EGG_RE = /^huevos?( entero| duro| cocido| revuelto)?s?$/;
+const eggsAsMeat = (menus) => { let n = 0; for (const mn of menus || []) for (const m of mn.meals || []) for (const it of m.items || []) if (it.cat === "Carnes magras" && EGG_RE.test(nk(it.name))) n++; return n; };
+// Celda "Alimento": con grupo de intercambio = desplegable con los alimentos de ese grupo; sin grupo (extra) = texto libre
+function foodCell(it, i, j) {
+  const base = `data-a-change="meIt" data-i="${i}" data-j="${j}"`;
+  const list = isPG(it.cat) ? groupFoods(it.cat) : [];
+  if (!list.length || FREE_ROW.has(it)) return `<input list="foodDL" value="${esc(it.name)}" ${base} data-f="name" placeholder="${it.cat ? "Escribe el alimento…" : "Elige el grupo o escribe un extra…"}">`;
+  const inList = list.some((f) => nk(f.name) === nk(it.name));
+  return `<select ${base} data-f="pick">${!it.name ? `<option value="" selected>Elige un alimento…</option>` : inList ? "" : `<option value="__keep" selected>${esc(it.name)} (del plan)</option>`}
+    ${list.map((f) => `<option value="${esc(f.name)}" ${nk(f.name) === nk(it.name) ? "selected" : ""}>${esc(f.name)} · ${r0(f.portion)} g${f.medida ? " · " + esc(f.medida) : ""}</option>`).join("")}<option value="__other">✎ Escribir otro alimento…</option></select>`;
+}
 // Color de cada tiempo de comida (borde y cápsula en "Mi plan")
 const MCOL = [[/libre|durante el d/, "#94a3b8"], [/^pre ?entreno/, "#22c55e"], [/desayuno/, "#f59e0b"], [/colaci[oó]n (am|1)|media ma/, "#14b8a6"], [/almuerzo/, "#ef4444"], [/colaci[oó]n (pm|2)/, "#a855f7"], [/once|merienda/, "#3b82f6"], [/cena/, "#6366f1"], [/colaci[oó]n 3/, "#ec4899"], [/colaci[oó]n/, "#14b8a6"]];
 const MPAL = ["#f59e0b", "#14b8a6", "#ef4444", "#a855f7", "#3b82f6", "#6366f1", "#ec4899"];
@@ -336,6 +353,7 @@ function editorHtml(c) {
   ${MW.imported ? `<div class="note">Plan importado y publicado: revisa las opciones y la pauta. Si no era el que querías, toca ↶ Deshacer.</div>` : ""}
   <div class="seg scroll optseg">${ms.map((x, k) => `<button class="${k === MW.k ? "on" : ""}" style="--oc:${optColor(k)}" data-a="meOpt" data-k="${k}"><i class="gdot" style="background:${optColor(k)}"></i>${esc(x.name || "Opción " + (k + 1))}${x.leg ? " 🫘" : ""}</button>`).join("")}<button data-a="meAdd">＋ Nueva opción</button></div>
   ${ms.length && !hasLeg ? `<div class="note row between"><span>Falta el <b>día con legumbres</b>: arma una opción propia para ese día (no se le pide al cliente que modifique otra).</span><button class="btn small" data-a="meLegAdd">＋ Día con legumbres</button></div>` : ""}</div>
+  ${eggsAsMeat(ms) ? `<div class="note warnn row between"><span>⚠ Hay <b>${eggsAsMeat(ms)} huevo(s) contados como carne magra</b> (11 g de proteína y 2 g de grasa por porción). El huevo tiene su propio grupo: 75 kcal · C 0,5 · L 5 · P 6 por unidad.</span><button class="btn small" data-a="meEggFix">Pasar huevos al grupo Huevo</button></div>` : ""}
   ${targetsCard(c)}${pautaWarn()}${pautaCard(c)}`;
   if (!mn) return head;
   const oc = optColor(MW.k);
@@ -357,10 +375,10 @@ function editorHtml(c) {
     <div class="meal-mac">${macTxt(mealTot(m))}</div>
     <label class="chk mt"><input type="checkbox" ${m.free ? "checked" : ""} data-a-change="meFree" data-i="${i}"> Libre durante el día (sin horario: lo reparte como pueda, ej. turno de trabajo)</label>
     ${m.free ? `<div class="small mt"><span class="muted">Aporte total de esta comida (opcional; si lo llenas, reemplaza la suma de los extras):</span> ${[["kcal", "Kcal"], ["cho", "CHO"], ["fat", "Lípidos"], ["prot", "Proteína"]].map(([k, l]) => `<label class="exin">${l}<input type="number" step="1" min="0" value="${m.budget?.[k] ?? ""}" data-a-change="meBudget" data-i="${i}" data-f="${k}"></label>`).join("")}</div>` : ""}
-    <table class="tbl me-t"><tr><th>Alimento</th><th>Grupo</th><th>Porciones</th><th>Gramos</th><th>Medida casera</th><th></th></tr>
-    ${(m.items || []).map((it, j) => `<tr style="--gc:${GCOL[it.cat] || "transparent"}" class="git"><td><input list="foodDL" value="${esc(it.name)}" data-a-change="meIt" data-i="${i}" data-j="${j}" data-f="name" placeholder="Escribe y elige…"></td>
-      <td><select data-a-change="meIt" data-i="${i}" data-j="${j}" data-f="cat"><option value="">—</option>${Object.keys(GROUPS).map((g) => `<option ${g === it.cat ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></td>
-      <td><input type="number" step="0.25" min="0" value="${it.por ?? ""}" data-a-change="meIt" data-i="${i}" data-j="${j}" data-f="por" style="width:80px" ${it.gp ? "" : 'disabled title="Sin porción de intercambio: usa gramos"'}></td>
+    <table class="tbl me-t"><tr><th>Grupo</th><th>Alimento</th><th>Porciones</th><th>Gramos</th><th>Medida casera</th><th></th></tr>
+    ${(m.items || []).map((it, j) => `<tr style="--gc:${GCOL[it.cat] || "transparent"}" class="git"><td><select data-a-change="meIt" data-i="${i}" data-j="${j}" data-f="cat"><option value="">— Extra (sin grupo)</option>${Object.keys(GROUPS).map((g) => `<option ${g === it.cat ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></td>
+      <td>${foodCell(it, i, j)}</td>
+      <td><input type="number" step="0.25" min="0" value="${it.por ?? ""}" data-a-change="meIt" data-i="${i}" data-j="${j}" data-f="por" style="width:80px" ${isPG(it.cat) ? "" : 'disabled title="Extra sin grupo de intercambio: usa gramos"'}></td>
       <td><input type="number" step="1" min="0" value="${it.g ? r0(it.g) : ""}" data-a-change="meIt" data-i="${i}" data-j="${j}" data-f="g" style="width:80px"></td>
       <td class="muted small">${esc(homeMeasure(it.g, it.medida, it.medidaG) || "")}</td><td><button class="icon-btn" data-a="meItDel" data-i="${i}" data-j="${j}">✕</button></td></tr>
       ${isExtra(it) && !hasBudget(m) ? `<tr class="exrow"><td colspan="6"><span class="badge">Extra</span> <span class="small muted">Aporte de ${it.g ? r0(it.g) + " g" : "esta cantidad"}:</span>
@@ -381,7 +399,7 @@ act("meMeal", (el) => { cur().meals[+el.dataset.i][el.dataset.f] = el.value; red
 act("meMealAdd", () => { cur().meals.push({ name: "Comida " + (cur().meals.length + 1), time: "", items: [] }); redraw(); });
 act("meMealDel", async (el) => { const m = cur().meals[+el.dataset.i]; if (m.items?.length && !(await confirmBox(`¿Quitar ${m.name} y sus alimentos?`))) return; cur().meals.splice(+el.dataset.i, 1); redraw(); });
 act("meMealMove", (el) => { const a = cur().meals, i = +el.dataset.i, j = i + +el.dataset.n; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; redraw(); });
-act("meItAdd", (el) => { const m = cur().meals[+el.dataset.i]; (m.items ||= []).push({ name: "", cat: "", por: 1, g: 0 }); redraw(); setTimeout(() => { const ins = $$(`#menuEd [data-i="${el.dataset.i}"][data-f="name"][list]`); ins[ins.length - 1]?.focus(); }, 0); });
+act("meItAdd", (el) => { const m = cur().meals[+el.dataset.i]; (m.items ||= []).push({ name: "", cat: "", por: 1, g: 0 }); redraw(); setTimeout(() => { const ins = $$(`#menuEd select[data-i="${el.dataset.i}"][data-f="cat"]`); ins[ins.length - 1]?.focus(); }, 0); });
 act("meExAdd", (el) => { const m = cur().meals[+el.dataset.i]; (m.items ||= []).push({ name: "", cat: "", por: null, gp: null, g: 0, kcal: 0, cho: 0, fat: 0, prot: 0 }); redraw(); });
 act("meLeg", (el) => { cur().leg = el.checked; redraw(); });
 act("mePhase", (el) => { loadMW(S._coachClient, el.dataset.p); redraw(false); }); // lo de la etapa anterior ya quedó guardado solo
@@ -398,6 +416,17 @@ act("mePautaCopy", async () => {
   if (+p["Carnes grasas"] >= 1) p["Carnes grasas"] -= 1; else p["Carnes magras"] = Math.max(0, (+p["Carnes magras"] || 0) - 1);
   MW.pautaLeg = p; MW.openPauta = true; redraw();
 });
+// Pasa los huevos que venían como "Carnes magras" al grupo Huevo y mueve esas porciones en la pauta
+// (en la pauta se mueve lo más repetido entre las opciones de ese día: ej. 2 huevos en casi todas)
+act("meEggFix", () => {
+  const moved = (mn) => { let n = 0; for (const m of mn.meals || []) for (const it of m.items || []) if (it.cat === "Carnes magras" && EGG_RE.test(nk(it.name))) { n += +it.por || 0; it.cat = "Huevo"; } return n; };
+  const per = MW.menus.map((mn) => [!!mn.leg, moved(mn)]);
+  const mode = (leg) => { const c = {}; for (const [l, n] of per) if (l === leg) c[n] = (c[n] || 0) + 1; const e = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return e ? +e[0] : 0; };
+  const shift = (p, n) => { if (!n || !p) return; const cm = +p["Carnes magras"] || 0, k = Math.min(n, cm); if (!k) return; p["Carnes magras"] = Math.round((cm - k) * 100) / 100; if (!p["Carnes magras"]) delete p["Carnes magras"]; p["Huevo"] = (+p["Huevo"] || 0) + k; };
+  const nN = mode(false), nL = per.some(([l]) => l) ? mode(true) : nN;
+  shift(MW.pauta, nN); if (Object.values(MW.pautaLeg || {}).some((v) => +v)) shift(MW.pautaLeg, nL);
+  MW.openPauta = true; redraw(); toast(`Huevos pasados al grupo Huevo · pauta: ${nN} porc. de carne magra → huevo${nL !== nN ? ` (legumbres: ${nL})` : ""}`);
+});
 // El día con legumbres es una opción propia del plan: parte como copia de la opción elegida y se ajusta a su pauta
 act("meLegAdd", () => { const x = clone(cur() || newMenu("")); x.id = uid(); x.name = "Día con legumbres"; x.leg = true; x.note = x.note || "Para los días que comes porotos, lentejas o garbanzos."; MW.menus.push(x); MW.k = MW.menus.length - 1; redraw(); toast("Ajusta los alimentos a la pauta del día con legumbres"); });
 act("meNoTime", (el) => { cur().noTime = el.checked; redraw(); });
@@ -410,12 +439,26 @@ act("meIt", async (el) => {
     it.name = v.trim(); const x = (await foodIndex()).get(nk(v));
     if (x) { it.name = x.name; it.cat = x.cat || ""; it.gp = x.portion || null; it.medida = x.medida || ""; it.medidaG = x.medidaG || null; }
     else { it.gp = null; it.medida = ""; it.medidaG = null; }
-    if (it.gp) { it.por = it.por || 1; it.g = r1(it.por * it.gp); delete it.p100; } else { it.por = null; }
+    if (it.gp) { it.por = it.por || 1; it.g = r1(it.por * it.gp); delete it.p100; } else if (isPG(it.cat)) it.por = +it.por || 1; else { it.por = null; }
     // Sin grupo: si la base trae su aporte por 100 g, el extra calcula sus macros con los gramos
     if (x && !it.gp && isExtra(it) && x.kcal) { it.p100 = [x.kcal, x.cho, x.fat, x.prot].map((v) => +v || 0); exCalc(it); }
-  } else if (f === "cat") it.cat = v;
+  } else if (f === "pick") {
+    if (v === "__other") { FREE_ROW.add(it); redraw(false); setTimeout(() => $(`#menuEd [data-i="${el.dataset.i}"][data-j="${el.dataset.j}"][data-f="name"]`)?.focus(), 0); return; }
+    if (v === "__keep" || !v) return;
+    const x = (await foodIndex()).get(nk(v)); if (!x) return;
+    Object.assign(it, { name: x.name, cat: x.cat, gp: x.portion, medida: x.medida || "", medidaG: x.medidaG || null }); it.por = +it.por || 1; it.g = r1(it.por * it.gp);
+    ["kcal", "cho", "fat", "prot", "p100"].forEach((k) => delete it[k]);
+  } else if (f === "cat") {
+    it.cat = v; FREE_ROW.delete(it);
+    if (isPG(v)) { // con grupo: cuenta por porciones (si el alimento no es de ese grupo, queda sin porción de la base)
+      const x = it.name ? (await foodIndex()).get(nk(it.name)) : null;
+      if (!x || x.cat !== v) { it.gp = null; it.medida = ""; it.medidaG = null; }
+      it.por = +it.por || 1; if (it.gp) it.g = r1(it.por * it.gp);
+      ["kcal", "cho", "fat", "prot", "p100"].forEach((k) => delete it[k]);
+    } else { it.por = null; it.gp = null; it.kcal ??= 0; it.cho ??= 0; it.fat ??= 0; it.prot ??= 0; }
+  }
   else if (f === "por") { it.por = num(v); if (it.gp) it.g = r1(it.por * it.gp); }
-  else if (f === "g") { it.g = num(v); if (it.gp) it.por = Math.round((it.g / it.gp) * 100) / 100; exCalc(it); }
+  else if (f === "g") { it.g = num(v); if (it.gp) it.por = Math.round((it.g / it.gp) * 100) / 100; else if (isPG(it.cat) && +it.por > 0 && it.g > 0) it.gp = r1(it.g / it.por); exCalc(it); }
   else if (["kcal", "cho", "fat", "prot"].includes(f)) { it[f] = num(v) || 0; delete it.p100; }
   redraw();
 });

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.74.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 3-dic-2026, versión **1.75.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -798,6 +798,12 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Sesión con `train_self`: se ven los objetivos de cada serie (aunque `train_targets` esté apagado), sin botón Reemplazos SOS; si no hay tips: "agrégalos editando tu rutina".
 - Idea de Joaquín a futuro (no hecha): **programas básicos** (foco glúteo, foco brazos…) para vender dentro de la app, más baratos para quienes tienen plan nutricional.
 - Probado en modo demo (Chrome headless con rutas de Playwright, sin servidor): racha, comida, crear/editar alimento con corrección de registros, editor de rutina, revisión semanal, sesión unilateral y guía, sin errores.
+
+## v1.75.0 (3-dic) — Huevo en su propio grupo y editor del plan con desplegable por grupo (revisión del plan de Déborah)
+- **Bug del huevo**: en la base de intercambio (`js/intercambio.js`) "Huevo entero" estaba en **Carnes magras**, así que el editor lo sumaba como carne magra (11 g P y 2 g L por porción) y no con el aporte del huevo. Los planes pasados desde PDF tenían "Huevos"/"Huevo" también como Carnes magras. Ahora "Huevo entero" va en el grupo **Huevo** (`GROUPS.Huevo` = 75 kcal · C 0,5 · L 5 · P 6 por unidad). Clara de huevo y huevo de codorniz siguen en carnes magras.
+- Déborah: con los huevos como carne magra cada opción daba ≈1958 kcal · C 272 · L 53 · P 96 (meta 1970 · 271 · 60 · 87): +9 g de proteína y −7 g de grasa. Con el huevo bien contado da 1978 · 271 · 59 · 86 (calza). El queso semicurado (1 porción de lácteos altos en grasa, 25 g) no era el problema.
+- **Aviso en el editor** si hay huevos contados como carne magra (`eggsAsMeat`, `EGG_RE`: huevo/huevos/huevo entero/duro/cocido/revuelto) con botón **"Pasar huevos al grupo Huevo"** (`meEggFix`): cambia el grupo de esos ítems y mueve en la pauta las porciones de Carnes magras → Huevo según lo más repetido entre las opciones de ese día (normal y legumbres por separado). Se guarda solo y tiene Deshacer. Al 3-dic también había huevos como carne magra en Joaquín (3), Vicente (4), Felipe (1) y René (4): no se tocaron (revisar con Joaquín: sus PDF pueden haber contado el huevo como carne magra a propósito).
+- **Editor del plan (fila de alimento)**: ahora **Grupo primero** (incluye "— Extra (sin grupo)") y después **Alimento como desplegable** con los alimentos de ese grupo (`foodCell`, `groupFoods`; muestra gramos y medida de 1 porción) + "✎ Escribir otro alimento…" (texto libre, `FREE_ROW`). Si el nombre del plan no está en la base sale como "X (del plan)". **Porciones siempre editables** cuando hay grupo de intercambio (antes quedaban bloqueadas si el alimento no traía porción de la base, ej. al elegir el grupo a mano); si no hay gramos por porción, al escribir gramos y porciones se deduce `gp`. Al agregar alimento se enfoca el grupo.
 
 ## Ideas de tracked.gg por servicio (2-dic, esperando que Joaquín elija)
 Propuestas en el chat del 1-2 dic. OJO: "récords personales" ya existe (v1.64) y hambre/energía ya están en el check-in semanal (preguntas `hambre`, `saciedad`, `enerSes`, `enerFuera`).
