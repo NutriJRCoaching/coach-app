@@ -1186,7 +1186,7 @@ function ciAnswers(ci, c) {
   const FORM = ciFormFor(c), NUT = isNutCi(c);
   // v1.75.0: las metas de la semana (las que definió el coach) con lo que respondió, en verde/amarillo/rojo según el objetivo
   const metas = NUT && (ci.metasDef || []).length ? `<div class="cisec" style="--sc:#eab308"><h4>Metas de la semana</h4><div class="mtab">${ci.metasDef.map((g) => { const v = ci["m_" + g.id], col = goalColor(g, v);
-    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Objetivo: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? " días" : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
+    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Objetivo: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? (v === "1" ? " día" : " días") : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
   const secs = (NUT ? FORM.filter((sec) => !sec.body) : FORM.filter((sec) => !sec.open)).map((sec) => {
     const col = SEC_COL[sec.t] || "var(--acc)";
     if (sec.freq) { const qs = sec.q.filter(([k]) => show(ci[k])); if (!qs.length) return "";
