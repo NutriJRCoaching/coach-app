@@ -1386,11 +1386,21 @@ async function preanalysis(c0, w) {
     if (ci.proxSemana) add("resp", "b", `La próxima semana: ${esc(ci.proxSemana)}`);
     if (ci.sugerencia) add("resp", "b", `Sugerencia: ${esc(ci.sugerencia)}`);
   }
+  // v1.76.2 (Joaquín): su propio guion escrito para esa semana, arriba del preanálisis (sale en el guion al grabar, no en el video)
+  const note = (await db.get(`clients/${c.id}/prenotes/${w.key}`).catch(() => null))?.text || "";
+  const myScript = `<div class="myscr"><div class="row between"><h4>📝 Tu guion</h4><button class="btn tiny ghost" data-a="scrEdit" data-w="${w.key}">${note ? "Editar" : "＋ Escribir"}</button></div>${note ? `<div class="scrtxt">${esc(note)}</div>` : ""}</div>`;
   const secs = SEC.filter(([k]) => L[k].length).map(([k, t], i) => `<div class="pre-sec"><h4>${i + 1} · ${t}</h4><ul>${L[k].map(([c, x]) => `<li class="pk-${c}">${x}</li>`).join("")}</ul></div>`).join("");
   return `<div class="card pre"><div class="row between"><div class="card-t">Preanálisis · semana ${w.n} ${ci ? "" : '<span class="badge y">sin check-in</span>'}</div><div class="pre-leg small"><span class="pk-g">destacar</span><span class="pk-r">a trabajar</span><span class="pk-b">responder</span><span class="pk-m">normal</span></div></div>
-  <div class="pre-s">${secs || '<p class="muted small">Aún no hay datos de esta semana.</p>'}${ci?.foco ? `<div class="pre-sec foco"><h4>Foco de la semana</h4><p><b>${esc(ci.foco)}</b> <small class="muted">(lo propuso en su check-in)</small></p></div>` : ""}</div>
+  ${myScript}<div class="pre-s">${secs || '<p class="muted small">Aún no hay datos de esta semana.</p>'}${ci?.foco ? `<div class="pre-sec foco"><h4>Foco de la semana</h4><p><b>${esc(ci.foco)}</b> <small class="muted">(lo propuso en su check-in)</small></p></div>` : ""}</div>
   <p class="small muted">Guion para un video de 3–4 min, en el mismo orden de la página de Check-in: parte por un logro (verde), elige 1 o 2 cosas a trabajar (rojo) mostrando el dato, responde lo azul y cierra con un solo foco. Lo gris está normal: no hace falta mencionarlo.</p></div>`;
 }
+
+act("scrEdit", async (el) => {
+  const wk = el.dataset.w, cid = CW.cid, cur = (await db.get(`clients/${cid}/prenotes/${wk}`).catch(() => null))?.text || "";
+  sheet("Tu guion · semana " + +wk.slice(1), `<p class="small muted">Lo que quieres decir en la retro. Aparece arriba del preanálisis y a la derecha mientras grabas (no sale en el video).</p>
+  <textarea id="scrT" rows="18">${esc(cur)}</textarea><div class="row gap"><button class="btn primary big grow" data-a="scrSave" data-w="${wk}">Guardar</button></div>`, { full: true });
+});
+act("scrSave", async (el) => { await db.set(`clients/${CW.cid}/prenotes/${el.dataset.w}`, { text: $("#scrT").value, at: Date.now() }); closeSheet(); toast("Guion guardado ✓"); refresh(); });
 
 // Tu respuesta (antes pestaña Retroalimentación, v1.67 dentro de Check-in): videos enviados, respuesta del cliente, la grabación y lo que se publica
 async function fbBlock(c, w) {

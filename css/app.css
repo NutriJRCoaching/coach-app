@@ -1062,3 +1062,7 @@ input, select, textarea { border-radius: 12px; }
 .mv { padding: 3px 10px; border-radius: 99px; white-space: nowrap; } .mv.g { background: var(--g-s); color: var(--g); } .mv.y { background: var(--y-s); color: var(--y); } .mv.r { background: var(--r-s, rgba(239,68,68,.15)); color: var(--r); } .mv.a { background: var(--b-s); color: var(--b); }
 .mged { display: grid; gap: 8px; margin: 8px 0; } .mgr { display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 6px; align-items: center; } .mgr small { grid-column: 1 / -1; }
 @media (max-width: 700px) { .mgr { grid-template-columns: 1fr 1fr; } .mgr input:first-child { grid-column: 1 / -1; } }
+/* v1.76.2 guion propio en el preanálisis */
+.myscr { border-left: 3px solid var(--acc); padding: 6px 12px; margin: 8px 0 12px; background: var(--surf2); border-radius: 8px; } .myscr h4 { margin: 4px 0; }
+.scrtxt { white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.recguide .myscr button { display: none; }
