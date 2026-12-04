@@ -1186,7 +1186,7 @@ function ciAnswers(ci, c) {
   const FORM = ciFormFor(c), NUT = isNutCi(c);
   // v1.75.0: las metas de la semana (las que definió el coach) con lo que respondió, en verde/amarillo/rojo según el objetivo
   const metas = NUT && (ci.metasDef || []).length ? `<div class="cisec" style="--sc:#eab308"><h4>Metas de la semana</h4><div class="mtab">${ci.metasDef.map((g) => { const v = ci["m_" + g.id], col = goalColor(g, v);
-    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Objetivo: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? (v === "1" ? " día" : " días") : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
+    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Meta: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? (v === "1" ? " día" : " días") : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
   const secs = (NUT ? FORM.filter((sec) => !sec.body) : FORM.filter((sec) => !sec.open)).map((sec) => {
     const col = SEC_COL[sec.t] || "var(--acc)";
     if (sec.freq) { const qs = sec.q.filter(([k]) => show(ci[k])); if (!qs.length) return "";
@@ -1285,12 +1285,12 @@ function mgHtml(c, w, nextW) {
   const prevKey = "S" + String(W.n - 1).padStart(2, "0"), prevG = ciGoalsFor(c, prevKey);
   return `<div class="row between"><div class="card-t">🎯 Metas semanales <small class="muted">· las ve en su inicio y en su check-in</small></div>
     <div class="seg small"><button class="${wk === w.key ? "on" : ""}" data-a="mgWeek" data-w="${w.key}">Semana ${w.n}</button><button class="${wk === nextW.key ? "on" : ""}" data-a="mgWeek" data-w="${nextW.key}">Semana ${nextW.n}</button></div></div>
-  <p class="small muted">${wk === w.key ? "Metas de la semana que estás revisando (las que respondió o va a responder en este check-in)." : "Metas para la próxima semana: defínelas al dar la retro."} Se guardan solas.</p>
-  <div class="mged" data-w="${wk}">${G.map((g, i) => `<div class="mgr"><input value="${esc(g.q)}" placeholder="Pregunta: ¿Cuántos días…?" data-a-change="mgSet" data-i="${i}" data-f="q">
-    <input value="${esc(g.obj || "")}" placeholder="Objetivo: 4 días" data-a-change="mgSet" data-i="${i}" data-f="obj">
+  <p class="small muted">Cada meta tiene la <b>pregunta</b> que responde en el check-in y la <b>meta redactada</b> como la ve en su inicio. ${wk === w.key ? "Metas de la semana que estás revisando (las que respondió o va a responder en este check-in)." : "Metas para la próxima semana: defínelas al dar la retro."} Se guardan solas.</p>
+  <div class="mged" data-w="${wk}">${G.map((g, i) => `<div class="mgr"><input value="${esc(g.q)}" placeholder="Pregunta del check-in: ¿Cuántos días…?" data-a-change="mgSet" data-i="${i}" data-f="q">
+    <input value="${esc(g.obj || "")}" placeholder="Meta como la ve: Comer al menos 2 frutas 5 días a la semana" data-a-change="mgSet" data-i="${i}" data-f="obj">
     <select data-a-change="mgSet" data-i="${i}" data-f="type">${GOAL_TYPES.map(([v, l]) => `<option value="${v}" ${g.type === v ? "selected" : ""}>${l}</option>`).join("")}</select>
     <span class="row"><button class="icon-btn" data-a="mgMove" data-i="${i}" data-n="-1" ${i ? "" : "disabled"}>▲</button><button class="icon-btn" data-a="mgMove" data-i="${i}" data-n="1" ${i < G.length - 1 ? "" : "disabled"}>▼</button><button class="icon-btn" data-a="mgDel" data-i="${i}">✕</button></span>
-    ${["dias", "veces"].includes(g.type) && g.obj && goalTarget(g) == null ? `<small class="y">No encuentro el número de días/veces en el objetivo: escribe por ejemplo "4 días" o "5 de 7" para que se pinte el resultado.</small>` : ""}</div>`).join("") || `<p class="muted small">Sin metas para esta semana.</p>`}</div>
+    ${["dias", "veces"].includes(g.type) && g.obj && goalTarget(g) == null ? `<small class="y">No encuentro el número de días/veces en la meta: incluye por ejemplo "4 días", "5 de 7" o "al menos una vez" para que se pinte el resultado.</small>` : ""}</div>`).join("") || `<p class="muted small">Sin metas para esta semana.</p>`}</div>
   <div class="row gap wrap"><button class="btn small" data-a="mgAdd">＋ Agregar meta</button>${prevG.length && !G.length ? `<button class="btn small ghost" data-a="mgCopy" data-from="${prevKey}">Copiar las de la semana ${W.n - 1}</button>` : ""}</div>`;
 }
 async function mgSave(wk, G) {

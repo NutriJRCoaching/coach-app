@@ -122,7 +122,7 @@ async function home() {
   ${ps === "hoy" ? `<div class="card paycard">${payMsg(c, pay)}</div>` : ""}
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
   ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach respondió tu check-in · Semana ${+freshFb(c).week.slice(1)}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
-  ${date === today ? (() => { const wk = weekInfo(c, today), G = ciGoalsFor(c, wk.key); return G.length ? `<div class="card goalsc"><div class="card-t">🎯 Tus metas de la semana ${wk.n}</div><ul>${G.map((g) => `<li>${esc(g.obj ? g.obj[0].toUpperCase() + g.obj.slice(1) : g.q)}${g.obj && g.q ? `<small class="muted"> · ${esc(g.q.replace(/^¿|\?$/g, ""))}</small>` : ""}</li>`).join("")}</ul></div>` : ""; })() : ""}
+  ${date === today ? (() => { const wk = weekInfo(c, today), G = ciGoalsFor(c, wk.key); return G.length ? `<div class="card goalsc"><div class="card-t">🎯 Tus metas de la semana ${wk.n}</div><ul>${G.map((g) => { const t = g.obj || g.q || ""; return `<li>${esc(t ? t[0].toUpperCase() + t.slice(1) : "")}</li>`; }).join("")}</ul></div>` : ""; })() : ""}
   <div class="grid2">
     ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<i class="rico r">${I.fire}</i><b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { size: 86, stroke: 8, over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
     <a class="card tile mactile" href="#comida"><div class="card-t">${I.macros}Macros</div>
@@ -1169,7 +1169,7 @@ async function checkinView() {
 function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q) {
   const c = S.client, goals = ciGoalsFor(c, w.key);
   const wts = Object.values(days).map((d) => d.weight).filter(Boolean);
-  const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Objetivo: ${esc(g.obj)}</small>` : ""}</div>`);
+  const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Tu meta: ${esc(g.obj)}</small>` : ""}</div>`);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
   <div class="ci-sec"><p class="small">Llénalo una vez a la semana, idealmente el mismo día. Tus respuestas me permiten revisar cómo te ha ido y ajustar tu plan semana a semana, así que mientras más completas y honestas sean, mejor.</p></div>
