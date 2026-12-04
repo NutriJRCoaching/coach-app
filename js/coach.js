@@ -1577,7 +1577,9 @@ async function dataView(c) {
   const legacy = !!(await db.get("users/" + c.id).catch(() => null)); // cuenta creada con el sistema antiguo
   const tm = await db.get(`clients/${c.id}/settings/testimonial`).catch(() => null);
   const tmCard = tm?.text ? `<div class="card"><div class="card-t">⭐ Su testimonio <small class="muted">${fmtDate(new Date(tm.at).toISOString().slice(0, 10))} · ${{ nombre: "puedes publicarlo con su nombre", anonimo: "puedes publicarlo sin su nombre", no: "NO quiere que lo publiques" }[tm.publish] || ""}</small></div><p>“${esc(tm.text)}”</p><button class="btn tiny" data-a="tmCopy" data-t="${esc(tm.text)}">Copiar</button></div>` : "";
-  return `${tmCard}<div class="card acc"><div class="card-t">Acceso a la app</div>
+  const pz = await db.get(`clients/${c.id}/settings/prize90`).catch(() => null);
+  const pzCard = (pz?.wins || []).length ? `<div class="card"><div class="card-t">🎁 Premio de la racha <small class="muted">evaluación antropométrica gratis cada 90 días seguidos registrando</small></div>${pz.wins.map((w) => `<div class="row between small"><span>${w.n} días · ${fmtDate(w.date)}</span>${w.done ? `<span class="badge g">Entregada</span>` : `<button class="btn tiny primary" data-a="przDone" data-id="${esc(w.id)}">Marcar entregada</button>`}</div>`).join("")}</div>` : "";
+  return `${tmCard}${pzCard}<div class="card acc"><div class="card-t">Acceso a la app</div>
   ${c.example ? `<p class="small muted">Cliente de ejemplo: no tiene cuenta. Míralo con “Ver como cliente”.</p>` : legacy ? `<p class="small"><span class="badge g">Cuenta activa</span> (creada con el sistema anterior).</p>` : !c.email ? `<p class="small"><span class="badge y">Falta su correo</span> Anótalo abajo y guarda.</p>`
     : `<p class="small">${acc?.ok ? '<span class="badge g">Con acceso</span> Puede crear su cuenta y entrar con su correo.' : '<span class="badge">Sin acceso</span> Si crea su cuenta, verá un mensaje de que aún no le das acceso.'}</p>
     <div class="row gap">${acc?.ok ? `<button class="btn" data-a="accSet" data-v="0">Quitar acceso</button><button class="btn primary" data-a="copyInvite">Copiar invitación para WhatsApp</button>` : `<button class="btn primary" data-a="accSet" data-v="1">Dar acceso</button>`}</div>`}</div>
@@ -2004,3 +2006,4 @@ act("sfSave", async () => {
 });
 act("sfDel", async (el) => { if (!(await confirmBox("¿Borrar esta evaluación?", "Borrar"))) return; await db.del(`clients/${CW.cid}/skinfolds/${el.dataset.id}`); refresh(); });
 act("sfUse", async (el) => { await db.set("clients/" + CW.cid, { bodyFat: num(el.dataset.v) }); toast("Listo: se usa en Etapas (fórmula Katch)"); });
+act("przDone", async (el) => { const p = `clients/${CW.cid}/settings/prize90`, pz = (await db.get(p)) || {}; await db.set(p, { wins: (pz.wins || []).map((w) => (w.id === el.dataset.id ? { ...w, done: true, doneAt: Date.now() } : w)) }); toast("Listo ✓"); refresh(); });

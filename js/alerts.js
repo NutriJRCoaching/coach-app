@@ -16,7 +16,7 @@ export const emailKey = (e) => String(e || "").trim().toLowerCase();
 export async function loadCtx(c) {
   const today = ymd();
   if (c.service === "entrenamiento" && c.selfCalc === undefined) c.selfCalc = await db.get(`clients/${c.id}/settings/calc`).catch(() => null);
-  const [routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28] = await Promise.all([
+  const [routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28, prize] = await Promise.all([
     getRoutines(c.id), getSessions(c.id), getDays([addDays(today, -6), c.startDate ? weekInfo(c, today).first : today].sort()[0], today, c.id),
     db.list(`clients/${c.id}/checkins`), db.list(`clients/${c.id}/feedbacks`), db.list(`clients/${c.id}/fbreplies`),
     c.email ? db.get("access/" + emailKey(c.email)).catch(() => null) : null,
@@ -24,9 +24,10 @@ export async function loadCtx(c) {
     db.get(`clients/${c.id}/settings/presence`).catch(() => null),
     db.list(`clients/${c.id}/sretros`).catch(() => []),
     db.list(`clients/${c.id}/pains`).catch(() => []),
-    getDays(addDays(today, -28), today, c.id).catch(() => ({}))
+    getDays(addDays(today, -28), today, c.id).catch(() => ({})),
+    db.get(`clients/${c.id}/settings/prize90`).catch(() => null)
   ]);
-  return { routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28 };
+  return { routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28, prize };
 }
 
 // ---------- ¿Algo no calza en los planes de alimentación? (planes de la etapa actual y de las que vienen)
@@ -87,6 +88,8 @@ export function alertsFor(c, x) {
   if (!c.email && !c.example) add("y", "Falta su correo (lo necesita para crear su cuenta)");
   else if (!active) add("i", "Aún no tiene acceso a la app");
   if (active && !c.example && !x.onb?.done) add("i", "Aún no completa la bienvenida a la app");
+  // v1.78.0: premio de la racha (90 días seguidos registrando = evaluación antropométrica gratis)
+  for (const w of (x.prize?.wins || []).filter((w) => !w.done)) add("y", `🎁 Llegó a ${w.n} días de racha el ${fmtDate(w.date)}: coordina su evaluación antropométrica gratis`);
   if (!c.startDate) add("y", "Falta la fecha de inicio (define sus semanas)");
   else if (appStart(c) > today) add("i", `${c.appFrom > c.startDate ? "Empieza a usar la app" : "Empieza"} el ${fmtDate(appStart(c))}`);
   const miss = [["sex", "sexo"], ["birth", "fecha de nacimiento"], ["height", "estatura"]].filter(([k]) => !c[k]).map(([, l]) => l);

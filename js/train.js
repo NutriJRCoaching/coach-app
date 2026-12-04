@@ -5,7 +5,8 @@ import { S, refresh, go } from "./state.js";
 import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, exTrendHtml, $, $$ } from "./ui.js";
 import { LS, esc, ymd, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
-import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
+import { toMp3, isMp3 } from "./mp3.js";
+import { getRoutines, getSessions, weekPlan, prevSession, prevFor, routineMods, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, gymKey, gymList, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
 import { I } from "./icons.js";
 import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
@@ -67,7 +68,7 @@ let CALM = null;
 function monthTrainCard(sessions) {
   const fin = sessions.filter((x) => x.status === "fin"), by = {}; for (const x of fin) (by[x.date] ||= []).push(x);
   const m = CALM || ymd().slice(0, 7), [Y, M] = m.split("-").map(Number), first = new Date(Y, M - 1, 1), nd = new Date(Y, M, 0).getDate(), off = (first.getDay() + 6) % 7, today = ymd();
-  const cells = [...Array(off).fill('<span></span>'), ...Array.from({ length: nd }, (_, i) => { const d = `${m}-${pad(i + 1)}`, xs = by[d] || []; return `<span class="mc ${xs.length ? (xs.some((x) => x.otherGym) ? "og" : "on") : ""} ${d === today ? "td" : ""}" title="${esc(xs.map((x) => x.routineName).join(", "))}">${i + 1}</span>`; })];
+  const cells = [...Array(off).fill('<span></span>'), ...Array.from({ length: nd }, (_, i) => { const d = `${m}-${pad(i + 1)}`, xs = by[d] || []; return `<span class="mc ${xs.length ? (xs.some((x) => x.otherGym) ? "og" : "on") : ""} ${d === today ? "td" : ""}" title="${esc(xs.map((x) => x.routineName + (x.otherGym?.name ? " · " + x.otherGym.name : "")).join(", "))}">${i + 1}</span>`; })];
   const n = Object.keys(by).filter((d) => d.startsWith(m)).length, prev = new Date(Y, M - 2, 1), next = new Date(Y, M, 1), key = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}`;
   return `<div class="card mcal"><div class="row between"><button class="icon-btn" data-a="calM" data-m="${key(prev)}">‹</button><div class="center"><b>${MESES[M - 1]} ${Y}</b><div class="muted small">${n} día${n === 1 ? "" : "s"} entrenado${n === 1 ? "" : "s"}</div></div><button class="icon-btn" data-a="calM" data-m="${key(next)}" ${key(next) > ymd().slice(0, 7) ? "disabled" : ""}>›</button></div>
   <div class="mgrid">${["L", "M", "M", "J", "V", "S", "D"].map((d) => `<small>${d}</small>`).join("")}${cells.join("")}</div><div class="legend-mini"><span>● entrenado</span><span>◐ otro gimnasio</span></div></div>`;
@@ -114,22 +115,41 @@ act("startRoutine", async (el) => {
   if (cur && !(await confirmBox(`Tienes "${cur.routineName}" en curso. ¿Empezar otra igual?`, "Empezar otra"))) return go("sesion/" + cur.id);
   const r = (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r);
   // v1.69: antes de empezar, ¿dónde entrena hoy? En otro gimnasio la sesión no cuenta para el progreso (salvo lo que el coach rescate)
-  const where = await gymAsk(); if (!where) return;
+  const where = await gymAsk(sessions); if (!where) return;
   const s = newSession(S.client, r, undefined, sessions);
   if (where.other) s.otherGym = { name: where.name || "", keep: [], by: "cliente" };
+  else if (where.home) s.gym = where.home;
   await db.set(`${P()}/sessions/${s.id}`, s);
   S.session = s; S.exIdx = 0; go("sesion/" + s.id);
 });
 
-function gymAsk() {
+// v1.78.0 (Joaquín): queda registro de cada gimnasio donde entrena (nombre y sede). Al volver a uno, la "última vez" muestra
+// los pesos que hizo AHÍ (ver lastEx en data.js). El de siempre puede tener nombre (settings/gyms.home).
+async function gymAsk(sessions) {
+  const cfg = (await db.get(`${P()}/settings/gyms`).catch(() => null)) || {};
+  let home = cfg.home || "";
+  const list = gymList(sessions).filter((g) => !home || gymKey({ otherGym: { name: g.name } }) !== gymKey({ otherGym: { name: home } }));
   return new Promise((res) => {
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
-    const b = sheet("¿Dónde entrenas hoy?", `<button class="btn primary big block" id="gaSame">En mi gimnasio de siempre</button>
-      <button class="btn big block mt" id="gaOther">En otro lugar</button>
-      <div id="gaBox" hidden><label>¿Dónde? (opcional)<input id="gaName" placeholder="Ej: gimnasio del hotel"></label><p class="muted small">Las máquinas cambian de un gimnasio a otro, así que esta sesión no se compara con las demás ni cuenta para tu progreso.</p><button class="btn primary block" id="gaGo">Empezar</button></div>`, { onClose: () => fin(null) });
-    b.querySelector("#gaSame").onclick = () => { fin({ other: false }); closeSheet(); };
+    const homeTxt = () => `En mi gimnasio de siempre${home ? `<small>${esc(home)}</small>` : ""}`;
+    const b = sheet("¿Dónde entrenas hoy?", `<button class="btn primary big block gymb" id="gaSame">${homeTxt()}</button>
+      <button class="lnk small" id="gaHomeE">✎ ${home ? "Cambiar el nombre de tu gimnasio de siempre" : "Ponle nombre a tu gimnasio de siempre"}</button>
+      <div id="gaHomeBox" hidden class="row gap mt"><input id="gaHome" value="${esc(home)}" placeholder="Ej: Gimnasio Príncipe de Gales"><button class="btn" id="gaHomeOk">Guardar</button></div>
+      ${list.length ? `<div class="card-t mt">Otros gimnasios donde has entrenado</div>${list.map((g, k) => `<button class="btn big block gymb mt-s" data-k="${k}">🏋️ ${esc(g.name)}<small>Última vez: ${fmtDate(g.date)} · ${g.n} ${g.n === 1 ? "entrenamiento" : "entrenamientos"}</small></button>`).join("")}` : ""}
+      <button class="btn big block mt" id="gaOther">＋ En otro gimnasio</button>
+      <div id="gaBox" hidden><label>¿Qué gimnasio y sede?<input id="gaName" list="gaL" placeholder="Ej: Smart Fit Los Dominicos"></label><datalist id="gaL">${list.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>
+      <p class="muted small">Las máquinas cambian de un gimnasio a otro: esta sesión no se compara con las de tu gimnasio de siempre. Queda guardada con este nombre, y la próxima vez que entrenes ahí vas a ver los pesos que hiciste en ese lugar.</p><button class="btn primary block" id="gaGo">Empezar</button></div>`, { onClose: () => fin(null) });
+    b.querySelector("#gaSame").onclick = () => { fin({ other: false, home }); closeSheet(); };
+    b.querySelector("#gaHomeE").onclick = () => { b.querySelector("#gaHomeBox").hidden = false; b.querySelector("#gaHome").focus(); };
+    b.querySelector("#gaHomeOk").onclick = () => { home = b.querySelector("#gaHome").value.trim(); db.set(`${P()}/settings/gyms`, { home }); b.querySelector("#gaSame").innerHTML = homeTxt(); b.querySelector("#gaHomeBox").hidden = true; b.querySelector("#gaHomeE").textContent = "✎ Cambiar el nombre de tu gimnasio de siempre"; toast("Listo ✓"); };
+    b.querySelectorAll("[data-k]").forEach((x) => (x.onclick = () => { fin({ other: true, name: list[+x.dataset.k].name }); closeSheet(); }));
     b.querySelector("#gaOther").onclick = () => { b.querySelector("#gaBox").hidden = false; b.querySelector("#gaName").focus(); };
-    b.querySelector("#gaGo").onclick = () => { fin({ other: true, name: b.querySelector("#gaName").value.trim() }); closeSheet(); };
+    b.querySelector("#gaGo").onclick = () => {
+      let name = b.querySelector("#gaName").value.trim();
+      if (home && name && gymKey({ otherGym: { name } }) === gymKey({ otherGym: { name: home } })) { fin({ other: false, home }); return closeSheet(); } // escribió el de siempre
+      const same = list.find((g) => gymKey({ otherGym: { name: g.name } }) === gymKey({ otherGym: { name } })); if (same) name = same.name; // misma escritura que la vez anterior
+      fin({ other: true, name }); closeSheet();
+    };
   });
 }
 // ================================================================ SESIÓN
@@ -200,7 +220,7 @@ function setInfo(ex, j) {
   let h = "";
   const pr = st.done && S.session ? prOf(S.session, ex, j) : null; if (pr) h += `<div class="prtag">🏆 ${esc(pr.t)}</div>`;
   if (okRef) {
-    h += `<div class="lastv">Última vez${ri?.date ? " (" + fmtDate(ri.date) + ")" : ""}: <b>${ref.w || "–"} × ${ref.r || "–"}</b>${ref.rir !== "" && ref.rir != null ? ` · ${ref.rir === "F" ? "Fallo" : "RIR " + ref.rir}` : ""}${ref.tech ? ` · <span class="tc ${ref.tech}">téc. ${ref.tech}</span>` : ""}</div>`;
+    h += `<div class="lastv">Última vez${ri?.gym ? ` en ${esc(ri.gym)}` : ""}${ri?.date ? " (" + fmtDate(ri.date) + (ri.otherR ? ", otra rutina" : "") + ")" : ""}: <b>${ref.w || "–"} × ${ref.r || "–"}</b>${ref.rir !== "" && ref.rir != null ? ` · ${ref.rir === "F" ? "Fallo" : "RIR " + ref.rir}` : ""}${ref.tech ? ` · <span class="tc ${ref.tech}">téc. ${ref.tech}</span>` : ""}</div>`;
     if (st.w !== "" && st.r !== "" && has("train_suggest")) { const pg = setProgress(st, ref); if (pg && pg.k !== "new") h += `<div class="prog ${pg.k}">Hoy: ${esc(pg.t.charAt(0).toLowerCase() + pg.t.slice(1))}</div>`; }
     else if (has("train_suggest") && !(ex.sides && j % 2)) { const hn = nextHint(ref, t); if (hn) h += `<div class="hint">→ ${esc(hn.t)}</div>`; }
     if (ref.note) h += `<div class="lastnote">Tu nota: ${esc(ref.note)}</div>`;
@@ -521,9 +541,9 @@ export async function summaryView(id) {
   ${(() => { const L = s.exercises.flatMap((e) => e.sets.map((_, j) => prOf(s, e, j)).filter(Boolean).map((p) => `${esc(e.name)}: ${esc(p.t.replace(/^Nuevo peso: /, "nuevo peso, ").replace(/^Récord: /, ""))}`)); return L.length ? `<div class="prcard"><b>🏆 ${L.length} récord${L.length > 1 ? "s" : ""} personal${L.length > 1 ? "es" : ""} hoy</b>${L.map((t) => `<span>${t}</span>`).join("")}</div>` : ""; })()}
   ${sr?.text ? `<div class="card coachnote"><b>💬 Tu coach:</b> ${esc(sr.text)}</div>` : ""}
   <label class="card ogcli"><span><b>🏋️ Entrené en otro gimnasio</b><small class="muted">Con otras máquinas: estos pesos no se usan como referencia ni para tu progreso${s.otherGym && (s.otherGym.keep || []).length ? " (salvo los ejercicios que tu coach dejó)" : ""}.</small></span><input type="checkbox" ${s.otherGym ? "checked" : ""} data-a-change="ogCli"></label></div>
-  ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), xp = has("train_suggest") && !og ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${og ? `<small class="muted vsd">🏋️ Otro gimnasio: no se compara</small>` : refInfo(prev, e.exId)?.date ? `<small class="muted vsd">vs ${fmtDate(refInfo(prev, e.exId).date)}</small>` : ""}
+  ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), ri = refInfo(prev, e.exId), cmp = !og || !!ri?.gym, xp = has("train_suggest") && cmp ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${og && ri?.gym ? `<small class="muted vsd">🏋️ vs ${fmtDate(ri.date)} en ${esc(ri.gym)}</small>` : og ? `<small class="muted vsd">🏋️ ${s.otherGym?.name ? `Primera vez en ${esc(s.otherGym.name)}` : "Otro gimnasio"}: no se compara</small>` : ri?.date ? `<small class="muted vsd">vs ${fmtDate(ri.date)}</small>` : ""}
     ${xp?.note ? `<div class="muted small" style="margin-top:4px">${esc(xp.note)}</div>` : ""}
-    ${e.sets.map((x, j) => { if (x.w === "" && x.r === "") return ""; const ref = has("train_suggest") && exCounts(s, e) ? refSet(prev, e.exId, j) : null; const pg = has("train_suggest") ? setProgress(x, ref) : null;
+    ${e.sets.map((x, j) => { if (x.w === "" && x.r === "") return ""; const ref = has("train_suggest") && (exCounts(s, e) || refInfo(prev, e.exId)?.gym) ? refSet(prev, e.exId, j) : null; const pg = has("train_suggest") ? setProgress(x, ref) : null;
       const lab = e.sides ? `Serie ${Math.floor(j / 2) + 1} ${j % 2 ? "der." : "izq."}` : `Serie ${j + 1}`;
       const okRef = ref && ref.w !== "" && ref.r !== "";
       const v = (y) => `${y.w || "–"} × ${y.r || "–"}${y.rir !== "" && y.rir != null ? ` <i>${y.rir === "F" ? "Fallo" : "RIR " + y.rir}</i>` : ""}`;
@@ -539,7 +559,7 @@ export async function summaryView(id) {
   <p class="muted small center">Se abre el menú para compartir: elige WhatsApp y el chat de tu coach. Después de la primera vez, su chat aparece arriba como acceso directo.</p></div>`;
 }
 // Borrar una sesión ya terminada (ej. una de prueba): se elimina con su audio y el día vuelve a quedar pendiente
-act("ogCli", async (el) => { const s = S.session; s.otherGym = el.checked ? { name: "", keep: [] } : null; await db.set(`${P()}/sessions/${s.id}`, { otherGym: s.otherGym }); toast(el.checked ? "Listo: no cuenta para tu progreso" : "Vuelve a contar"); refresh(); });
+act("ogCli", async (el) => { const s = S.session; s.otherGym = el.checked ? { name: s.otherGym?.name || "", keep: s.otherGym?.keep || [] } : null; await db.set(`${P()}/sessions/${s.id}`, { otherGym: s.otherGym }); toast(el.checked ? "Listo: no cuenta para tu progreso" : "Vuelve a contar"); refresh(); });
 act("sessDelete", async () => {
   const s = S.session; if (!s) return;
   if (!(await confirmBox(`Se elimina "${s.routineName}" del ${fmtDate(s.date)} con todas sus series y su audio. No se puede deshacer. ¿Eliminar?`, "Eliminar"))) return;
@@ -558,11 +578,14 @@ act("audioRec", async () => {
   mr.ondataavailable = (e) => chunks.push(e.data);
   mr.onstop = async () => {
     clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); REC = null;
-    const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+    let blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" }), secs = Math.round((Date.now() - t0) / 1000);
+    // v1.78.0: a MP3 para que WhatsApp (y el panel) muestren la duración y se pueda adelantar. Si falla, queda el original.
+    const b0 = btn(); if (b0) b0.textContent = "Preparando el audio…";
+    try { const m = await toMp3(blob); if (m.blob.size > 1000) { blob = m.blob; secs = Math.round(m.secs); } } catch (e) { console.warn("MP3", e); }
     if (blob.size > 2600000) { toast("El audio es muy largo (máx. ~3 min)"); return refresh(); }
     const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
     // 1) se guarda solo en el panel del coach  2) se abre WhatsApp para mandarlo sí o sí
-    await saveAudio(`${P()}/audios`, S.session.id, data, { secs: Math.round((Date.now() - t0) / 1000), at: Date.now(), routine: S.session.routineName, date: S.session.date });
+    await saveAudio(`${P()}/audios`, S.session.id, data, { secs, at: Date.now(), routine: S.session.routineName, date: S.session.date, mp3: isMp3(blob) });
     S.session.audio = true; save();
     lastAudio = { id: S.session.id, blob };
     toast("Audio guardado ✓ Ahora toca “Enviar audio por WhatsApp”"); refresh();
@@ -574,15 +597,18 @@ act("audioRec", async () => {
 // Android solo deja compartir ciertos tipos de archivo: el tipo debe ir "limpio" (sin ";codecs=…") y con la extensión correcta
 let lastAudio = null;
 function audioFile(blob, name) {
+  if (isMp3(blob)) return new File([blob], `${name}.mp3`.replace(/[\\/:*?"<>|]/g, ""), { type: "audio/mpeg" });
   const mp4 = /mp4|m4a|aac/.test(blob.type);
   return new File([blob], `${name}.${mp4 ? "m4a" : "weba"}`.replace(/[\\/:*?"<>|]/g, ""), { type: mp4 ? "audio/x-m4a" : "audio/webm" });
 }
 act("audioShare", async () => {
   let blob = lastAudio?.id === S.session.id ? lastAudio.blob : null;
   if (!blob) { const a = await loadAudio(`${P()}/audios`, S.session.id); if (!a?.data) return; blob = await (await fetch(a.data)).blob(); lastAudio = { id: S.session.id, blob }; }
+  // Audios grabados antes de v1.78.0: se pasan a MP3 ahora. Como eso tarda, el celular puede pedir tocar de nuevo para compartir.
+  if (!isMp3(blob)) { toast("Preparando el audio…"); try { blob = (await toMp3(blob)).blob; lastAudio = { id: S.session.id, blob }; } catch (e) { console.warn("MP3", e); } }
   const file = audioFile(blob, `Audio ${S.session.routineName} ${S.session.date}`);
   try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `🎙️ ${S.session.routineName} · ${fmtDate(S.session.date, true)}` }); }
-  catch (e) { if (e.name === "AbortError") return; }
+  catch (e) { if (e.name === "AbortError") return; if (e.name === "NotAllowedError") return toast("Audio listo ✓ Toca “Enviar audio por WhatsApp” otra vez", 3500); }
   // Último recurso: lo descarga para adjuntarlo a mano (igual ya quedó guardado en el panel de tu coach)
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   toast("Audio descargado: adjúntalo en WhatsApp (tu coach igual ya lo tiene en su panel)", 3500);

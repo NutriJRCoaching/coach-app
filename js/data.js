@@ -203,8 +203,24 @@ export function lastEx(sessions, s, e) {
   // solo si en esta rutina nunca se hizo el ejercicio, la última vez en cualquier rutina.
   // v1.66.1 (Joaquín: "las comparaciones son de una sesión vs otra"): un ejercicio original se compara SOLO con la sesión anterior de su
   // misma rutina — si en esta rutina es la primera vez, no hay comparación. Solo un reemplazo SOS busca su última vez en cualquier rutina.
+  // v1.78.0 (Joaquín): entrenando en OTRO gimnasio con nombre (ej. "Melipilla"), la referencia son los pesos que hizo en ESE mismo
+  // gimnasio: primero la misma rutina ahí, después el mismo ejercicio ahí en cualquier rutina. Si nunca entrenó ahí, sigue como siempre.
+  const g = gymKey(s);
+  if (g) {
+    const here = before.filter((x) => gymKey(x) === g), okG = (x, y) => hasData(y);
+    const pickG = (list) => { for (const x of list) { const L = x.exercises || []; const m = (!e.replaced && L.find((y) => !y.replaced && y.exId === e.exId && okG(x, y))) || L.find((y) => sameEx(y, e) && !ids.has(y.exId) && okG(x, y)); if (m) return { ex: m, date: x.date, sid: x.id, gym: x.otherGym.name, otherR: x.routineId !== s.routineId }; } return null; };
+    const r = (s.routineId && pickG(here.filter((x) => x.routineId === s.routineId))) || pickG(here); if (r) return r;
+  }
   if (s.routineId) { const same = pick(before.filter((x) => x.routineId === s.routineId)); if (same || !e.replaced) return same; }
   return pick(before);
+}
+// Gimnasio de una sesión: "" = el de siempre; si no, el nombre normalizado (sin tildes ni mayúsculas) de otherGym.name
+export const gymKey = (s) => (s?.otherGym?.name ? normN(s.otherGym.name) : "");
+// Gimnasios donde entrenó (fuera del de siempre), del más reciente al más antiguo: [{ name, date, n }]
+export function gymList(sessions) {
+  const m = new Map();
+  for (const x of sessions || []) { const k = gymKey(x); if (!k || x.status !== "fin") continue; const o = m.get(k); if (!o) m.set(k, { name: x.otherGym.name.trim(), date: x.date, n: 1 }); else { o.n++; if (x.date > o.date) { o.date = x.date; o.name = x.otherGym.name.trim(); } } }
+  return [...m.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 // ---------- Récords personales (v1.64, pedido de Joaquín): "nuevo peso" = más kg que nunca en ese ejercicio;
 // "rep extra" = más reps que nunca con ese peso (o con uno mayor). Sin importar el RIR. La primera vez no es récord.
@@ -228,7 +244,7 @@ export function prCheck(hist, ex, j) {
 // Sesión "virtual" de referencia: por cada ejercicio de s, sus series de la última vez (se usa igual que prevSession con refSet)
 export function prevFor(sessions, s) {
   if (!s) return null;
-  return { virtual: true, exercises: (s.exercises || []).map((e) => { const L = lastEx(sessions, s, e); return { exId: e.exId, name: L?.ex.name || e.name, sets: L?.ex.sets || [], date: L?.date || null, tech: L?.ex.tech || "" }; }) };
+  return { virtual: true, exercises: (s.exercises || []).map((e) => { const L = lastEx(sessions, s, e); return { exId: e.exId, name: L?.ex.name || e.name, sets: L?.ex.sets || [], date: L?.date || null, tech: L?.ex.tech || "", gym: L?.gym || "", otherR: !!L?.otherR }; }) };
 }
 export const refInfo = (prev, exId) => prev?.exercises?.find((e) => e.exId === exId) || null;
 // Qué intentar hoy según cómo salió la última vez (antes de anotar la serie de hoy). Técnica primero.
