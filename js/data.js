@@ -644,11 +644,13 @@ export const ciGoalsFor = (c, wkey) => (c?.ciGoals || {})[wkey] || [];
 export const GOAL_TYPES = [["dias", "Días (0–7)"], ["veces", "Veces (0–3 o más)"], ["num", "Número"], ["texto", "Texto corto"]];
 export const VECES = ["0", "1", "2", "3 o más"];
 // Número de días/veces que pide el objetivo ("4 días", "5 de 7", "al menos 1 vez", "diarios") → para pintar el resultado
+const NUMW = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7 };
 export function goalTarget(g) {
-  const o = String(g?.obj || "").toLowerCase();
-  if (g?.type === "veces") { const m = o.match(/(\d+)\s*(vez|veces)/); return m ? +m[1] : null; }
+  // v1.76.3: el objetivo es la meta redactada ("Desayunar antes de empezar a trabajar 3 de 7 días"); acepta números en palabras
+  const o = String(g?.obj || "").toLowerCase().replace(/\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete)\b/g, (w) => NUMW[w]);
+  if (g?.type === "veces") { const m = o.match(/(\d+)\s*(vez|veces|d[ií]as?|noches?)/); return m ? +m[1] : null; }
   if (g?.type !== "dias") return null;
-  let m = o.match(/(\d)\s*de\s*7/); if (m) return +m[1];
+  let m = o.match(/(\d)\s*de\s*(los\s*)?7/); if (m) return +m[1];
   m = o.match(/(\d)\s*(días|dias|noches?|d\b)/); if (m) return +m[1];
   if (/diari|todos los días|cada día|todas las noches/.test(o)) return 7;
   return null;
