@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.79.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.80.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -37,6 +37,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/features.js | **Qué incluye cada servicio**: lista `FEATURES` (32 funciones × 1-1 / solo entrenamiento / solo nutrición) con valores de fábrica; el coach las cambia con casillas (doc `library/services`). En la app del cliente todo se pregunta con `has("clave")` |
 | js/voice.js | Registro de comidas por voz o texto: separa los alimentos, cantidades, medidas caseras y gramos estimados |
 | js/menus.js | **Plan por opciones** (editor del coach + vista del cliente), **reemplazos** por grupo, **lista de compras** y **escala de hambre** con carita (`faceSvg`) |
+| js/sessinfo.js | (v1.80) Orden real de los ejercicios (`execOrder`, `orderInfo`, `realPos`, `orderNote`, `lastOrderCard`, `orderHtml`), preguntas de antes de entrenar (`PRE_FOOD`, `PRE_MEAL`, `PRE_WATER`, con lo ideal de cada opción) y preparación para la sesión (`readiness`, `readyHtml`, `surveyPills`) |
 | js/backup.js | (v1.78.4) Respaldo completo .json (`bkOpen/bkGo`, lee solo del servidor con `db.listServer`) y recuperación de un cliente (`bkRestore`: ficha con merge + solo los registros que faltan; nunca borra ni pisa). Aviso en Hoy si el último respaldo (`library/backup.at`) tiene 7 días o más |
 | js/mp3.js | (v1.78) `toMp3(blob)`: pasa el audio grabado (m4a/webm de MediaRecorder) a MP3 mono 64 kbps con js/vendor/lame.min.js (lamejs, LGPL, se carga solo al usarlo) |
 | js/push.js | Token de FCM para avisos con la app cerrada; `refreshPush` lo renueva al abrir la app (los tokens caducan) |
@@ -882,3 +883,13 @@ PENDIENTE:
 - **Micronutrientes (coach):** 466 → 895 alimentos con micros del USDA; además los envasados aportan fibra, azúcares, saturada y sodio (`OFFM` en `microCard`, por `fid` "cl-código").
 - Proceso y scripts en `scripts/base-alimentos/LEEME.md` (sección 3). Jumbo no se raspó (no accesible y tablas como foto).
 
+
+## v1.80.0 (5-dic) — Orden de los ejercicios, calendario con el detalle del día, preparación y fotos en grande (pedidos de Joaquín)
+- Motivo: su press de pecho salió mucho peor haciendo remo antes (la semana anterior fue al revés) y no podía revisar lo que hizo la semana pasada.
+- **Orden real**: cada ejercicio de la sesión guarda `at` (hora de la primera serie anotada; `stamp` en train.js; "Reiniciar" lo borra). `orderInfo(s)` → `{changed, seq, moved}`. Al terminar se guarda `session.orderChanged` y `survey.orden` automático (la pregunta "¿Pudiste seguir el orden?" solo sale si no se sabe el orden: sesiones viejas). Sesiones anteriores a v1.80 no tienen orden.
+- **Sesión siguiente de la misma rutina**: tarjeta morada arriba "La última vez (fecha) cambiaste el orden: 1. … 2. …" (`lastOrderCard`, solo antes de empezar) y en cada ejercicio, si va en otro lugar que la última vez: "La última vez lo hiciste en 1° lugar, después de X · hoy va en 2°" (`orderNote`, usa `realPos`).
+- **Calendario del mes (Entreno)**: tocar un día entrenado abre su resumen (`calDay`; si entrenó dos veces, elige cuál). El resumen ahora muestra todo lo anotado: Fuerza/Energía/DOMS/General, molestia, comentario de la sesión (arriba), orden si cambió, preparación y la **nota de cada serie** (`.snote`).
+- **Encuesta al terminar**: bloque "Antes de entrenar" (3 toques): ¿comiste lo que te tocaba? (lo que tocaba / menos / más / no comí) · ¿cuánto antes? (<15 min, 15–30, 30 min–1 h, 1–2 h, 2–3 h, >3 h, en ayunas) · agua antes de entrenar ese día (<500 ml, 500 ml–1 L, 1–1,5 L, ≥1,5 L) → `survey.preComida/preHora/preAgua`.
+- **Preparación para la sesión** (`readiness`): agua y pasos del día anterior vs sus metas (≥95 % verde, 80–95 amarillo, <80 rojo), sueño de esa noche vs `c.sleep` (≥ meta−0,5 h verde, ≥ meta−1,5 h amarillo) y las 3 respuestas. Lo ideal propuesto (Joaquín puede cambiarlo en `PRE_*` de sessinfo.js): comer 30 min–3 h antes = verde; <30 min o >3 h = amarillo; en ayunas = rojo; agua antes ≥500 ml = verde, <500 = amarillo. Nota en % (verde 1 · amarillo 0,5 · rojo 0, solo lo que tiene dato). Además muestra, solo como dato, lo anotado en la app antes de la hora de inicio (la hora `t` de los ítems es cuándo se anotó, no cuándo se comió). Lo ve el cliente en el resumen y el coach en Entrenamiento (pill "Preparación N %", respuestas como pills y detalle plegado). En Check-in → Entrenamiento sale "🔀 Cambió el orden: A → B".
+- **Fotos en grande**: `zoomImg` en ui.js; toda `img[data-zoom]` abre a pantalla completa (toque = acercar 2,5x donde tocaste, ✕ o Esc cierra). Las fotos de configuración (Tips de ejecución) y las de la máquina (rutinas propias) ya no se borran al tocarlas: tienen su ✕. Las fotos nuevas se guardan a 1280 px (antes 700). Foto de progreso del cliente también ampliable.
+- Probado en el demo (Playwright): orden cambiado, encuesta, resumen, aviso en la sesión siguiente, calendario → resumen, foto en grande y panel del coach, sin errores.

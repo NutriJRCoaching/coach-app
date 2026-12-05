@@ -332,7 +332,7 @@ act("mealRecipe", async (el) => {
   const name = await promptBox("Nombre de esta comida (ej: Desayuno de siempre)"); if (!name) return;
   await db.set(`${P()}/foods/${uid()}`, { type: "receta", name, items: items.map(({ t, ...it }) => it), at: Date.now() }); closeSheet(); toast("Guardada en ⭐ Mis comidas");
 });
-act("viewPhoto", async (el) => { const p = await db.get(`${P()}/photos/${el.dataset.id}`); sheet("Foto", `<img class="full" src="${p.data}"><button class="btn danger" data-a="delPhoto" data-id="${el.dataset.id}">Eliminar</button>`); });
+act("viewPhoto", async (el) => { const p = await db.get(`${P()}/photos/${el.dataset.id}`); sheet("Foto", `<img class="full" src="${p.data}" data-zoom><button class="btn danger" data-a="delPhoto" data-id="${el.dataset.id}">Eliminar</button>`); });
 act("delPhoto", async (el) => { if (!(await confirmBox("¿Eliminar foto?"))) return; await db.del(`${P()}/photos/${el.dataset.id}`); closeSheet(); refresh(); });
 
 

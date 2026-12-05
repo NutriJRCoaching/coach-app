@@ -18,6 +18,7 @@ import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
 import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
 import { weeksTable } from "./client.js";
+import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 import { GROUPS } from "./foods.js";
 import { REAL_FOODS } from "./realfoods.js";
 import { menusEditor } from "./menus.js";
@@ -525,11 +526,16 @@ async function sessionsView(c, w) {
   const audios = audios0.filter((a) => !String(a.id).includes("~p")).map((a) => (a.parts > 1 ? { ...a, data: a.data + [...Array(a.parts - 1)].map((_, k) => audios0.find((x) => x.id === `${a.id}~p${k + 2}`)?.data ?? "\u0000").join("") } : a)).map((a) => (a.data?.includes("\u0000") ? { ...a, data: "" } : a));
   if (!list.length) return `<p class="muted">Sin entrenamientos registrados esta semana.</p>`;
   const routines = await getRoutines(c.id);
+  // v1.80: días de cada sesión y del anterior → preparación (agua y pasos de ayer, sueño, comida y agua antes de entrenar)
+  const dk = [...new Set(list.flatMap((s) => [s.date, addDays(s.date, -1)]))], dd = Object.fromEntries(await Promise.all(dk.map(async (d) => [d, await db.get(`clients/${c.id}/days/${d}`).catch(() => null)])));
   return list.map((s) => {
-    const prev = prevFor(all, s), sv = s.survey || {}, rt = routines.find((r) => r.id === s.routineId);
+    const prev = prevFor(all, s), sv = s.survey || {}, rt = routines.find((r) => r.id === s.routineId), oi = orderInfo(s), RD = readiness(c, s, dd[s.date], dd[addDays(s.date, -1)]);
     return `<div class="card sesc"><div class="row between"><h3>${esc(s.routineName)} <small class="muted">${fmtDate(s.date, true)} · ${s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : ""}</small></h3>
-    <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${sv.orden === "no" ? `<span class="badge y">No siguió el orden</span>` : ""}</div></div>
+    <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${oi?.changed || (!oi && sv.orden === "no") ? `<span class="badge y">🔀 Cambió el orden</span>` : ""}${RD.score != null ? `<span class="pill ${RD.score >= 85 ? "g" : RD.score >= 60 ? "y" : "r"}">Preparación ${RD.score} %</span>` : ""}</div></div>
+    ${surveyPills(sv) ? `<div class="row gap small" style="flex-wrap:wrap">${surveyPills(sv)}</div>` : ""}
     ${ogymHtml(s)}
+    ${oi?.changed ? orderHtml(s) : ""}
+    <details><summary class="small muted">Preparación para la sesión</summary>${readyHtml(RD, { title: c.sex === "F" ? "¿Qué tan preparada llegó?" : "¿Qué tan preparado llegó?" })}</details>
     ${s.comment ? `<div class="note">💬 ${esc(s.comment)}</div>` : ""}
     ${(() => { const r = sretros.find((y) => y.id === s.id), done = !!r;
       // v1.59: la retro del entrenamiento la da por WhatsApp; aquí solo se marca como respondido (lo demás va en ② Ajustes)
@@ -1229,7 +1235,7 @@ async function ciTraining(c, w, sessions, routines) {
     return `<div class="cit ${og ? "og" : ""}"><div class="row between"><b>${esc(x.routineName || "Entrenamiento")}</b><small class="muted">${fmtDate(x.date)}</small></div>
       ${og ? `<div class="small ogtag">🏋️ Hecho en otro gimnasio${og.name ? ": " + esc(og.name) : ""} · no se compara</div>` : ""}
       <div class="small">${Object.entries(cnt).map(([k, n]) => `<span class="prog ${k}">${PGI[k] || ""} ${n} ${{ up: "progresó", part: "progresó en parte", same: "se mantuvo", down: "bajó", bad: "técnica peor", mix: "mixto" }[k] || k}</span>`).join(" ") || (og ? "" : `<span class="muted">${first ? "Primera vez de esta rutina: aún no hay con qué comparar" : "Sin comparación"}</span>`)}</div>
-      ${names.up.length ? `<div class="small g">▲ ${names.up.map(esc).join(", ")}</div>` : ""}${names.down.length ? `<div class="small r">▼ ${names.down.map(esc).join(", ")}</div>` : ""}${sv.articular === "si" ? `<div class="small y">Dolor articular: ${esc(sv.articularDet || "sí")}</div>` : ""}</div>`; }).join("");
+      ${names.up.length ? `<div class="small g">▲ ${names.up.map(esc).join(", ")}</div>` : ""}${names.down.length ? `<div class="small r">▼ ${names.down.map(esc).join(", ")}</div>` : ""}${sv.articular === "si" ? `<div class="small y">Dolor articular: ${esc(sv.articularDet || "sí")}</div>` : ""}${orderInfo(x)?.changed ? `<div class="small" style="color:#a855f7">🔀 Cambió el orden: ${orderInfo(x).seq.filter((y) => !y.extra).map((y) => esc(y.name)).join(" → ")}</div>` : ""}</div>`; }).join("");
   // Ajustes para la semana siguiente, plegados por rutina: orden, ejercicios, series, reps y RIR (lo mismo que ve el cliente como "modificaciones")
   // v1.67.8: los ajustes que se muestran son los de la semana SIGUIENTE a la del check-in que estás viendo (antes: la semana destino de hoy,
   // así que al empezar la semana 2 el check-in de la semana 1 mostraba "ajustes para la semana 3" y se perdían los que hiciste)
