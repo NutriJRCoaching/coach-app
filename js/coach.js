@@ -1024,12 +1024,15 @@ async function foodView(c0, w) {
 async function microCard(c, days, regDays) {
   if (!regDays.length) return "";
   const { MICROS, MICRO_KEYS } = await import("./micros.js");
+  // v1.79.0: los envasados de Open Food Facts traen de su etiqueta fibra, azúcares, grasa saturada y sodio (columnas 8–11 de offchile.js)
+  const { OFF_CL } = await import("./offchile.js"), OFFM = {};
+  for (const r of OFF_CL) if (r.length > 8 && r.slice(8, 12).some((v) => v != null)) OFFM["cl-" + r[0]] = [...r.slice(8, 12), ...Array(MICRO_KEYS.length - 4).fill(null)];
   const F = c.sex === "F", REF = { fib: [F ? 25 : 38, "min"], na: [2000, "max"], k: [F ? 2600 : 3400, "min"], ca: [1000, "min"], fe: [F ? 18 : 8, "min"], mg: [F ? 320 : 420, "min"], zn: [F ? 8 : 11, "min"], vc: [F ? 75 : 90, "min"], vd: [15, "min"], b12: [2.4, "min"], fol: [400, "min"], va: [F ? 700 : 900, "min"] };
   const L = { fib: ["Fibra", "g"], sug: ["Azúcares totales", "g"], sat: ["Grasa saturada", "g"], na: ["Sodio", "mg"], k: ["Potasio", "mg"], ca: ["Calcio", "mg"], fe: ["Hierro", "mg"], mg: ["Magnesio", "mg"], zn: ["Zinc", "mg"], vc: ["Vitamina C", "mg"], vd: ["Vitamina D", "µg"], b12: ["Vitamina B12", "µg"], fol: ["Folato", "µg"], va: ["Vitamina A", "µg"] };
   const T = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])); let kAll = 0, kCov = 0;
   for (const d of regDays) for (const it of Object.values(days[d].meals || {}).flat()) {
     const kc = itemMacros(it).kcal; kAll += kc;
-    const m = it.per100 === false ? null : MICROS[it.name]; if (!m) continue;
+    const m = it.per100 === false ? null : MICROS[it.name] || OFFM[it.fid]; if (!m) continue;
     kCov += kc; const f = (+it.g || 0) / 100; MICRO_KEYS.forEach((k, i) => { if (m[i] != null) T[k] += m[i] * f; });
   }
   const n = regDays.length, cov = kAll ? Math.round((kCov / kAll) * 100) : 0, kcalDay = kAll / n;
@@ -1040,7 +1043,7 @@ async function microCard(c, days, regDays) {
     return `<tr><td>${L[k][0]}</td><td class="${cls}"><b>${val}</b> ${L[k][1]}</td><td class="muted small">${ref}</td></tr>`; };
   return `<details class="card-d micro"><summary class="card-t">🧪 Micronutrientes · promedio por día <small class="muted">datos para el ${cov} % de lo que comió${cov < 70 ? " (bajo: tómalo como referencia)" : ""}</small></summary>
   <table class="tbl small">${MICRO_KEYS.map(row).join("")}</table>
-  <p class="muted small">Solo lo ves tú. Fuente: USDA SR28 (cada alimento de la base emparejado con su equivalente de composición parecida). Los envasados, KFC, "añadir rápido" y extras no tienen micronutrientes, por eso el % de cobertura. Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
+  <p class="muted small">Solo lo ves tú. Fuente: USDA (cada alimento de la base emparejado con su equivalente de composición parecida) y, en los envasados, su etiqueta (solo fibra, azúcares, grasa saturada y sodio). KFC, "añadir rápido", extras y envasados sin esos datos no suman, por eso el % de cobertura. Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
 }
 // v1.66: macros del día a día; al tocar un día se abre su desglose (antes era una lista aparte más abajo). Se usa en Alimentación y en Check-in.
 function dayFoods(x, d, photos = []) {

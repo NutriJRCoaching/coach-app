@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.79.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -40,8 +40,8 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/backup.js | (v1.78.4) Respaldo completo .json (`bkOpen/bkGo`, lee solo del servidor con `db.listServer`) y recuperación de un cliente (`bkRestore`: ficha con merge + solo los registros que faltan; nunca borra ni pisa). Aviso en Hoy si el último respaldo (`library/backup.at`) tiene 7 días o más |
 | js/mp3.js | (v1.78) `toMp3(blob)`: pasa el audio grabado (m4a/webm de MediaRecorder) a MP3 mono 64 kbps con js/vendor/lame.min.js (lamejs, LGPL, se carga solo al usarlo) |
 | js/push.js | Token de FCM para avisos con la app cerrada; `refreshPush` lo renueva al abrir la app (los tokens caducan) |
-| js/realfoods.js | **600 alimentos**: 514 de la Tabla de Composición de Alimentos **INTA 2018** + 86 del USDA que la tabla no trae. [nombre, grupo, kcal, CHO disponibles, lip, prot por 100 g, g por porción de intercambio, medida, g de la medida, fuente]. Carnes/pescados crudos dicen "(crudo)" |
-| js/offchile.js | **5.076 productos envasados chilenos** de Open Food Facts (ODbL), verificados (kcal cuadran con macros). Se carga al buscar/escanear; el escáner lo revisa antes de ir a internet (funciona sin señal) |
+| js/realfoods.js | **997 alimentos** (+ KFC): 514 de la Tabla de Composición de Alimentos **INTA 2018** + 86 del USDA que la tabla no trae + **397 del USDA agregados en v1.79.0** (al final del arreglo). [nombre, grupo, kcal, CHO disponibles, lip, prot por 100 g, g por porción de intercambio, medida, g de la medida, fuente]. Carnes/pescados crudos dicen "(crudo)" |
+| js/offchile.js | **8.392 productos envasados chilenos** de Open Food Facts (ODbL; `en:chile` o código 780…), verificados (kcal cuadran con macros), con fibra/azúcares/saturada/sodio de la etiqueta. Se carga al buscar/escanear; el escáner lo revisa antes de ir a internet (funciona sin señal) |
 | scripts/base-alimentos/ | Transcripción de la tabla INTA, scripts para regenerar ambas bases y LEEME con el proceso |
 | js/seed-plan.js | Plan de ejemplo de Joaquín (4 alternativas: Entreno AM, Entreno PM, Con legumbres, Entreno · 4 comidas; pauta ≈ P 120 · C 380 · G 60). Se carga una vez en "Mi registro" si no tiene opciones (`planDemo1911`) |
 | js/silhouettes.js + js/sil-paths.js | Siluetas de guía para las fotos: SOLO contorno en línea punteada (`.sil-o`). `bodySvg(tipo, sexo)` frente/espalda/perfil, `POSES` + `poseSvg(id, sexo)` (ideas de pose libre), versión mujer si `sex === "F"`, `PHOTO_TIPS`. Los contornos (`SIL_PATHS`) se generan con scripts/siluetas: `node figuras.mjs > /tmp/figuras.json && python3 trazar.py /tmp/figuras.json > js/sil-paths.js` (figuras rellenas con proporciones antropométricas → Chrome las dibuja → OpenCV saca el borde suavizado) |
@@ -875,3 +875,10 @@ PENDIENTE:
 - Al abrir la app (y cada vez que vuelve a ella, máx. 1 vez cada 3 min) el cliente guarda `clients/{id}/settings/presence` = `{ at, ver, ua }` (hora en ms, versión de la app, iPhone/Android). Solo clientes reales: no el coach, ni "Mi registro", ni "Ver como cliente". Sin señal queda en cola con la hora real. No requiere cambiar las reglas (`settings` ya es escribible por el cliente).
 - `loadCtx` lo trae como `x.presence`. Panel: en la tabla de clientes, bajo "✓ con acceso", sale "📱 hoy 12:46 / ayer 20:10 / lun 23-nov 09:15 / 12-nov (hace 13 días)" en verde (hoy/ayer), amarillo (2–3 días) o rojo (4+). Pasando el mouse se ve celular y versión. También arriba de la ficha de cada cliente.
 - Helpers `lastOpenTxt` / `lastOpenCls` en util.js. Solo hay datos desde que cada cliente actualiza a la v1.43.
+
+## v1.79.0 (4-dic) — Base de alimentos ampliada
+- **Envasados:** 5.076 → 8.392 productos de Open Food Facts (se suman los de código de barras chileno 780… aunque no estén marcados "Chile"). Cada fila trae además fibra, azúcares, grasa saturada y sodio de la etiqueta (columnas 8–11).
+- **Naturales:** +397 alimentos del USDA traducidos (cortes de vacuno/cerdo/cordero cocidos, pollo y pescados cocidos, mariscos, legumbres cocidas y en conserva, frutos secos, quesos, lácteos, cereales y panes, frutas, verduras cocidas, condimentos, salsas, dulces y bebidas), con grupo de intercambio, porción y medida casera. Van al final de `REAL_FOODS` (los ids anteriores no cambian).
+- **Micronutrientes (coach):** 466 → 895 alimentos con micros del USDA; además los envasados aportan fibra, azúcares, saturada y sodio (`OFFM` en `microCard`, por `fid` "cl-código").
+- Proceso y scripts en `scripts/base-alimentos/LEEME.md` (sección 3). Jumbo no se raspó (no accesible y tablas como foto).
+
