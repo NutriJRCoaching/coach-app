@@ -99,7 +99,24 @@ export function readyHtml(R, { title = "¿Qué tan preparado llegaste?" } = {}) 
   return `<div class="ready"><div class="row between"><b>${esc(title)}</b>${R.score != null ? `<span class="rscore ${lv}">${R.score} %</span>` : ""}</div>
     ${R.items.map((x) => `<div class="rrow"><i class="rdot ${x.st}" title="${DOT[x.st]}"></i><span>${esc(x.l)}</span><b>${esc(x.v)}</b></div>`).join("")}
     ${R.logged && (R.logged.kcal || R.logged.water) ? `<small class="muted">Anotado en la app antes de las ${R.logged.hh}: ${R.logged.kcal} kcal · C ${R.logged.cho} g · P ${R.logged.prot} g · agua ${R.logged.water} ml (a veces se anota más tarde de lo que se come).</small>` : ""}
-    <small class="muted">Al punto = ${R.n ? "cumplió su meta o lo ideal" : "sin datos"} · verde al punto, amarillo a medias, rojo lejos.</small></div>`;
+    ${critHtml(R)}</div>`;
+}
+// v1.80.3 (Joaquín): criterios del %, desplegable (se abre al tocar el % en el panel)
+const PTS = { g: 1, y: 0.5, r: 0 };
+const lst = (L) => ["g", "y", "r"].map((c) => { const o = L.filter((x) => x[2] === c).map((x) => x[1][0].toLowerCase() + x[1].slice(1)); return o.length ? `<span class="rdot ${c}"></span> ${o.join(", ")}` : ""; }).filter(Boolean).join("<br>");
+function critHtml(R) {
+  const C = [
+    ["Agua del día anterior", `<span class="rdot g"></span> 95 % de su meta o más<br><span class="rdot y"></span> 80 a 94 %<br><span class="rdot r"></span> menos de 80 %`],
+    ["Pasos del día anterior", `<span class="rdot g"></span> 95 % de su meta o más<br><span class="rdot y"></span> 80 a 94 %<br><span class="rdot r"></span> menos de 80 %`],
+    ["Sueño de la noche anterior", `<span class="rdot g"></span> hasta 30 min menos que su meta (o más)<br><span class="rdot y"></span> entre 30 min y 1 h 30 min menos<br><span class="rdot r"></span> más de 1 h 30 min menos`],
+    ["Comida antes de entrenar", lst(PRE_FOOD)], ["Cuánto antes comió", lst(PRE_MEAL)], ["Agua antes de entrenar", lst(PRE_WATER)],
+  ];
+  const K = R.items.filter((x) => x.st), cnt = (c) => K.filter((x) => x.st === c).length, pts = K.reduce((a, x) => a + PTS[x.st], 0);
+  return `<details class="rcrit"><summary class="small">¿Cómo se calcula el %?</summary>
+    <p class="small">Cada punto con dato vale: <span class="rdot g"></span> al punto = 1 · <span class="rdot y"></span> a medias = 0,5 · <span class="rdot r"></span> lejos = 0. El % es el promedio de los puntos <b>que tienen dato</b> (los "sin registro" o "sin responder" no cuentan).</p>
+    ${K.length ? `<p class="small"><b>Esta sesión:</b> ${cnt("g")} al punto, ${cnt("y")} a medias, ${cnt("r")} lejos${R.items.length - K.length ? `, ${R.items.length - K.length} sin dato` : ""} → ${pts.toLocaleString("es-CL")} de ${K.length} = <b>${R.score} %</b>. Verde desde 85 %, amarillo 60 a 84 %, rojo bajo 60 %.</p>` : ""}
+    <div class="rcl">${C.map(([t, d]) => `<div><b>${t}</b><div class="small">${d}</div></div>`).join("")}</div>
+    <small class="muted">Las metas de agua, pasos y sueño son las que le pusiste al cliente. Lo ideal de las 3 preguntas está en sessinfo.js (PRE_FOOD, PRE_MEAL, PRE_WATER): dime si quieres cambiarlo.</small></details>`;
 }
 // Respuestas de la encuesta en texto corto (panel)
 export function surveyPills(sv = {}) {

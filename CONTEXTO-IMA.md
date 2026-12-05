@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -907,3 +907,6 @@ PENDIENTE:
 - **Crear → Producto con etiqueta:** botón "📷 Sacar foto a la tabla nutricional". Lee la foto en el mismo celular (Tesseract.js, sin servidor ni costo; la 1ª vez descarga ~10 MB) y llena kcal, CHO, lípidos, proteína y porción. Si la etiqueta trae columna por porción y cuadra con la de 100 g, copia la de porción tal cual; si no, la de 100 g. Avisa si las kcal no cuadran con los macros. Los campos llenados quedan marcados en amarillo y el cliente revisa antes de crear.
 - **Crear → Preparación casera:** cada ingrediente tiene selector de unidad: gramos, su medida casera (de la base) o su porción (productos creados/escaneados), igual que al registrar. Muestra "= X g" y guarda en `ings` los gramos reales más `u`/`q`.
 
+
+## v1.81.1 (5-dic) — Criterios del % de preparación (panel del coach)
+- En Entrenamiento del panel, la pill "Preparación N % ▾" es un botón (`readyOpen` en coach.js): abre el detalle de la sesión y el desplegable "¿Cómo se calcula el %?" (`critHtml` en sessinfo.js). Muestra: cuánto vale cada punto (verde 1 · amarillo 0,5 · rojo 0, solo los que tienen dato), el cálculo de esa sesión (ej. "2 al punto, 0 a medias, 1 lejos, 3 sin dato → 2 de 3 = 67 %"), los cortes del color del % (verde ≥85, amarillo 60–84, rojo <60) y los criterios de cada factor, armados desde PRE_FOOD/PRE_MEAL/PRE_WATER (si se cambian ahí, el desplegable se actualiza solo).

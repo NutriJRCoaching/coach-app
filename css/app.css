@@ -1121,3 +1121,8 @@ img[data-zoom] { cursor: zoom-in; }
 .prep-row { grid-template-columns: minmax(0, 1fr) 64px minmax(54px, 92px) 34px; }
 .prep-row .pu { width: 100%; min-width: 0; margin: 0; padding: 8px 4px; font-size: 13px; text-overflow: ellipsis; }
 input.filled { background: rgba(255, 210, 0, .12); }
+/* v1.80.3 · criterios del % de preparación */
+.rpill { border: 0; cursor: pointer; font: inherit; }
+.ready .rdot, .rcrit .rdot { display: inline-block; vertical-align: middle; }
+.rcrit { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; } .rcrit summary { cursor: pointer; color: var(--acc); font-weight: 600; }
+.rcrit p { margin: 6px 0; } .rcl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 6px 0; } .rcl > div { background: var(--surf2); border-radius: 8px; padding: 6px 8px; } .rcl .small { line-height: 1.55; }
