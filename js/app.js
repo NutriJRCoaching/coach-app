@@ -323,3 +323,6 @@ window.addEventListener("ima-write-error", (e) => {
   const { path, code, msg } = e.detail || {}, what = /\/photos\//.test(path) ? "la foto" : "un cambio";
   toast(code === "permission-denied" ? `No se pudo guardar ${what}: sin permiso. Avísale a tu coach.` : /size|exceeds|too large/i.test(msg) ? `No se pudo guardar ${what}: es demasiado grande.` : `No se pudo guardar ${what} (${code || "error"}). Intenta de nuevo.`, 6000);
 });
+// v1.78.4: protección de datos (db.js → blocked): un cambio que podía borrar datos no se guardó porque antes no se pudo leer
+let blkAt = 0;
+window.addEventListener("ima-blocked", () => { if (Date.now() - blkAt < 4000) return; blkAt = Date.now(); toast("Sin conexión: este cambio no se guardó para no borrar datos. Inténtalo de nuevo con señal.", 5000); });

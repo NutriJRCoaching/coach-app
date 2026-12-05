@@ -61,6 +61,8 @@ const local = {
     return () => this.watchers.delete(w);
   },
   async exists(path) { return !!(await this.get(path)); },
+  async getServer(path) { return this.get(path); },
+  async listServer(col) { return this.list(col); },
   user: null,
   onAuth(cb) { this.authCbs.push(cb); cb(this.user); },
   async signIn(uid) {
@@ -114,9 +116,26 @@ const fire = {
         return v;
       } catch {}
     }
-    try { const v = map(await server()); this.mark(key, v); return v; }
-    catch { try { return map(await cache()); } catch { return empty; } }
+    try { const v = map(await server()); this.mark(key, v); this.failed.delete(key); return v; }
+    catch { try { const v = map(await cache()); this.failed.delete(key); return v; } catch { this.failed.set(key, Date.now()); return empty; } }
   },
+  // v1.78.4 — PROTECCIÓN DE DATOS: si un documento importante NO se pudo leer (sin señal y sin copia en el celular), la app recibe
+  // null/[] como si estuviera vacío. Escribir encima en ese estado puede borrar lo que hay en el servidor (pasó el 4-dic con la ficha
+  // de Joaquín). Por eso, mientras no se logre leer, se BLOQUEAN las escrituras que reemplazan (merge=false o con listas) en:
+  // la ficha del cliente, sus rutinas y ajustes, la biblioteca y los accesos. Los registros del día a día (días, sesiones, fotos…)
+  // siguen guardándose sin señal como siempre.
+  failed: new Map(),
+  guarded(path) { const p = path.split("/"); return (p[0] === "clients" && (p.length === 2 || ["routines", "settings"].includes(p[2]))) || p[0] === "library" || p[0] === "access" || p[0] === "users"; },
+  risky(data, merge) { if (merge === false) return true; const hasArr = (v) => Array.isArray(v) || (v && typeof v === "object" && !(v instanceof Date) && Object.values(v).some(hasArr)); return hasArr(data); },
+  blocked(path, data, merge) {
+    if (!this.guarded(path) || !this.failed.has("d:" + path) || !this.risky(data, merge)) return false;
+    console.warn("[protección] no se guardó", path, "(no se pudo leer antes)");
+    try { window.dispatchEvent(new CustomEvent("ima-blocked", { detail: path })); } catch {}
+    return true;
+  },
+  // Lecturas SOLO del servidor (respaldo): sin conexión lanzan error, nunca devuelven algo incompleto
+  async getServer(path) { const { doc, getDocFromServer } = this.m, s = await getDocFromServer(doc(this.db, path)); return s.exists() ? s.data() : null; },
+  async listServer(col) { const { collection, getDocsFromServer } = this.m, s = await getDocsFromServer(collection(this.db, col)); return s.docs.map((d) => ({ id: d.id, ...d.data() })); },
   // Memoria rápida: lo leído en los últimos 20 s se entrega al instante (sin volver a consultar la base),
   // y dos pantallas que piden lo mismo a la vez comparten una sola lectura. Al guardar algo se olvida lo afectado.
   memo: new Map(), forgotAt: new Map(), TTL: 20000,
@@ -142,6 +161,7 @@ const fire = {
   // al instante y sube el cambio cuando haya conexión.
   set(path, data, merge = true) {
     const { doc, setDoc } = this.m;
+    if (this.blocked(path, data, merge)) return Promise.resolve();
     this.forget(path);
     setDoc(doc(this.db, path), clean(data), { merge }).catch((e) => { console.error("set", path, e); writeError(path, e); });
     return Promise.resolve();

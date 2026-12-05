@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -37,6 +37,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/features.js | **Qué incluye cada servicio**: lista `FEATURES` (32 funciones × 1-1 / solo entrenamiento / solo nutrición) con valores de fábrica; el coach las cambia con casillas (doc `library/services`). En la app del cliente todo se pregunta con `has("clave")` |
 | js/voice.js | Registro de comidas por voz o texto: separa los alimentos, cantidades, medidas caseras y gramos estimados |
 | js/menus.js | **Plan por opciones** (editor del coach + vista del cliente), **reemplazos** por grupo, **lista de compras** y **escala de hambre** con carita (`faceSvg`) |
+| js/backup.js | (v1.78.4) Respaldo completo .json (`bkOpen/bkGo`, lee solo del servidor con `db.listServer`) y recuperación de un cliente (`bkRestore`: ficha con merge + solo los registros que faltan; nunca borra ni pisa). Aviso en Hoy si el último respaldo (`library/backup.at`) tiene 7 días o más |
 | js/mp3.js | (v1.78) `toMp3(blob)`: pasa el audio grabado (m4a/webm de MediaRecorder) a MP3 mono 64 kbps con js/vendor/lame.min.js (lamejs, LGPL, se carga solo al usarlo) |
 | js/push.js | Token de FCM para avisos con la app cerrada; `refreshPush` lo renueva al abrir la app (los tokens caducan) |
 | js/realfoods.js | **600 alimentos**: 514 de la Tabla de Composición de Alimentos **INTA 2018** + 86 del USDA que la tabla no trae. [nombre, grupo, kcal, CHO disponibles, lip, prot por 100 g, g por porción de intercambio, medida, g de la medida, fuente]. Carnes/pescados crudos dicen "(crudo)" |
@@ -787,6 +788,13 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.78.4 (4-dic) — Protección de datos de los clientes
+- Joaquín pidió asegurar que lo del 4-dic no le pase a ningún cliente. Las reglas de Firestore ya impiden que un cliente escriba su ficha (`clients/{cid}` solo la escribe el coach), así que el riesgo es del lado del coach y de los documentos que se leen y se vuelven a escribir.
+- **Bloqueo en db.js** (`fire.failed`, `guarded`, `risky`, `blocked`): si un documento no se pudo leer (ni servidor ni copia local), queda marcado; mientras tanto se bloquean las escrituras que reemplazan (merge=false o con listas) en `clients/{id}` (la ficha), `clients/{id}/routines|settings`, `library/*`, `access/*` y `users/*`. Toast: "Sin conexión: este cambio no se guardó para no borrar datos" (evento `ima-blocked`, en app.js). Días, sesiones, fotos, etc. siguen guardándose sin señal (la app es offline-first).
+- `db.exists` / `db.getServer` / `db.listServer`: lecturas solo del servidor (lanzan error sin conexión).
+- **Respaldo** (backup.js): botón "🛟 Respaldo" en la barra del panel y aviso en Hoy cada 7 días. Descarga `IMA-respaldo-AAAA-MM-DD.json` con library, access, users y cada cliente (ficha + subcolecciones: routines, settings, days, sessions, checkins, feedbacks, fbreplies, sretros, pains, photos, measures, skinfolds, exnotes, prenotes, foods, transcripts, videos, audios). Recuperar: elegir archivo → cliente → "su ficha como estaba" y/o "los registros que ya no están" → escribir su nombre. Probado en demo (respaldo, daño simulado y recuperación).
+- Firestore gratis no guarda historial: el respaldo semanal descargado es la única copia externa.
 
 ## v1.78.3 (4-dic) — Error grave: la ficha propia de Joaquín se sobrescribía + reparación
 - Causa real de "Semana 1 desde el vie 4-dic", todos los días en DESCANSO y la racha corta: `enterClient` (el coach entra a su registro como cliente) hacía `db.get("clients/{uid}")` y, si daba `null`, creaba una ficha nueva con `db.set` (merge): `startDate` = hoy, `schedule: {}`, metas por defecto, y además se volvían a escribir el plan de ejemplo (`menus`, `pauta`, `pautaLeg`) y las metas del 16-nov. Pero `db.get` también devuelve `null` cuando NO PUEDE LEER (sin señal / sesión recién iniciada sin caché, como pasó el 4-dic al tener que volver a entrar). Probablemente ese mismo borrado de datos del celular explica la sesión cerrada.
