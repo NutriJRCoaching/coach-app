@@ -175,3 +175,25 @@ document.addEventListener("input", (e) => {
   const t = e.target; if (!(t instanceof HTMLInputElement) || t.inputMode !== "decimal" || !t.value.includes(",")) return;
   const p = t.selectionStart; t.value = t.value.replace(/,/g, "."); try { t.setSelectionRange(p, p); } catch {}
 }, true);
+
+// v1.80 (Joaquín): tocar una foto con data-zoom la abre a pantalla completa. Un toque acerca (2,5x) donde tocaste; otro vuelve; ✕ o Esc cierra.
+export function zoomImg(src) {
+  document.getElementById("zoomov")?.remove();
+  const o = document.createElement("div"); o.id = "zoomov"; o.className = "zoomov";
+  o.innerHTML = `<button class="zx" aria-label="Cerrar">✕</button><div class="zwrap"><img src="${src}" alt=""></div><small class="zh">Toca la foto para acercar</small>`;
+  const img = o.querySelector("img"), wrap = o.querySelector(".zwrap");
+  const close = () => { o.remove(); document.removeEventListener("keydown", esc); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  o.querySelector(".zx").onclick = close;
+  img.onclick = (e) => {
+    e.stopPropagation();
+    if (o.classList.toggle("zin")) {
+      const r = img.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+      requestAnimationFrame(() => { wrap.scrollLeft = fx * wrap.scrollWidth - wrap.clientWidth / 2; wrap.scrollTop = fy * wrap.scrollHeight - wrap.clientHeight / 2; });
+    }
+  };
+  wrap.onclick = (e) => { if (e.target === wrap && !o.classList.contains("zin")) close(); };
+  document.addEventListener("keydown", esc);
+  document.body.appendChild(o);
+}
+document.addEventListener("click", (e) => { const im = e.target.closest?.("img[data-zoom]"); if (im) { e.preventDefault(); e.stopPropagation(); zoomImg(im.src); } }, true);

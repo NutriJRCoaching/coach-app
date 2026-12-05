@@ -157,7 +157,7 @@ async function drawME() {
   <div class="card-t mt">4. Tus tips de ejecución <small class="muted">(opcional)</small></div>
   <textarea id="meT" rows="3" placeholder="Ej: codos pegados, bajar en 3 segundos, asiento en el 4" data-a-input="meTips">${esc(e.notes || "")}</textarea>
   <div class="small mt"><b>Foto de la máquina</b> <small class="muted">(opcional · también la ves al entrenar, en Tips)</small></div>
-  <div class="thumbs">${photos.map((p, k) => `<img src="${p}" data-a="mePhotoDel" data-k="${k}" title="Tocar para borrar">`).join("")}<label class="padd">📷<input type="file" accept="image/*" capture="environment" hidden data-a-change="mePhoto"></label></div>
+  <div class="thumbs">${photos.map((p, k) => `<span class="thw"><img src="${p}" data-zoom alt=""><button class="thx" data-a="mePhotoDel" data-k="${k}" aria-label="Eliminar foto">✕</button></span>`).join("")}<label class="padd">📷<input type="file" accept="image/*" capture="environment" hidden data-a-change="mePhoto"></label></div>
   <div class="row gap mt">${ME.k >= 0 ? `<button class="btn danger" data-a="meDel">Quitar</button>` : ""}<button class="btn primary big grow" data-a="meOk">${ME.k < 0 ? "Agregar a la rutina" : "Listo"}</button></div>`, { full: true });
 }
 const repsWarn = () => (ME.lo < 4 || ME.hi > 12 ? "⚠ Lo recomendado es entre 4 y 12 repeticiones." : ME.hi - ME.lo > 4 ? "Tip: un rango más acotado (ej. 6–8) te ayuda a saber cuándo subir el peso." : "");
@@ -177,7 +177,7 @@ act("meHi", (el) => { ME.hi = +el.value || 0; const w = $("#meRw"); if (w) w.tex
 act("meRir", (el) => { ME.rir = el.dataset.v; drawME(); });
 act("meTips", (el) => { ME.e.notes = el.value; });
 act("mePhoto", async (el) => {
-  const f = el.files[0]; if (!f) return; let img; try { img = await compressImage(f, 700, 0.6); } catch (err) { return toast(err.message || "No se pudo leer la foto"); }
+  const f = el.files[0]; if (!f) return; let img; try { img = await compressImage(f, 1280, 0.7); } catch (err) { return toast(err.message || "No se pudo leer la foto"); }
   const n = (await db.get(`${P()}/exnotes/${ME.e.id}`).catch(() => null)) || {};
   await db.set(`${P()}/exnotes/${ME.e.id}`, { text: n.text || "", photos: [...(n.photos || []), img] }); ME.e.photo = true; toast("Foto guardada"); drawME();
 });

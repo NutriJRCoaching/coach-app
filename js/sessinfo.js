@@ -1,0 +1,113 @@
+// v1.80.0 (pedido de Joaquín, 5-dic): orden real de los ejercicios, preguntas de antes de entrenar y "¿qué tan preparado llegaste?".
+// Lo usan la app del cliente (sesión, resumen, calendario) y el panel del coach (Entrenamiento y Check-in).
+import { esc, fmtDate, addDays, sleepHours, sum, dayTotals, pad } from "./util.js";
+
+// ---------------------------------------------------------------- ORDEN
+// Cada ejercicio guarda `at` = la hora en que anotó su primera serie (lo pone train.js). Con eso se sabe en qué orden se hizo de verdad.
+// Sesiones anteriores a v1.80 no tienen `at`: no se puede saber su orden (se devuelve null).
+export function execOrder(s) {
+  const L = (s?.exercises || []).map((e, k) => ({ e, k })).filter((x) => x.e.at);
+  if (!L.length) return null;
+  return L.sort((a, b) => a.e.at - b.e.at);
+}
+// Posición planificada (1, 2, 3… sin contar extras) de cada ejercicio de la sesión
+const planPos = (s, k) => (s.exercises || []).slice(0, k + 1).filter((e) => !e.extra).length;
+// { changed, seq: [{name, plan, real, extra}], moved: [nombres que se hicieron antes de lo que tocaba] }
+export function orderInfo(s) {
+  const O = execOrder(s); if (!O) return null;
+  const seq = O.map((x, i) => ({ name: x.e.name, plan: x.e.extra ? null : planPos(s, x.k), real: i + 1, extra: !!x.e.extra, k: x.k }));
+  const P = seq.filter((x) => !x.extra).map((x) => x.plan);
+  let changed = false; for (let i = 1; i < P.length; i++) if (P[i] < P[i - 1]) changed = true;
+  // "movidos": los que se hicieron antes que alguno que en la rutina iba primero
+  const moved = []; const main = seq.filter((x) => !x.extra);
+  main.forEach((x, i) => { if (main.slice(0, i).some((y) => y.plan > x.plan)) return; if (main.slice(i + 1).some((y) => y.plan < x.plan)) moved.push(x.name); });
+  return { changed, seq, moved };
+}
+// Lugar real (1, 2, 3…) en que se hizo el ejercicio k (sin contar extras). Si aún no lo empieza: el lugar que tendría si lo empieza ahora.
+export function realPos(s, k) {
+  const main = (s.exercises || []).map((e, i) => ({ e, i })).filter((x) => !x.e.extra);
+  const me = s.exercises[k]; if (!me || me.extra) return null;
+  if (me.at) return main.filter((x) => x.e.at && x.e.at < me.at).length + 1;
+  return main.filter((x) => x.e.at).length + 1;
+}
+// Última sesión terminada de la MISMA rutina con orden conocido
+export function lastOrdered(sessions, s) {
+  return (sessions || []).filter((x) => x.status === "fin" && x.id !== s.id && x.routineId && x.routineId === s.routineId && (x.startedAt || 0) < (s.startedAt || Infinity) && execOrder(x))
+    .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0] || null;
+}
+const ord = (n) => n + "°";
+// Línea para la sesión de hoy: "La última vez (sáb 28) lo hiciste en 1° lugar · hoy va en 2°, después de Remo"
+export function orderNote(sessions, s, k) {
+  const ex = s.exercises[k]; if (!ex || ex.extra) return "";
+  const L = lastOrdered(sessions, s); if (!L) return "";
+  const oi = orderInfo(L), m = oi?.seq.find((x) => !x.extra && (L.exercises[x.k].exId === ex.exId || L.exercises[x.k].name === ex.name)); if (!m) return "";
+  const lastPos = oi.seq.filter((x) => !x.extra && x.real < m.real).length + 1, now = realPos(s, k);
+  if (!now || lastPos === now) return "";
+  const before = oi.seq.filter((x) => !x.extra && x.real < m.real).map((x) => x.name);
+  return `<div class="ordnote">🔀 La última vez (${fmtDate(L.date)}) lo hiciste en <b>${ord(lastPos)} lugar</b>${before.length ? `, después de ${esc(before.slice(-2).join(" y "))}` : ", al principio"} · hoy va en <b>${ord(now)}</b>. Puede cambiar tu rendimiento.</div>`;
+}
+// Aviso arriba de la sesión si la última vez de esta rutina cambió el orden
+export function lastOrderCard(sessions, s) {
+  const L = lastOrdered(sessions, s), oi = L && orderInfo(L); if (!oi?.changed) return "";
+  return `<div class="ordcard"><b>🔀 La última vez (${fmtDate(L.date)}) cambiaste el orden</b><span>${oi.seq.filter((x) => !x.extra).map((x) => `${x.real}. ${esc(x.name)}`).join(" · ")}</span><small class="muted">Fíjate si te rinde distinto según qué haces primero.</small></div>`;
+}
+// Bloque para el resumen / panel: orden en que entrenó y si cambió
+export function orderHtml(s, { coach = false } = {}) {
+  const oi = orderInfo(s); if (!oi) return "";
+  const main = oi.seq.filter((x) => !x.extra || coach);
+  if (!oi.changed && !coach) return "";
+  return `<div class="ordbox ${oi.changed ? "chg" : ""}"><b>${oi.changed ? "🔀 Cambió el orden de la rutina" : "Orden de la rutina: el planificado ✓"}</b>
+    ${oi.changed ? `<ol>${main.map((x) => `<li>${esc(x.name)}${x.extra ? ' <small class="muted">(extra)</small>' : x.plan !== oi.seq.filter((y) => !y.extra && y.real <= x.real).length ? ` <small class="muted">· en la rutina iba ${ord(x.plan)}</small>` : ""}</li>`).join("")}</ol>` : ""}</div>`;
+}
+
+// ---------------------------------------------------------------- ANTES DE ENTRENAR (preguntas al terminar)
+// Lo ideal está definido aquí, en un solo lugar (Joaquín puede cambiarlo): g = al punto · y = a medias · r = lejos
+export const PRE_MEAL = [["lt15", "Menos de 15 min", "y"], ["15_30", "15 a 30 min", "y"], ["30_60", "30 min a 1 h", "g"], ["1_2", "1 a 2 h", "g"], ["2_3", "2 a 3 h", "g"], ["gt3", "Más de 3 h", "y"], ["ayuno", "No comí (en ayunas)", "r"]];
+export const PRE_FOOD = [["todo", "Sí, lo que tocaba", "g"], ["menos", "Comí menos", "y"], ["mas", "Comí más", "y"], ["nada", "No comí", "r"]];
+export const PRE_WATER = [["lt500", "Menos de 500 ml", "y"], ["500_1", "500 ml a 1 L", "g"], ["1_15", "1 a 1,5 L", "g"], ["gt15", "1,5 L o más", "g"]];
+const lab = (L, v) => L.find((x) => x[0] === v);
+
+// ---------------------------------------------------------------- PREPARACIÓN
+// Mira lo que anotó el día anterior (agua, pasos), su sueño de esa noche y lo que contestó al terminar (comida y agua antes de entrenar).
+// Cada punto: g (al punto) / y (a medias) / r (lejos) / "" (sin dato). Nota = promedio de los que tienen dato.
+const pct = (v, goal) => (goal ? v / goal : null);
+const byPct = (p) => (p == null ? "" : p >= 0.95 ? "g" : p >= 0.8 ? "y" : "r");
+export function readiness(c, s, day, yday) {
+  const sv = s.survey || {}, it = [];
+  const wY = sum(yday?.water || [], (x) => x.ml), wGoal = c.water || 2500;
+  it.push({ k: "aguaY", l: "Agua del día anterior", v: yday?.water?.length ? `${(wY / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} de ${(wGoal / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} L` : "Sin registro", st: yday?.water?.length ? byPct(pct(wY, wGoal)) : "" });
+  const stG = c.steps || 8000;
+  it.push({ k: "pasosY", l: "Pasos del día anterior", v: yday?.steps != null ? `${(+yday.steps).toLocaleString("es-CL")} de ${stG.toLocaleString("es-CL")}` : "Sin registro", st: yday?.steps != null ? byPct(pct(+yday.steps, stG)) : "" });
+  const sl = sleepHours(day?.sleep), slG = +c.sleep || 8;
+  it.push({ k: "sueno", l: "Sueño de la noche anterior", v: sl != null ? `${Math.floor(sl)} h ${pad(Math.round((sl % 1) * 60))} min de ${slG} h` : "Sin registro", st: sl == null ? "" : sl >= slG - 0.5 ? "g" : sl >= slG - 1.5 ? "y" : "r" });
+  const f = lab(PRE_FOOD, sv.preComida), m = lab(PRE_MEAL, sv.preHora), a = lab(PRE_WATER, sv.preAgua);
+  it.push({ k: "comida", l: "Comida antes de entrenar", v: f ? f[1] : "Sin responder", st: f ? f[2] : "" });
+  it.push({ k: "hora", l: "Cuánto antes comió", v: m ? m[1] : "Sin responder", st: m ? m[2] : "" });
+  it.push({ k: "aguaH", l: "Agua antes de entrenar", v: a ? a[1] : "Sin responder", st: a ? a[2] : "" });
+  const known = it.filter((x) => x.st), score = known.length ? Math.round((sum(known, (x) => (x.st === "g" ? 1 : x.st === "y" ? 0.5 : 0)) / known.length) * 100) : null;
+  // Lo registrado en la app antes de la hora de inicio (solo como dato: a veces se anota más tarde de lo que se come)
+  const t0 = s.startedAt ? new Date(s.startedAt) : null, hh = t0 ? `${pad(t0.getHours())}:${pad(t0.getMinutes())}` : null;
+  let logged = null;
+  if (day && hh) {
+    const meals = {}; for (const [k, L] of Object.entries(day.meals || {})) { const b = (L || []).filter((x) => x.t && x.t <= hh); if (b.length) meals[k] = b; }
+    const tt = dayTotals({ meals }), w = sum((day.water || []).filter((x) => x.t && x.t <= hh), (x) => x.ml);
+    logged = { kcal: Math.round(tt.kcal || 0), cho: Math.round(tt.cho || 0), prot: Math.round(tt.prot || 0), water: w, hh };
+  }
+  return { items: it, score, n: known.length, logged };
+}
+const DOT = { g: "Al punto", y: "A medias", r: "Lejos", "": "Sin dato" };
+export function readyHtml(R, { title = "¿Qué tan preparado llegaste?" } = {}) {
+  if (!R) return "";
+  const lv = R.score == null ? "" : R.score >= 85 ? "g" : R.score >= 60 ? "y" : "r";
+  return `<div class="ready"><div class="row between"><b>${esc(title)}</b>${R.score != null ? `<span class="rscore ${lv}">${R.score} %</span>` : ""}</div>
+    ${R.items.map((x) => `<div class="rrow"><i class="rdot ${x.st}" title="${DOT[x.st]}"></i><span>${esc(x.l)}</span><b>${esc(x.v)}</b></div>`).join("")}
+    ${R.logged && (R.logged.kcal || R.logged.water) ? `<small class="muted">Anotado en la app antes de las ${R.logged.hh}: ${R.logged.kcal} kcal · C ${R.logged.cho} g · P ${R.logged.prot} g · agua ${R.logged.water} ml (a veces se anota más tarde de lo que se come).</small>` : ""}
+    <small class="muted">Al punto = ${R.n ? "cumplió su meta o lo ideal" : "sin datos"} · verde al punto, amarillo a medias, rojo lejos.</small></div>`;
+}
+// Respuestas de la encuesta en texto corto (panel)
+export function surveyPills(sv = {}) {
+  const f = lab(PRE_FOOD, sv.preComida), m = lab(PRE_MEAL, sv.preHora), a = lab(PRE_WATER, sv.preAgua);
+  return [f && `🍽️ ${f[1]}`, m && `⏱️ Comió ${m[0] === "ayuno" ? "nada (ayunas)" : m[1].toLowerCase() + " antes"}`, a && `💧 ${a[1]} antes`].filter(Boolean).map((t) => `<span class="pill">${esc(t)}</span>`).join("");
+}
+// Notas de un día para el calendario: { date, sessions }
+export const dayKeyBefore = (d) => addDays(d, -1);
