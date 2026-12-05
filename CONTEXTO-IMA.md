@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.80.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.80.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -893,3 +893,7 @@ PENDIENTE:
 - **Preparación para la sesión** (`readiness`): agua y pasos del día anterior vs sus metas (≥95 % verde, 80–95 amarillo, <80 rojo), sueño de esa noche vs `c.sleep` (≥ meta−0,5 h verde, ≥ meta−1,5 h amarillo) y las 3 respuestas. Lo ideal propuesto (Joaquín puede cambiarlo en `PRE_*` de sessinfo.js): comer 30 min–3 h antes = verde; <30 min o >3 h = amarillo; en ayunas = rojo; agua antes ≥500 ml = verde, <500 = amarillo. Nota en % (verde 1 · amarillo 0,5 · rojo 0, solo lo que tiene dato). Además muestra, solo como dato, lo anotado en la app antes de la hora de inicio (la hora `t` de los ítems es cuándo se anotó, no cuándo se comió). Lo ve el cliente en el resumen y el coach en Entrenamiento (pill "Preparación N %", respuestas como pills y detalle plegado). En Check-in → Entrenamiento sale "🔀 Cambió el orden: A → B".
 - **Fotos en grande**: `zoomImg` en ui.js; toda `img[data-zoom]` abre a pantalla completa (toque = acercar 2,5x donde tocaste, ✕ o Esc cierra). Las fotos de configuración (Tips de ejecución) y las de la máquina (rutinas propias) ya no se borran al tocarlas: tienen su ✕. Las fotos nuevas se guardan a 1280 px (antes 700). Foto de progreso del cliente también ampliable.
 - Probado en el demo (Playwright): orden cambiado, encuesta, resumen, aviso en la sesión siguiente, calendario → resumen, foto en grande y panel del coach, sin errores.
+
+## v1.80.1 (5-dic) — Ajustes de Joaquín a la 1.80.0
+- **"¿Qué tan preparado llegó?" (y su %) es SOLO para el coach** (Entrenamiento del panel). Se quitó del resumen del cliente. El cliente sigue respondiendo las 3 preguntas de antes de entrenar.
+- **Orden: ya no se detecta solo** (se quitó `ex.at`/`stamp`). Vuelve la pregunta "¿Pudiste seguir el orden de la rutina tal cual?"; si responde **No**, aparece la lista en el orden planificado (solo los ejercicios con series anotadas) con ▲▼ para dejarla como la hizo de verdad → `survey.realOrder` = índices de `s.exercises` (`ordEditor`, `ordBase`, acción `ordMv` en train.js). `execOrder` (sessinfo.js) usa eso: Sí = planificado, No = `realOrder`, sin respuesta = null. Los avisos de la sesión siguiente (`lastOrderCard`, `orderNote`: "la última vez lo hiciste en 2° lugar… en tu rutina va 1°") y el "🔀 Cambió el orden" del resumen y del panel salen de esa respuesta.

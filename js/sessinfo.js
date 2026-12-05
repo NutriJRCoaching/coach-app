@@ -1,14 +1,16 @@
-// v1.80.0 (pedido de Joaquín, 5-dic): orden real de los ejercicios, preguntas de antes de entrenar y "¿qué tan preparado llegaste?".
+// v1.80 (pedido de Joaquín, 5-dic): orden real de los ejercicios, preguntas de antes de entrenar y "¿qué tan preparado llegó?" (este último SOLO lo ve el coach).
 // Lo usan la app del cliente (sesión, resumen, calendario) y el panel del coach (Entrenamiento y Check-in).
 import { esc, fmtDate, addDays, sleepHours, sum, dayTotals, pad } from "./util.js";
 
 // ---------------------------------------------------------------- ORDEN
-// Cada ejercicio guarda `at` = la hora en que anotó su primera serie (lo pone train.js). Con eso se sabe en qué orden se hizo de verdad.
-// Sesiones anteriores a v1.80 no tienen `at`: no se puede saber su orden (se devuelve null).
+// v1.80.1 (Joaquín): el orden real lo indica el cliente al terminar. "¿Pudiste seguir el orden?" Sí → el planificado;
+// No → ordena la lista (survey.realOrder = índices de s.exercises). Sin respuesta → no se sabe (null).
 export function execOrder(s) {
-  const L = (s?.exercises || []).map((e, k) => ({ e, k })).filter((x) => x.e.at);
-  if (!L.length) return null;
-  return L.sort((a, b) => a.e.at - b.e.at);
+  const sv = s?.survey || {}, E = s?.exercises || [];
+  const done = (e) => (e.sets || []).some((x) => x.w !== "" || x.r !== "");
+  if (sv.orden === "no" && (sv.realOrder || []).length) return sv.realOrder.filter((k) => E[k]).map((k) => ({ e: E[k], k }));
+  if (sv.orden === "si") return E.map((e, k) => ({ e, k })).filter((x) => done(x.e));
+  return null;
 }
 // Posición planificada (1, 2, 3… sin contar extras) de cada ejercicio de la sesión
 const planPos = (s, k) => (s.exercises || []).slice(0, k + 1).filter((e) => !e.extra).length;
@@ -23,13 +25,8 @@ export function orderInfo(s) {
   main.forEach((x, i) => { if (main.slice(0, i).some((y) => y.plan > x.plan)) return; if (main.slice(i + 1).some((y) => y.plan < x.plan)) moved.push(x.name); });
   return { changed, seq, moved };
 }
-// Lugar real (1, 2, 3…) en que se hizo el ejercicio k (sin contar extras). Si aún no lo empieza: el lugar que tendría si lo empieza ahora.
-export function realPos(s, k) {
-  const main = (s.exercises || []).map((e, i) => ({ e, i })).filter((x) => !x.e.extra);
-  const me = s.exercises[k]; if (!me || me.extra) return null;
-  if (me.at) return main.filter((x) => x.e.at && x.e.at < me.at).length + 1;
-  return main.filter((x) => x.e.at).length + 1;
-}
+// Lugar del ejercicio k hoy = el de la rutina (sin contar extras)
+export function realPos(s, k) { const me = s.exercises[k]; return !me || me.extra ? null : planPos(s, k); }
 // Última sesión terminada de la MISMA rutina con orden conocido
 export function lastOrdered(sessions, s) {
   return (sessions || []).filter((x) => x.status === "fin" && x.id !== s.id && x.routineId && x.routineId === s.routineId && (x.startedAt || 0) < (s.startedAt || Infinity) && execOrder(x))
@@ -44,7 +41,7 @@ export function orderNote(sessions, s, k) {
   const lastPos = oi.seq.filter((x) => !x.extra && x.real < m.real).length + 1, now = realPos(s, k);
   if (!now || lastPos === now) return "";
   const before = oi.seq.filter((x) => !x.extra && x.real < m.real).map((x) => x.name);
-  return `<div class="ordnote">🔀 La última vez (${fmtDate(L.date)}) lo hiciste en <b>${ord(lastPos)} lugar</b>${before.length ? `, después de ${esc(before.slice(-2).join(" y "))}` : ", al principio"} · hoy va en <b>${ord(now)}</b>. Puede cambiar tu rendimiento.</div>`;
+  return `<div class="ordnote">🔀 La última vez (${fmtDate(L.date)}) lo hiciste en <b>${ord(lastPos)} lugar</b>${before.length ? `, después de ${esc(before.slice(-2).join(" y "))}` : ", al principio"} · en tu rutina va <b>${ord(now)}</b>. Puede cambiar tu rendimiento.</div>`;
 }
 // Aviso arriba de la sesión si la última vez de esta rutina cambió el orden
 export function lastOrderCard(sessions, s) {
