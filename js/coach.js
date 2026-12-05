@@ -12,6 +12,7 @@ import { PAY_FIELDS } from "./data.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
 import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
+import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
@@ -70,7 +71,7 @@ export async function coachView() {
   if (sec === "c" && cid) main = await clientPanel(cid, tab || "resumen", ALL[cid]);
   else if (sec === "lib") main = await library();
   else if (sec === "clientes") main = await overview(clients, ALL);
-  else main = hoyView(clients, ALL);
+  else { await loadBackupInfo(); main = hoyView(clients, ALL); }
   const nR = Object.values(ALL).reduce((t, v) => t + v.A.filter((a) => a.c === "r").length, 0), nY = Object.values(ALL).reduce((t, v) => t + v.A.filter((a) => a.c === "y").length, 0);
   return `<aside class="side"><div class="brand"><img src="icons/logo.png?v=ima2" class="logo-sm" alt="">${esc(CONFIG.appName)}<button class="icon-btn bell ${nR ? "ring" : ""}" data-a="coachBell" title="Pendientes">${I.bell}${nR + nY ? `<i class="bdg ${nR ? "" : "y"}">${nR + nY}</i>` : ""}</button><button class="icon-btn mmenu" data-a="mMenu" title="Más opciones">☰</button></div>
   <a href="#coach" class="${!sec || sec === "hoy" ? "on" : ""}">Hoy${(() => { const n = clients.filter((c) => !c.paused).reduce((t, c) => t + (ALL[c.id]?.A || []).filter((a) => a.c !== "i").length, 0); return n ? ` <i class="sbdg">${n}</i>` : ""; })()}</a>
@@ -82,6 +83,7 @@ export async function coachView() {
   <button class="btn small" data-a="asClient">Mi registro (vista cliente)</button>
   <button class="btn small" data-a="newClient">＋ Nuevo cliente</button>
   <button class="btn ghost small" data-a="importOpen">Importar clientes</button>
+  <button class="btn ghost small" data-a="bkOpen">🛟 Respaldo</button>
   <div class="grow"></div>
   <button class="btn ghost small" data-a="theme" data-v="${(LS.get("theme") || "dark") === "dark" ? "light" : "dark"}">Tema ${(LS.get("theme") || "dark") === "dark" ? "claro" : "oscuro"}</button>
   <button class="btn ghost small" data-a="logout">Cerrar sesión</button>${DEMO ? `<small class="muted">MODO DEMO</small>` : ""}<p class="ver">v${CONFIG.appVersion}</p></div></aside>
@@ -101,7 +103,7 @@ function hoyView(clients, ALL) {
   for (const x of items) { if (!byC.has(x.cid)) byC.set(x.cid, []); byC.get(x.cid).push(x); }
   const nR = items.filter((x) => x.c === "r").length, paused = clients.filter((c) => c.paused);
   const hr = new Date().getHours(), hi = hr < 12 ? "Buenos días" : hr < 20 ? "Buenas tardes" : "Buenas noches";
-  return `<div class="row between"><div><h1>${hi}, Joaco</h1><p class="muted">${fmtDate(ymd(), true)} · ${items.length ? `${items.length} cosa${items.length > 1 ? "s" : ""} por resolver${nR ? `, <b class="r">${nR} urgente${nR > 1 ? "s" : ""}</b>` : ""}` : "todo al día ✓"}</p></div>
+  return `${backupNote()}<div class="row between"><div><h1>${hi}, Joaco</h1><p class="muted">${fmtDate(ymd(), true)} · ${items.length ? `${items.length} cosa${items.length > 1 ? "s" : ""} por resolver${nR ? `, <b class="r">${nR} urgente${nR > 1 ? "s" : ""}</b>` : ""}` : "todo al día ✓"}</p></div>
   ${items.length ? `<button class="btn primary" data-a="hoyGo" data-i="0">Empezar por lo primero →</button>` : ""}</div>
   ${(() => { const L = clients.filter((c) => !c.paused && !c.example); return L.length ? `<div class="pvquick"><span class="muted small">👁 Ver como cliente:</span>${L.map((c) => `<button class="chip" data-a="previewClient" data-id="${c.id}">${esc((c.name || "").split(" ")[0])}</button>`).join("")}</div>` : ""; })()}
   ${items.length ? `<div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row" href="#coach/c/${cid}/resumen">${avatar(c)}<b>${esc(c.name || "")}</b></a><span class="row gap"><small class="muted">${esc(SERVICES[c.service] || "")}</small><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>
