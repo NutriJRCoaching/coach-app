@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -918,3 +918,6 @@ PENDIENTE:
 ## v1.81.3 (5-dic) — Check-in a medias (en vez de pedir semanas atrasadas)
 - Joaquín ya no quiere pedir check-ins de semanas anteriores: se quitaron la tarjeta "Te faltó el check-in de la semana N" y su pendiente (`ciMissing` queda sin uso; la ruta `#checkin/Sxx` sigue existiendo pero nada la enlaza).
 - Nuevo: si el cliente empezó el check-in de la semana y no lo envió (borrador con al menos una respuesta, `ciDraftHas`), en el inicio sale el pendiente rojo "Dejaste tu check-in a medias: termínalo y envíalo" (aunque ya no esté en su ventana de días), una notificación única "Tu check-in quedó a medias", y al abrirlo un aviso "Lo dejaste a medias…" con lo que alcanzó a responder. Se mantiene el envío confirmado y el reenvío automático de v1.81.2.
+
+## v1.81.4 (5-dic) — El check-in no enviado sigue pendiente hasta que se abre el siguiente
+- `ciTarget(c)` (client.js): si hay check-in abierto → ese; si no, el último cuya ventana ya pasó (para semanas desde que parte en la app). Si no lo mandó, el inicio muestra "Tienes pendiente el check-in de la semana N" (rojo, va a `#checkin/Sxx` o `#checkin`) durante toda la semana siguiente; cuando se abre el nuevo, solo aparece el nuevo ("Completa tu check-in semanal"). "A medias" usa la misma semana. La notificación única de "Completa…" solo sale para el abierto; la de "a medias" para cualquiera.

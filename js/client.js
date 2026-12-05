@@ -184,9 +184,10 @@ async function pendings(day, plan, w) {
   // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
   if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
   // v1.81.3 (Joaquín): si empezó el check-in y lo dejó a medias (borrador en el celular sin enviar), se le recuerda terminarlo
-  const ciSent = cw.w.n >= 1 ? !!(await db.get(P() + "/checkins/" + cw.w.key)) : true, ciHalf = !ciSent && ciDraftHas(cw.w.key);
-  if (!S.client?.paused && ciHalf) out.push({ t: "Dejaste tu check-in a medias: termínalo y envíalo", to: "checkin", c: "r" });
-  else if (!S.client?.paused && cw.open && !ciSent) out.push({ t: "Completa tu check-in semanal", to: "checkin", c: "r" });
+  // v1.81.4: si no lo mandó, el check-in sigue pendiente durante la semana siguiente, hasta que se abre el nuevo (entonces solo sale el nuevo)
+  const ciT = ciTarget(S.client, cw), ciSent = ciT ? !!(await db.get(P() + "/checkins/" + ciT.w.key)) : true, ciHalf = !ciSent && ciDraftHas(ciT.w.key), ciTo = ciT && ciT.w.key !== cw.w.key ? "checkin/" + ciT.w.key : "checkin";
+  if (!S.client?.paused && ciHalf) out.push({ t: "Dejaste tu check-in a medias: termínalo y envíalo", to: ciTo, c: "r" });
+  else if (!S.client?.paused && !ciSent) out.push({ t: ciT.late ? `Tienes pendiente el check-in de la semana ${ciT.w.n}` : "Completa tu check-in semanal", to: ciTo, c: "r" });
   return out;
 }
 
@@ -1212,6 +1213,13 @@ function sleepSum(days) {
 // y envío confirmado con el servidor (si no hay señal queda en el celular y se reenvía solo al abrir la app: ciOutbox).
 let CIW = null;
 const weekByKey = (c, key) => { const n = +String(key || "").replace(/\D/g, ""); if (!n || !c.startDate) return null; const w = weekInfo(c, addDays(c.startDate, (n - 1) * 7)); return w.key === key ? w : null; };
+// v1.81.4: el check-in que corresponde pedir hoy: el abierto; si no hay uno abierto, el último cuya ventana ya pasó (pendiente hasta que se abra el siguiente)
+function ciTarget(c, cw = ciWeek(c)) {
+  if (cw.open) return cw.w.n >= 1 ? { w: cw.w, late: false } : null;
+  const t = ymd(), w = cw.w.last < t ? cw.w : weekInfo(c, addDays(cw.w.first, -7)), from = appStart(c);
+  if (w.n < 1 || (from && w.last < from)) return null;
+  return { w, late: true };
+}
 // ¿Hay un borrador con al menos una respuesta para esa semana?
 const ciDraftHas = (key) => { try { const d = JSON.parse(LS.get(`ima-ci-draft-${S.cid}-${key}`) || "null"); return !!d && Object.values(d).some((v) => (Array.isArray(v) ? v.length : v !== "" && v != null)); } catch { return false; } };
 // Semanas anteriores (hasta 3) cuyo check-in no está en el servidor
@@ -1635,9 +1643,10 @@ export async function checkReminders() {
       const cw = ciWeek(c, today);
       // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
   if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
-  if (!S.client?.paused && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) {
-    if (ciDraftHas(cw.w.key)) once("chkhalf-" + cw.w.key, "Tu check-in quedó a medias", "Termínalo y envíalo para que tu coach lo revise");
-    else if (cw.open) once("chk-" + cw.w.key, "Completa tu check-in semanal", "Así tu coach puede ajustar tu plan");
+  const ciT = ciTarget(S.client, cw);
+  if (!S.client?.paused && ciT && !(await db.get(P() + "/checkins/" + ciT.w.key))) {
+    if (ciDraftHas(ciT.w.key)) once("chkhalf-" + ciT.w.key, "Tu check-in quedó a medias", "Termínalo y envíalo para que tu coach lo revise");
+    else if (!ciT.late) once("chk-" + ciT.w.key, "Completa tu check-in semanal", "Así tu coach puede ajustar tu plan");
   }
     }
   } catch (e) { console.error(e); }
