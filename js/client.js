@@ -628,8 +628,8 @@ function prepHtml() {
 async function drawPrep() {
   if (!PREP_POOL) { const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta" && !f.prep); PREP_POOL = [...custom, ...(await getFoodBase())]; }
   const L = $("#prepL"); if (!L) return;
-  if (!$("#prepDL")) L.insertAdjacentHTML("beforebegin", `<datalist id="prepDL">${PREP_POOL.map((f) => `<option value="${esc(f.name)}">`).join("")}</datalist>`);
-  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name); return `<div class="prep-row"><input class="grow" list="prepDL" value="${esc(it.name)}" placeholder="Escribe y elige…" data-a-change="prepIng" data-k="${k}" data-f="name"><input type="text" inputmode="decimal" value="${it.g}" placeholder="g" data-a-input="prepIng" data-k="${k}" data-f="g"><button class="icon-btn" data-a="prepDel" data-k="${k}">✕</button></div><small class="warn" id="pw${k}">${it.name && !f ? PREP_WARN : ""}</small>`; }).join("");
+  // v1.80.2 (Joaquín): sin <datalist> (en Android salía como sugerencias del teclado y no se podía elegir). Buscador propio con lista bajo el ingrediente.
+  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name); return `<div class="prep-ing"><div class="prep-row"><input value="${esc(it.name)}" placeholder="Busca el ingrediente…" autocomplete="off" data-a-input="prepQ" data-k="${k}"><input class="pg" type="text" inputmode="decimal" value="${it.g}" placeholder="g" data-a-input="prepIng" data-k="${k}" data-f="g" aria-label="Gramos"><button class="icon-btn" data-a="prepDel" data-k="${k}" aria-label="Quitar">✕</button></div>${f ? `<small class="muted prep-ok">✓ ${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g</small>` : ""}<div class="prep-sug" id="ps${k}"></div><small class="warn" id="pw${k}"></small></div>`; }).join("");
   prepTot();
 }
 const PREP_WARN = "No está en la base: elige uno de la lista o créalo antes como producto.";
@@ -647,7 +647,22 @@ act("cMode", (el) => { FS.cmode = el.dataset.m; renderFoodTab(); });
 act("prepName", (el) => { FS.prep.name = el.value; });
 act("prepW", (el) => { FS.prep.cooked = el.value; prepTot(); });
 act("prepIng", (el) => { const k = +el.dataset.k, it = FS.prep.ings[k]; it[el.dataset.f] = el.value; if (el.dataset.f === "name") { const w = $("#pw" + k); if (w) w.textContent = it.name && !prepFood(it.name) ? PREP_WARN : ""; } prepTot(); });
-act("prepAdd", () => { FS.prep.ings.push({ name: "", g: "" }); drawPrep(); setTimeout(() => { const x = $$("#prepL input[list]"); x[x.length - 1]?.focus(); }, 0); });
+const PREP_SUG = {};
+act("prepQ", (el) => {
+  const k = +el.dataset.k, it = FS.prep.ings[k]; it.name = el.value; prepTot();
+  const q = norm(el.value.trim()), box = $("#ps" + k), w = $("#pw" + k); if (!box) return;
+  if (q.length < 2) { box.innerHTML = ""; if (w) w.textContent = ""; return; }
+  const words = q.split(/\s+/), M = (PREP_POOL || []).filter((f) => { const n = norm(f.name + " " + (f.brand || "")); return words.every((x) => n.includes(x)); })
+    .sort((a, b) => (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1) || a.name.length - b.name.length).slice(0, 8);
+  PREP_SUG[k] = M;
+  box.innerHTML = M.map((f, i) => `<div class="fi" data-a="prepPick" data-k="${k}" data-i="${i}"><span>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ""}<small>${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g</small></span><span class="add">＋</span></div>`).join("");
+  if (w) w.textContent = !M.length && !prepFood(it.name) ? PREP_WARN : "";
+});
+act("prepPick", (el) => {
+  const k = +el.dataset.k, f = PREP_SUG[k]?.[+el.dataset.i]; if (!f) return;
+  FS.prep.ings[k].name = f.name; drawPrep(); setTimeout(() => $$("#prepL .pg")[k]?.focus(), 0);
+});
+act("prepAdd", () => { FS.prep.ings.push({ name: "", g: "" }); drawPrep(); setTimeout(() => { const x = $$("#prepL input[data-a-input=prepQ]"); x[x.length - 1]?.focus(); }, 0); });
 act("prepDel", (el) => { FS.prep.ings.splice(+el.dataset.k, 1); if (!FS.prep.ings.length) FS.prep.ings.push({ name: "", g: "" }); drawPrep(); });
 act("prepSave", async () => {
   const name = ($("#pN")?.value || "").trim(), t = prepCalc(), w = num(FS.prep.cooked) || 0;
