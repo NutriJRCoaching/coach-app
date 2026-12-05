@@ -81,6 +81,8 @@ export async function coachView() {
   <a href="#coach/clientes" class="${sec === "clientes" ? "on" : ""}">Clientes</a>
   ${SERVICE_GROUPS.map(([k, l]) => { const g = clients.filter((c) => (c.service || "") === k); return g.length ? `<div class="side-g">${l}</div>${g.map((c) => `<a href="#coach/c/${c.id}/${tab || "resumen"}" class="sub ${cid === c.id ? "on" : ""}"><span class="lv ${levelOf(ALL[c.id]?.A || [])}"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}` : ""; }).join("")}
   ${me ? `<div class="side-g">Yo</div><a href="#coach/c/${me.id}/${tab || "resumen"}" class="sub ${cid === me.id ? "on" : ""}"><span class="lv me"></span>Joacoach</a>` : ""}
+  ${(() => { const ar = all0.filter((c) => c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || "")); // v1.81.5: archivados, plegados al final
+    return ar.length ? `<details class="side-arch" ${ar.some((c) => c.id === cid) ? "open" : ""}><summary class="side-g">Archivados (${ar.length})</summary>${ar.map((c) => `<a href="#coach/c/${c.id}/resumen" class="sub ${cid === c.id ? "on" : ""}"><span class="lv arch"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}</details>` : ""; })()}
   <a href="#coach/lib" class="${sec === "lib" ? "on" : ""}">Biblioteca</a>
   <div class="side-more">
   <button class="btn small" data-a="asClient">Mi registro (vista cliente)</button>
@@ -270,6 +272,7 @@ async function clientPanel(cid, tab, AA) {
   return `${hoyBar(cid)}<div class="row between"><h1 class="row">${avatar(cid === S.user?.uid ? { name: "Joa Coach" } : c, "lg")}<span>${esc(cid === S.user?.uid ? "Joacoach · tu registro" : c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></span></h1>
   <span class="row gap">${recSupported() ? `<button class="btn small" data-a="recFree" data-cid="${cid}" title="Graba un video cuando quieras (pantalla + tu cara) y mándaselo a este cliente">🎥 Grabar video</button>` : ""}<label class="btn small" title="Mándale un video que ya tienes en el computador (ej. uno que grabaste y descargaste)">⬆ Mandar un video<input type="file" accept="video/*" hidden data-a-change="frFile" data-cid="${cid}"></label><button class="btn small" data-a="previewClient" data-id="${cid}">Ver como cliente</button></span></div>
   ${AA?.x?.access?.ok ? `<p class="small lastopen ${lastOpenCls(AA.x.presence?.at)}">📱 ${AA.x.presence?.at ? `Abrió la app por última vez: <b>${lastOpenTxt(AA.x.presence.at)}</b> <span class="muted">· ${esc(AA.x.presence.ua || "")} · v${esc(AA.x.presence.ver || "?")}</span>` : "Aún no hay registro de cuándo abrió la app (se registra desde la v1.43)"}</p>` : ""}
+  ${c.archived ? `<div class="note warnbox row between"><span><b>Cliente archivado.</b> No aparece en tus listas ni tiene acceso a la app; sus datos están intactos.</span><button class="btn small" data-a="unarchive">Reactivar</button></div>` : ""}
   ${A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span></div>`}
   <div class="row between">
   ${weekNav ? `<div class="row gap wknav"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><span class="wkrel ${w.n === now.n ? "cur" : w.n === now.n - 1 ? "prev" : "old"}">${w.n === now.n ? "Semana actual" : w.n === now.n - 1 ? "Semana anterior" : `Hace ${now.n - w.n} semanas`}</span><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first, true)} – ${fmtDate(w.last, true)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button>${w.n !== now.n ? `<button class="btn tiny ghost" data-a="cwShift" data-n="${now.n - w.n}">Ir a la actual</button>` : now.n > 1 ? `<button class="btn tiny ghost" data-a="cwShift" data-n="-1">Ver la anterior</button>` : ""}</div>` : "<span></span>"}</div>
@@ -1628,7 +1631,7 @@ async function dataView(c) {
   ${c.service === "entrenamiento" || byPlan ? "" : `<details><summary class="card-t">Pauta por porciones (la ve el cliente en su plan · día normal / día con legumbres)</summary><p class="muted small">Si llenas la del día con legumbres, el cliente la ve en “Mi plan” como “Día con legumbres” (o la usa la opción del plan marcada como día con legumbres).</p>
   <table class="tbl"><tr><th>Grupo</th><th>Día normal</th><th>Día con legumbres</th></tr>${Object.entries(GROUPS).filter(([, g]) => g[4]).map(([g]) => `<tr><td>${g}</td><td><input type="number" step="0.25" data-pauta="${esc(g)}" value="${c.pauta?.[g] ?? ""}" style="width:90px"></td><td><input type="number" step="0.25" data-pauta-leg="${esc(g)}" value="${c.pautaLeg?.[g] ?? ""}" style="width:90px"></td></tr>`).join("")}</table></details>`}
   <div class="card-t mt">Fechas de interés (una por línea: AAAA-MM-DD Texto)</div><textarea name="dates" rows="3">${esc((c.dates || []).map((d) => d.date + " " + d.label).join("\n"))}</textarea>
-  <div class="row gap mt"><button type="button" class="btn primary" data-a="dataSave">Guardar</button><button type="button" class="btn danger ghost" data-a="archive">Archivar cliente</button></div></form>
+  <div class="row gap mt"><button type="button" class="btn primary" data-a="dataSave">Guardar</button>${c.archived ? `<button type="button" class="btn" data-a="unarchive">Reactivar cliente</button>` : `<button type="button" class="btn danger ghost" data-a="archive">Archivar cliente</button>`}</div></form>
   <div class="card"><div class="card-t">Empezar de cero</div><p class="small muted">Para que empiece a usar la app desde una fecha con todo limpio: borra sus registros diarios, entrenamientos, check-ins, retroalimentaciones, fotos, medidas y audios, y deja la semana 1 desde la fecha que elijas. Se mantienen su ficha, sus rutinas, sus planes de alimentación y su acceso.</p>
   <button type="button" class="btn danger" data-a="resetOpen">Empezar de cero…</button></div>`;
 }
@@ -1714,6 +1717,12 @@ act("accSet", async (el) => {
   if (ok) sheet("Invitación", `<p>Mándale esto por WhatsApp:</p><div class="pre" id="inv">${esc(inviteTxt(c))}</div><button class="btn primary" data-a="copyInv">Copiar mensaje</button>`);
 });
 act("copyInvite", async () => { const c = await getClient(CW.cid); sheet("Invitación", `<div class="pre" id="inv">${esc(inviteTxt(c))}</div><button class="btn primary" data-a="copyInv">Copiar mensaje</button>`); });
+act("unarchive", async () => {
+  const c = await getClient(CW.cid);
+  if (!(await confirmBox(`¿Reactivar a ${c.name || "este cliente"}? Vuelve a tu lista${c.email ? " y recupera el acceso a la app con su correo" : ""}.`, "Reactivar"))) return;
+  if (c.email) await db.set("access/" + emailKey(c.email), { ok: true, cid: CW.cid, name: c.name || "" });
+  await db.set("clients/" + CW.cid, { archived: false }); resetAlerts(); toast("Cliente reactivado ✓"); refresh();
+});
 act("archive", async () => {
   if (!(await confirmBox("¿Archivar este cliente? Dejará de aparecer en tu lista y pierde el acceso a la app (sus datos se mantienen)."))) return;
   const c = await getClient(CW.cid); if (c.email) await db.set("access/" + emailKey(c.email), { ok: false });

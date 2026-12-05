@@ -1126,3 +1126,6 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .ready .rdot, .rcrit .rdot { display: inline-block; vertical-align: middle; }
 .rcrit { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; } .rcrit summary { cursor: pointer; color: var(--acc); font-weight: 600; }
 .rcrit p { margin: 6px 0; } .rcl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 6px 0; } .rcl > div { background: var(--surf2); border-radius: 8px; padding: 6px 8px; } .rcl .small { line-height: 1.55; }
+/* v1.81.5 · clientes archivados en el menú */
+.side-arch > summary { cursor: pointer; list-style: none; } .side-arch > summary::-webkit-details-marker { display: none; } .side-arch > summary::after { content: " ▸"; } .side-arch[open] > summary::after { content: " ▾"; }
+.lv.arch { background: transparent; border: 1px solid var(--muted); }
