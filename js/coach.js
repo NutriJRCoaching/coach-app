@@ -19,6 +19,8 @@ import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
 import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
+// v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
+act("readyOpen", (el) => { const d = document.getElementById("rdet-" + el.dataset.s); if (!d) return; const open = !(d.open && d.querySelector(".rcrit")?.open); d.open = open; const c = d.querySelector(".rcrit"); if (c) c.open = open; if (open) d.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
 import { GROUPS } from "./foods.js";
 import { REAL_FOODS } from "./realfoods.js";
 import { menusEditor } from "./menus.js";
@@ -531,11 +533,11 @@ async function sessionsView(c, w) {
   return list.map((s) => {
     const prev = prevFor(all, s), sv = s.survey || {}, rt = routines.find((r) => r.id === s.routineId), oi = orderInfo(s), RD = readiness(c, s, dd[s.date], dd[addDays(s.date, -1)]);
     return `<div class="card sesc"><div class="row between"><h3>${esc(s.routineName)} <small class="muted">${fmtDate(s.date, true)} · ${s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : ""}</small></h3>
-    <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${oi?.changed || (!oi && sv.orden === "no") ? `<span class="badge y">🔀 Cambió el orden</span>` : ""}${RD.score != null ? `<span class="pill ${RD.score >= 85 ? "g" : RD.score >= 60 ? "y" : "r"}">Preparación ${RD.score} %</span>` : ""}</div></div>
+    <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${oi?.changed || (!oi && sv.orden === "no") ? `<span class="badge y">🔀 Cambió el orden</span>` : ""}${RD.score != null ? `<button class="pill ${RD.score >= 85 ? "g" : RD.score >= 60 ? "y" : "r"} rpill" data-a="readyOpen" data-s="${s.id}" title="Ver criterios">Preparación ${RD.score} % ▾</button>` : ""}</div></div>
     ${surveyPills(sv) ? `<div class="row gap small" style="flex-wrap:wrap">${surveyPills(sv)}</div>` : ""}
     ${ogymHtml(s)}
     ${oi?.changed ? orderHtml(s) : ""}
-    <details><summary class="small muted">Preparación para la sesión</summary>${readyHtml(RD, { title: c.sex === "F" ? "¿Qué tan preparada llegó?" : "¿Qué tan preparado llegó?" })}</details>
+    <details class="rdet" id="rdet-${s.id}"><summary class="small muted">Preparación para la sesión</summary>${readyHtml(RD, { title: c.sex === "F" ? "¿Qué tan preparada llegó?" : "¿Qué tan preparado llegó?" })}</details>
     ${s.comment ? `<div class="note">💬 ${esc(s.comment)}</div>` : ""}
     ${(() => { const r = sretros.find((y) => y.id === s.id), done = !!r;
       // v1.59: la retro del entrenamiento la da por WhatsApp; aquí solo se marca como respondido (lo demás va en ② Ajustes)
