@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promp
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
-import { mealList, getDay, setDay, getDays, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
+import { mealList, getDay, setDay, getDays, revNo, revOk, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
@@ -1228,6 +1228,48 @@ async function ciMissing(c, w) {
   for (let i = 1; i <= 3; i++) { const pw = weekInfo(c, addDays(w.first, -7 * i)); if (pw.n < 1 || (from && pw.last < from)) break; if (!(await db.get(`${P()}/checkins/${pw.key}`))) out.push(pw); }
   return out;
 }
+// ---------- v1.82.0 (Joaquín): antes del check-in, revisar los días con registros muy bajos o sin registrar.
+// Comida < 60 % de la meta de kcal (o sin registro), agua < 50 % (o sin registro), sin pasos, sin sueño, cardio sugerido sin anotar.
+// Respuestas en day.rev: "ok" = está bien así · "no" = no se acuerda → ese dato no cuenta en los promedios del coach.
+function ciRevItems(w, days) {
+  const c = S.client, today = ymd(), from = appStart(c) || w.first, out = [], cdays = (c.cardio?.days || []).map(Number);
+  for (const d of w.days.filter((x) => x >= from && x < today)) {
+    const x = days[d] || {}, rv = x.rev || {}, it = [];
+    if (has("food_log")) { const ate = Object.values(x.meals || {}).some((m) => m.length), k = dayTotals(x).kcal, g = +c.kcal || 0;
+      if (!ate) it.push({ k: "food", t: "No registraste lo que comiste", fix: "Anotarlo ahora", noOk: true });
+      else if (g && k < g * 0.6) it.push({ k: "food", t: `Registraste solo <b>${Math.round(k).toLocaleString("es-CL")} kcal</b> (tu meta es ${g.toLocaleString("es-CL")})`, fix: "Me faltó anotar algo", ok: "Comí eso, está bien" }); }
+    const wt = sum(x.water || [], (y) => y.ml), wg = c.water || 2500;
+    if (wt < wg * 0.5) it.push({ k: "water", t: wt ? `Agua: <b>${wt.toLocaleString("es-CL")} ml</b> de ${wg.toLocaleString("es-CL")}` : "No registraste el agua", fix: "Agregar agua", ok: wt ? "Tomé eso, está bien" : null });
+    if (x.steps == null) it.push({ k: "steps", t: "No registraste tus pasos", fix: "Anotar pasos" });
+    if (!x.sleep?.bed) it.push({ k: "sleep", t: "No registraste cómo dormiste", fix: "Anotar sueño" });
+    if (+c.cardio?.perWeek && cdays.includes(new Date(d + "T12:00").getDay()) && !(x.cardio || []).length) it.push({ k: "cardio", t: "Tenías cardio sugerido y no está anotado", fix: "Lo hice: anotarlo", ok: "No lo hice", noOk: true });
+    if (it.length) out.push({ d, items: it.map((i) => ({ ...i, v: rv[i.k] })) });
+  }
+  return out;
+}
+function ciRevHtml(R) {
+  if (!R.length) return "";
+  const pend = R.reduce((t, r) => t + r.items.filter((i) => !i.v).length, 0);
+  return `<div class="ci-sec ci-open ci-rev"><h3>Antes de enviar: revisa tu semana</h3>
+    <p class="muted small">${pend ? "En estos días falta algo o quedó muy bajo. Si te faltó anotar y sabes qué fue, complétalo; si no te acuerdas, márcalo y ese día no contará en tu promedio." : "✓ Revisaste todo. ¡Gracias!"}</p>
+    ${R.map((r) => `<div class="rev-day"><b>${fmtDate(r.d, true)}</b>${r.items.map((i) => i.v ? `<div class="rev-it done"><span>${i.t}</span><span class="small ${i.v === "no" ? "muted" : "g"}">${i.v === "no" ? "No cuenta en el promedio" : "✓ Está bien así"} <button class="btn tiny ghost" data-a="ciRev" data-d="${r.d}" data-k="${i.k}" data-v="">Cambiar</button></span></div>`
+      : `<div class="rev-it"><span>${i.t}</span><div class="row gap wrap"><button class="btn tiny primary" data-a="ciRevFix" data-d="${r.d}" data-k="${i.k}">${i.fix}</button>${i.ok ? `<button class="btn tiny" data-a="ciRev" data-d="${r.d}" data-k="${i.k}" data-v="ok">${i.ok}</button>` : ""}${i.noOk ? "" : `<button class="btn tiny ghost" data-a="ciRev" data-d="${r.d}" data-k="${i.k}" data-v="no">No me acuerdo</button>`}${i.k === "food" && i.noOk ? `<button class="btn tiny ghost" data-a="ciRev" data-d="${r.d}" data-k="food" data-v="no">No me acuerdo</button>` : ""}</div></div>`).join("")}</div>`).join("")}</div>`;
+}
+const ciKeep = () => { clearTimeout(ciT); if (CIK) LS.set(CIK, JSON.stringify(CI)); };
+act("ciRev", async (el) => {
+  const d = el.dataset.d, day = await getDay(d), rev = { ...(day.rev || {}) }; if (el.dataset.v) rev[el.dataset.k] = el.dataset.v; else delete rev[el.dataset.k];
+  const extra = el.dataset.k === "food" && el.dataset.v === "ok" ? { foodOk: true } : {};
+  await setDay(d, { rev, ...extra }); ciKeep(); refresh();
+});
+act("ciRevFix", async (el) => {
+  const d = el.dataset.d, k = el.dataset.k, day = await getDay(d); ciKeep();
+  const back = () => toast("Cuando termines, vuelve a Más → Check-in: lo que respondiste quedó guardado.", 5000);
+  if (k === "food") { S.date = d; go("comida"); return back(); }
+  if (k === "sleep") { S.date = d; go("sueno"); return back(); }
+  if (k === "water") { const v = num(await promptBox(`¿Cuánta agua te faltó anotar el ${fmtDate(d)}? (ml)`, "")); if (!v) return; await setDay(d, { water: [...(day.water || []), { ml: v, t: "—" }] }); toast("Agua agregada"); return refresh(); }
+  if (k === "steps") { const v = num(await promptBox(`¿Cuántos pasos hiciste el ${fmtDate(d)}?`, "")); if (!v) return; await setDay(d, { steps: v }); toast("Pasos anotados"); return refresh(); }
+  if (k === "cardio") { const C = S.client.cardio || {}, v = num(await promptBox(`¿Cuántos minutos de cardio hiciste el ${fmtDate(d)}?`, C.minutes || "")); if (!v) return; await setDay(d, { cardio: [...(day.cardio || []), { type: C.type || "Cardio", min: v, int: C.intensity || "Moderada", t: "—" }] }); toast("Cardio anotado"); return refresh(); }
+});
 async function checkinView(key) {
   const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
   CIW = w; const saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
@@ -1235,7 +1277,7 @@ async function checkinView(key) {
   const miss = []; // v1.81.3: Joaquín no quiere pedir check-ins de semanas anteriores (ciMissing queda sin uso)
   // v1.72: borrador guardado en el celular mientras lo llena (si sale de la app no pierde lo escrito)
   if (!saved.at) { try { const dr = JSON.parse(LS.get(CIK) || "null"); if (dr) Object.assign(CI, dr); } catch {} }
-  const days = await getDays(w.first, w.last);
+  const days = await getDays(w.first, w.last), REV = saved.at ? [] : ciRevItems(w, days);
   const regDays = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const dep = avg(Object.values(days).map((d) => d.depos).filter((x) => x != null));
   // Seguimiento: el foco que se propuso la semana pasada (o la meta que le dejó el coach)
@@ -1261,12 +1303,13 @@ async function checkinView(key) {
     return `<div class="ci-q"><div>${esc(gtxt(label))}</div>${inp}${ex}</div>`;
   };
   const d0 = [w.first, appStart(S.client)].sort().pop(), nDays = Math.max(1, Math.min(7, diffDays([w.last, ymd()].sort()[0], d0) + 1));
-  if (isNutCi(S.client)) return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss);
+  if (isNutCi(S.client)) return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss, REV);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
   ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
   ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
+  ${ciRevHtml(REV)}
   ${prevFoco ? `<div class="ci-sec ci-open"><h3>Tu foco de la semana pasada</h3><div class="note"><b>${esc(prevFoco)}</b></div>
     ${q(["accion", "¿Cómo te fue?", ["Lo logré", "A medias", "No lo logré"]])}${q(["accionDet", "¿Qué te ayudó o qué te lo impidió?", "text"])}</div>` : ""}
   ${(() => { hasPlan = has("plan_menus") || has("plan_pdf") || has("plan_pauta"); return ""; })()}${CHECKIN.map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}</h3>
@@ -1281,7 +1324,7 @@ async function checkinView(key) {
   <div class="pad-x"><button class="btn primary big" data-a="ciSave">${saved.at ? "Actualizar" : "Enviar"} check-in</button></div>`;
 }
 // v1.75.0: check-in de solo nutrición (su formulario de Google) con las metas de la semana que define el coach
-function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = []) {
+function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = [], REV = []) {
   const c = S.client, goals = ciGoalsFor(c, w.key);
   const wts = Object.values(days).map((d) => d.weight).filter(Boolean);
   const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Tu meta: ${esc(g.obj)}</small>` : ""}</div>`);
@@ -1290,6 +1333,7 @@ function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = []) {
   ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
   ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
+  ${ciRevHtml(REV)}
   <div class="ci-sec"><p class="small">Llénalo una vez a la semana, idealmente el mismo día. Tus respuestas me permiten revisar cómo te ha ido y ajustar tu plan semana a semana, así que mientras más completas y honestas sean, mejor.</p></div>
   ${ciFormFor(c).filter((sec) => !sec.fem || c.sex === "F").map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}${sec.metas ? ` ${w.n}` : ""}</h3>
     ${sec.metas ? `<p class="muted small">Responde con lo que realmente pasó. Si una meta te costó, la mantenemos o la ajustamos a tu rutina: lo que importa es la tendencia.</p>${goals.map(gq).join("") || `<p class="muted small">Tu coach aún no define metas para esta semana.</p>`}` : ""}
@@ -1305,6 +1349,8 @@ act("ciTxt", (el) => { CI[el.dataset.k] = el.value; ciDraft(); });
 act("ciMulti", (el) => { const s = new Set(CI[el.dataset.k] || []); el.checked ? s.add(el.value) : s.delete(el.value); CI[el.dataset.k] = [...s]; ciDraft(); });
 act("ciSave", async (el) => {
   const w = CIW || ciWeek(S.client).w, days = await getDays(w.first, w.last);
+  const nPend = ciRevItems(w, days).reduce((t, r) => t + r.items.filter((i) => !i.v).length, 0);
+  if (nPend && !(await confirmBox(`Te ${nPend === 1 ? "queda 1 dato" : `quedan ${nPend} datos`} por revisar en "Antes de enviar: revisa tu semana" (arriba). ¿Enviar igual?`, "Enviar igual"))) return;
   CI.diasRegistrados = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   CI.entrenos = `${tp.doneCount}/${tp.total}`;

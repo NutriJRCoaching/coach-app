@@ -1129,3 +1129,8 @@ input.filled { background: rgba(255, 210, 0, .12); }
 /* v1.81.5 · clientes archivados en el menú */
 .side-arch > summary { cursor: pointer; list-style: none; } .side-arch > summary::-webkit-details-marker { display: none; } .side-arch > summary::after { content: " ▸"; } .side-arch[open] > summary::after { content: " ▾"; }
 .lv.arch { background: transparent; border: 1px solid var(--muted); }
+/* v1.82 · revisión de la semana antes del check-in */
+.ci-rev .rev-day { border-top: 1px solid var(--line); padding: 8px 0 4px; } .ci-rev .rev-day:first-of-type { border-top: 0; }
+.ci-rev .rev-it { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; font-size: 13px; } .ci-rev .rev-it.done { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; opacity: .8; }
+.row.wrap { flex-wrap: wrap; }
+.tbl td.xcl small { display: block; font-size: 10px; } .revok { color: var(--g); margin-left: 2px; }

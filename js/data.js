@@ -143,6 +143,12 @@ export function trainSoFar(plan, today = ymd()) {
   return { done: plan.doneCount || 0, due: Math.max(plan.doneCount || 0, (plan.total || 0) - ahead), total: plan.total || 0 };
 }
 export const hasFood = (d) => Object.values(d?.meals || {}).some((m) => m.length);
+// v1.82.0 (Joaquín): revisión de la semana antes del check-in. day.rev = { food, water, steps, sleep, cardio } con "ok" (confirmó que está bien así)
+// o "no" (no se acuerda / le faltó registrar: ese dato NO cuenta en los promedios del coach).
+export const REV_GROUP = { kcal: "food", cho: "food", fat: "food", prot: "food", water: "water", steps: "steps", sleep: "sleep", cardio: "cardio" };
+export const revNo = (x, k) => x?.rev?.[REV_GROUP[k] || k] === "no";
+export const revOk = (x, k) => x?.rev?.[REV_GROUP[k] || k] === "ok";
+export const foodCounts = (d) => hasFood(d) && !revNo(d, "food");
 export const ratioCls = (k, n) => (!n ? "" : k / n >= 0.7 ? "g" : k / n >= 0.4 ? "y" : "r");
 // Calendario de una semana: el especial de esa semana (client.weekSched[S0N], ej. una semana con menos tiempo) o el de siempre
 export const schedFor = (c, wkey) => c?.weekSched?.[wkey] || c?.schedule || {};
@@ -929,8 +935,8 @@ export function maintEstimate(c, days, nWeeks = 4, today = ymd()) {
   const end = addDays(today, -1), from0 = addDays(end, -(nWeeks * 7) + 1), start = [from0, appStart(c) || from0].sort().pop();
   const goal = +applyStage(c).kcal || +c.kcal || 0, minK = goal ? goal * 0.5 : 800;
   const dayInfo = (d) => {
-    const x = days[d] || {}, k = hasFood(x) ? dayTotals0(x) : 0, w = weightCorr(x);
-    const ok = k > 0 && (x.foodOk === true || k >= minK);
+    const x = days[d] || {}, k = foodCounts(x) ? dayTotals0(x) : 0, w = weightCorr(x);
+    const ok = k > 0 && (x.foodOk === true || revOk(x, "food") || k >= minK);
     return { d, k, ok, low: k > 0 && !ok, w };
   };
   const span = []; for (let d = start; d <= end; d = addDays(d, 1)) span.push(dayInfo(d));
