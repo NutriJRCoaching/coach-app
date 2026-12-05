@@ -16,7 +16,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
+import { revNo, revOk, foodCounts, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -291,7 +291,7 @@ async function summaryView(c0) {
   const wNow = a7(today), wPrev = a7(addDays(today, -7)), pace = c0.service === "entrenamiento" ? null : weightPace(c0, days, today);
   const ma = wv.map((_, i) => { const s0 = wv.slice(Math.max(0, i - 6), i + 1).filter((v) => v != null); return s0.length ? s0.reduce((a, b) => a + b, 0) / s0.length : null; });
   const plan = weekPlan(c0, routines, sessions, today), wd = now.days.filter((d) => d <= today);
-  const food = wd.filter((d) => hasFood(days[d])), kAvg = food.length ? food.reduce((t, d) => t + dayTotals(days[d]).kcal, 0) / food.length : null;
+  const food = wd.filter((d) => foodCounts(days[d])), kAvg = food.length ? food.reduce((t, d) => t + dayTotals(days[d]).kcal, 0) / food.length : null;
   const pAvg = food.length ? food.reduce((t, d) => t + dayTotals(days[d]).prot, 0) / food.length : null;
   const st = wd.map((d) => +days[d]?.steps || 0).filter(Boolean), sl = wd.map((d) => sleepHours(days[d]?.sleep)).filter((v) => v != null);
   const avgA = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -333,7 +333,7 @@ act("pauseOff", async () => { await db.set("clients/" + CW.cid, { paused: null }
 // ---------- Timeline semanal
 let TLM = { m: "kcal", month: null };
 const METRICS = [["kcal", "Calorías", "#ef4444", "kcal"], ["cho", "Carbohidratos", "#eab308", "g"], ["fat", "Grasas", "#3b82f6", "g"], ["prot", "Proteína", "#22c55e", "g"], ["steps", "Pasos", "#14b8a6", ""], ["water", "Agua", "#06b6d4", "ml"], ["sleep", "Sueño", "#a855f7", "h"], ["cardio", "Cardio", "#f97316", "min"]];
-const dayVal = (x, k) => { if (!x) return null; if (["kcal", "cho", "fat", "prot"].includes(k)) { const t = dayTotals(x); return Object.values(x.meals || {}).some((m) => m.length) ? t[k] : null; } if (k === "water") return sum(x.water || [], (y) => y.ml) || null; if (k === "sleep") return sleepHours(x.sleep); if (k === "cardio") return sum(x.cardio || [], (y) => y.min) || null; return x[k] || null; };
+const dayVal = (x, k) => { if (!x || revNo(x, k)) return null; if (["kcal", "cho", "fat", "prot"].includes(k)) { const t = dayTotals(x); return Object.values(x.meals || {}).some((m) => m.length) ? t[k] : null; } if (k === "water") return sum(x.water || [], (y) => y.ml) || null; if (k === "sleep") return sleepHours(x.sleep); if (k === "cardio") return sum(x.cardio || [], (y) => y.min) || null; return x[k] || null; };
 const ma7 = (vals) => vals.map((_, i) => { const w = vals.slice(Math.max(0, i - 6), i + 1).filter((v) => v != null); return w.length >= 2 ? avg(w) : null; });
 // Tabla de la semana día a día (Timeline y Check-in). v1.66: cada dato junto a lo suyo — pesaje bajo el peso, cardio bajo los pasos,
 // calidad de sueño y cafeína bajo el sueño.
@@ -343,8 +343,9 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
   const pR = prevW.days.map((d) => { const x = pdays[d] || {}; return { x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
   const agg = (dd, f) => avg(dd.map(f).filter((v) => v != null && v !== 0));
   const cmp = (a, b, dec = 1, neutral) => a == null || b == null ? "" : `<small class="${neutral || Math.abs(a - b) < 0.05 ? "muted" : a - b > 0 ? "g" : "r"}">${Math.abs(a - b) < 0.05 ? "=" : (a - b > 0 ? "+" : "") + (dec ? r1(a - b) : r0(a - b))}</small>`;
-  const cell = (k, v, goal, fmt = r0) => v == null || v === 0 ? `<td class="muted">—</td>` : `<td class="${judge(k, v, goal, ph)}">${fmt(v)}</td>`;
-  const num = ([k, l, f, goal, fmt]) => { const a = agg(R, f), pa = agg(pR, f); return `<tr><td><b>${l}</b></td>${R.map((r) => cell(k, f(r), goal, fmt)).join("")}<td class="${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b></td><td class="muted">${goal ? fmt(goal) : ""}</td><td>${cmp(a, pa, ["weight", "wcorr", "sleep"].includes(k), k === "weight" || k === "wcorr")}</td></tr>`; };
+  // v1.82: lo que el cliente marcó "no me acuerdo" en la revisión del check-in sale tachado y no cuenta en el promedio; "está bien así" lleva ✓
+  const cell = (k, v, goal, fmt = r0, x) => revNo(x, k) ? `<td class="muted xcl" title="No cuenta: el cliente indicó que le faltó registrar y no se acuerda">${v == null || v === 0 ? "—" : `<s>${fmt(v)}</s>`}<small>no cuenta</small></td>` : v == null || v === 0 ? `<td class="muted">—</td>` : `<td class="${judge(k, v, goal, ph)}">${fmt(v)}${revOk(x, k) ? '<sup class="revok" title="El cliente confirmó que está bien así">✓</sup>' : ""}</td>`;
+  const num = ([k, l, f0, goal, fmt]) => { const f = (r) => (revNo(r.x, k) ? null : f0(r)), a = agg(R, f), pa = agg(pR, f); return `<tr><td><b>${l}</b></td>${R.map((r) => cell(k, f0(r), goal, fmt, r.x)).join("")}<td class="${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b></td><td class="muted">${goal ? fmt(goal) : ""}</td><td>${cmp(a, pa, ["weight", "wcorr", "sleep"].includes(k), k === "weight" || k === "wcorr")}</td></tr>`; };
   // v1.66.3: el cardio es semanal y se define en UN solo lugar (Entrenamiento → Configuración, c.cardio): veces × minutos y días sugeridos.
   // Cada día: minutos hechos; un día sugerido que pasó sin cardio sale en rojo. Promedio → total de la semana; objetivo → lo indicado.
   const cardioRow = () => { const C = c.cardio || {}, sug = (C.days || []).map(Number), today = ymd(), per = +C.perWeek || 0, mins = +C.minutes || 0;
@@ -1061,14 +1062,14 @@ function dayFoods(x, d, photos = []) {
   return mealList(x).map((m) => { const it = x.meals?.[m] || [], ph = photos.filter((p) => p.date === d && p.meal === m); if (!it.length && !x.mealNotes?.[m] && !ph.length) return ""; return `<div class="dfm"><b>${esc(m)}</b>${it.map((i) => { const mm = itemMacros(i), off = mm.kcal > 40 && Math.abs(mm.kcal - macK(mm)) / mm.kcal > 0.2; return `<div class="li row between small ${off ? "kcbad" : ""}"><span>${esc(i.name)} · ${r0(i.g)} g${i.quick ? " (rápido)" : ""}${off ? ` <span class="badge y">⚠ kcal sin macros</span>` : ""}</span><span>${r0(mm.kcal)} kcal · C ${r0(mm.cho)} · L ${r0(mm.fat)} · P ${r0(mm.prot)}</span></div>`; }).join("")}${x.mealNotes?.[m] ? `<div class="note">📝 ${esc(x.mealNotes[m])}</div>` : ""}${ph.length ? `<div class="thumbs">${ph.map((p) => `<img loading="lazy" src="${mediaUrl(p.id || "", p.data)}">`).join("")}</div>` : ""}</div>`; }).join("");
 }
 function macroTable(c, days, regDays, photos = []) {
-  const n = regDays.length || 1, meta = { kcal: c.kcal, cho: c.cho, fat: c.fat, prot: c.prot }, K = ["kcal", "cho", "fat", "prot"];
+  const cnt = regDays.filter((d) => !revNo(days[d], "food")), n = cnt.length || 1, meta = { kcal: c.kcal, cho: c.cho, fat: c.fat, prot: c.prot }, K = ["kcal", "cho", "fat", "prot"];
   const cls = (v, m, k) => { if (!m) return ""; const e = Math.abs(v - m) / m; if (k === "prot" && v > m) return "okc"; return e <= 0.05 ? "okc" : e <= 0.1 ? "lowc" : "hic"; };
   const pct = (v, m) => { if (!m) return ""; const x = Math.round((Math.abs(v - m) / m) * 100); return `<small class="pc">${x ? `${v >= m ? "+" : "−"}${x}%` : "≈"}</small>`; };
-  const tot = regDays.map((d) => [d, dayTotals(days[d])]), avgT = {}; for (const k of K) avgT[k] = tot.reduce((a, [, t]) => a + t[k], 0) / n;
+  const tot = regDays.map((d) => [d, dayTotals(days[d])]), avgT = {}; for (const k of K) avgT[k] = tot.filter(([d]) => !revNo(days[d], "food")).reduce((a, [, t]) => a + t[k], 0) / n;
   const low = tot.length > 1 ? tot.reduce((a, b) => (b[1].kcal < a[1].kcal ? b : a))[0] : null;
   if (!regDays.length) return `<p class="muted small">Sin registros de comida esta semana.</p>`;
   return `<table class="tbl mtab"><tr><th>Día <small class="muted">(toca un día para ver lo que comió)</small></th><th>Kcal</th><th>CHO</th><th>Lípidos</th><th>Proteína</th></tr>
-    ${tot.map(([d, t]) => { const bad = kcalOff(t), cul = bad ? badItems(days[d]) : []; return `<tr class="dayrow" data-a="dayTog"><td><span class="tw">▸</span> ${fmtDate(d, true)}${d === low ? ' <span class="badge">el más bajo</span>' : ""}${bad ? ` <span class="badge y" title="${esc(cul.map((x) => x.name).join(", "))}">⚠ kcal ≠ macros</span>` : ""}</td>${K.map((k) => `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>${bad && cul.length ? `<tr class="kcbad"><td colspan="5">Revisar: ${cul.map((x) => `<b>${esc(x.name)}</b> (${r0(x.k)} kcal, macros suman ${r0(x.km)})`).join(" · ")}</td></tr>` : ""}<tr class="dayfoods" hidden><td colspan="5">${dayFoods(days[d], d, photos)}</td></tr>`; }).join("")}
+    ${tot.map(([d, t]) => { const bad = kcalOff(t), cul = bad ? badItems(days[d]) : []; return `<tr class="dayrow" data-a="dayTog"><td><span class="tw">▸</span> ${fmtDate(d, true)}${revNo(days[d], "food") ? ' <span class="badge" title="El cliente indicó que le faltó registrar y no se acuerda">no cuenta en el promedio</span>' : revOk(days[d], "food") ? ' <span class="badge g" title="En la revisión del check-in confirmó que comió eso">confirmado</span>' : d === low ? ' <span class="badge">el más bajo</span>' : ""}${bad ? ` <span class="badge y" title="${esc(cul.map((x) => x.name).join(", "))}">⚠ kcal ≠ macros</span>` : ""}</td>${K.map((k) => revNo(days[d], "food") ? `<td class="muted"><s>${r0(t[k])}</s></td>` : `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>${bad && cul.length ? `<tr class="kcbad"><td colspan="5">Revisar: ${cul.map((x) => `<b>${esc(x.name)}</b> (${r0(x.k)} kcal, macros suman ${r0(x.km)})`).join(" · ")}</td></tr>` : ""}<tr class="dayfoods" hidden><td colspan="5">${dayFoods(days[d], d, photos)}</td></tr>`; }).join("")}
     <tr class="avgrow"><td><b>Promedio</b></td>${K.map((k) => `<td class="${cls(avgT[k], meta[k], k)}"><b>${r0(avgT[k])}</b> ${pct(avgT[k], meta[k])}</td>`).join("")}</tr>
     <tr class="muted"><td>Meta</td>${K.map((k) => `<td>${meta[k] || "–"}</td>`).join("")}</tr></table>
     <p class="muted small">Verde ±5 % · amarillo 6–10 % · rojo más de 10 % de la meta (proteína sobre la meta cuenta como bien). El % del promedio es la diferencia con la meta.</p>`;
@@ -1120,7 +1121,7 @@ function photoData(c, days, ka, kb) {
   const [A, B] = [ka, kb].sort(), rng = (k) => { const f = addDays(c.startDate, (+k.slice(1) - 1) * 7); return [f, addDays(f, 6)]; };
   const wAvg = (k) => { const [f, l] = rng(k), v = []; for (let d = f; d <= l; d = addDays(d, 1)) { const w = weightCorr(days[d]); if (w) v.push(w); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const wa = wAvg(A), wb = wAvg(B), [f] = rng(A), [, l] = rng(B), T = { kcal: 0, cho: 0, fat: 0, prot: 0 }; let n = 0;
-  for (let d = f; d <= l && d <= ymd(); d = addDays(d, 1)) if (hasFood(days[d])) { const t = dayTotals(days[d]); for (const k in T) T[k] += t[k]; n++; }
+  for (let d = f; d <= l && d <= ymd(); d = addDays(d, 1)) if (foodCounts(days[d])) { const t = dayTotals(days[d]); for (const k in T) T[k] += t[k]; n++; }
   const nf = (x, d = 1) => String(Math.round(x * 10 ** d) / 10 ** d).replace(".", ",");
   return `<div class="pvdata">${wa != null && wb != null ? `<span>Peso promedio: <b>${nf(wa)} → ${nf(wb)} kg</b> (${wb - wa > 0 ? "+" : ""}${nf(wb - wa)} kg)</span>` : "<span>Sin pesajes en alguna de las dos semanas</span>"}
     ${n ? `<span>Comió en promedio (${n} días con registro, semanas ${+A.slice(1)}–${+B.slice(1)}): <b>${Math.round(T.kcal / n)} kcal</b> · C ${Math.round(T.cho / n)} · L ${Math.round(T.fat / n)} · P ${Math.round(T.prot / n)} g</span>` : ""}</div>`;
@@ -1327,7 +1328,7 @@ async function preanalysis(c0, w) {
   const [days, pdays, routines, sessions, ci, photos] = await Promise.all([getDays(w.first, w.last, c.id), getDays(pw.first, pw.last, c.id), getRoutines(c.id), getSessions(c.id), db.get(`clients/${c.id}/checkins/${w.key}`), db.list(`clients/${c.id}/photos`).catch(() => [])]);
   const D = w.days.map((d) => days[d] || {}), P = pw.days.map((d) => pdays[d] || {});
   const A = (arr, f) => avg(arr.map(f).filter((v) => v != null && v !== 0));
-  const food = D.filter((d) => Object.values(d.meals || {}).some((m) => m.length)), T = (k) => avg(food.map((d) => dayTotals(d)[k]));
+  const food = D.filter((d) => foodCounts(d)), T = (k) => avg(food.map((d) => dayTotals(d)[k]));
   const plan = weekPlan(c, routines, sessions, w.first);
   const wk = sessions.filter((x) => x.status === "fin" && x.weekKey === w.key);
   let up = 0, comp = 0; const gains = [];

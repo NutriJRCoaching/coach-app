@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.5**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.82.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -924,3 +924,8 @@ PENDIENTE:
 
 ## v1.81.5 (5-dic) — Clientes archivados visibles
 - Antes los archivados no aparecían en ningún lado. Ahora el menú lateral del panel tiene al final (antes de Biblioteca) un grupo plegado "Archivados (N)" con cada uno (punto vacío); su ficha muestra arriba "Cliente archivado… · Reactivar", y en Datos el botón cambia a "Reactivar cliente". Reactivar (`unarchive`) pone `archived:false` y, si tiene correo, `access/<correo>` = { ok:true, cid } (recupera el acceso). Siguen fuera de Hoy, Clientes y alertas.
+
+## v1.82.0 (5-dic) — "Antes de enviar: revisa tu semana" (check-in) y datos que no cuentan
+- Motivo: Marian registró 712 kcal un viernes (se le olvidó anotar) y anota menos agua de la que toma; faltaba sueño.
+- **Cliente (client.js `ciRevItems`/`ciRevHtml`)**: arriba del check-in (si aún no lo envía), por cada día de la semana ya pasado (desde que parte en la app): comida sin registro o < 60 % de su meta de kcal · agua sin registro o < 50 % de la meta · sin pasos · sin sueño · día de cardio sugerido sin cardio. Botones: completar (comida → registro de ese día; sueño → Sueño de ese día; agua/pasos/cardio → se pregunta la cantidad y se guarda ahí mismo), "está bien así" (comida, agua con algo anotado; cardio = "No lo hice") y "No me acuerdo". Respuestas en `day.rev = {food, water, steps, sleep, cardio}` con "ok"/"no" (+ `foodOk:true` si confirma la comida); "Cambiar" las borra. Al enviar con datos sin revisar pide confirmación. El borrador del check-in se guarda antes de salir a completar.
+- **Coach**: `revNo/revOk/foodCounts/REV_GROUP` en data.js. Lo marcado "no" sale tachado con "no cuenta" y se excluye de los promedios: tabla "La semana en números" (Check-in y Timeline), macros del día a día (badge "no cuenta en el promedio"; "confirmado" si dijo que comió eso), resumen del cliente, gráficos del Timeline (`dayVal`), comparación de semanas y mantención real (`maintEstimate`). Lo confirmado "ok" lleva un ✓ pequeño.
