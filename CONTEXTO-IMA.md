@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -921,3 +921,6 @@ PENDIENTE:
 
 ## v1.81.4 (5-dic) — El check-in no enviado sigue pendiente hasta que se abre el siguiente
 - `ciTarget(c)` (client.js): si hay check-in abierto → ese; si no, el último cuya ventana ya pasó (para semanas desde que parte en la app). Si no lo mandó, el inicio muestra "Tienes pendiente el check-in de la semana N" (rojo, va a `#checkin/Sxx` o `#checkin`) durante toda la semana siguiente; cuando se abre el nuevo, solo aparece el nuevo ("Completa tu check-in semanal"). "A medias" usa la misma semana. La notificación única de "Completa…" solo sale para el abierto; la de "a medias" para cualquiera.
+
+## v1.81.5 (5-dic) — Clientes archivados visibles
+- Antes los archivados no aparecían en ningún lado. Ahora el menú lateral del panel tiene al final (antes de Biblioteca) un grupo plegado "Archivados (N)" con cada uno (punto vacío); su ficha muestra arriba "Cliente archivado… · Reactivar", y en Datos el botón cambia a "Reactivar cliente". Reactivar (`unarchive`) pone `archived:false` y, si tiene correo, `access/<correo>` = { ok:true, cid } (recupera el acceso). Siguen fuera de Hoy, Clientes y alertas.
