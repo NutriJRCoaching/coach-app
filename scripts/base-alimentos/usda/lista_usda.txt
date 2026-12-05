@@ -1,0 +1,448 @@
+# nombre en español ; descripción USDA (SR Legacy / Foundation) ; grupo (C=carne auto, V=verdura auto, L=lácteo auto, o nombre de grupo, - = sin grupo) ; medida ; g
+# ---------- Verduras crudas y cocidas ----------
+Acelga cruda;Chard, swiss, raw;V;1 taza;36
+Ají verde;Peppers, hot chili, green, raw;V;1 unidad;45
+Ají rojo;Peppers, hot chili, red, raw;V;1 unidad;45
+Albahaca fresca;Basil, fresh;V;5 hojas;3
+Apio cocido;Celery, cooked, boiled, drained, without salt;V;½ taza;75
+Arvejas cocidas;Peas, green, cooked, boiled, drained, without salt;Cereales;½ taza;80
+Berros crudos;Watercress, raw;V;1 taza;34
+Betarraga cruda rallada;Beets, raw;V;½ taza;70
+Bok choy;Cabbage, chinese (pak-choi), raw;V;1 taza;70
+Brotes de soya;Mung beans, mature seeds, sprouted, raw;V;1 taza;104
+Calabaza / zapallo cocido;Pumpkin, cooked, boiled, drained, without salt;V;½ taza;120
+Cebolla cocida;Onions, cooked, boiled, drained, without salt;V;½ taza;105
+Cebolla salteada;Onions, yellow, sauteed;V;½ taza;50
+Cebollín (cebolla de verdeo);Onions, spring or scallions (includes tops and bulb), raw;V;1 unidad;15
+Cilantro;Coriander (cilantro) leaves, raw;V;1 cda;1
+Ciboulette;Chives, raw;V;1 cda;3
+Coliflor cruda;Cauliflower, raw;V;1 taza;100
+Espinaca cruda baby;Spinach, raw;V;1 taza;30
+Hongos champiñón salteados;Mushrooms, white, cooked, boiled, drained, without salt;V;½ taza;78
+Jengibre fresco;Ginger root, raw;V;1 cdta;2
+Lechuga costina (romana);Lettuce, cos or romaine, raw;V;1 taza;47
+Lechuga escarola (iceberg);Lettuce, iceberg (includes crisphead types), raw;V;1 taza;72
+Nabo cocido;Turnips, cooked, boiled, drained, without salt;V;½ taza;78
+Papas cocidas con cáscara;Potatoes, boiled, cooked in skin, flesh, without salt;Cereales;1 unidad mediana;136
+Papas cocidas sin cáscara;Potatoes, boiled, cooked without skin, flesh, without salt;Cereales;1 unidad mediana;136
+Puré de papas casero (leche y mantequilla);Potatoes, mashed, home-prepared, whole milk and butter added;Cereales;½ taza;105
+Papas al horno sin piel;Potatoes, baked, flesh, without salt;Cereales;1 unidad mediana;156
+Papas fritas congeladas al horno;Potatoes, french fried, all types, salt not added in processing, frozen, oven-heated;Cereales;1 porción;85
+Pepino con cáscara;Cucumber, with peel, raw;V;½ unidad;150
+Perejil;Parsley, fresh;V;1 cda;4
+Pimentón amarillo;Peppers, sweet, yellow, raw;V;½ unidad;90
+Pimentón rojo asado;Peppers, sweet, red, cooked, boiled, drained, without salt;V;½ taza;68
+Porotos verdes crudos;Beans, snap, green, raw;V;1 taza;100
+Puerro cocido;Leeks, (bulb and lower leaf-portion), cooked, boiled, drained, without salt;V;½ taza;52
+Rabanitos;Radishes, raw;V;5 unidades;25
+Repollo cocido;Cabbage, cooked, boiled, drained, without salt;V;½ taza;75
+Repollo morado crudo;Cabbage, red, raw;V;1 taza;89
+Tomate cocido;Tomatoes, red, ripe, cooked;V;½ taza;120
+Tomate en conserva;Tomatoes, red, ripe, canned, packed in tomato juice;V;½ taza;120
+Pasta de tomate (concentrado);Tomato products, canned, paste, without salt added (Includes foods for USDA's Food Distribution Program);V;1 cda;16
+Puré de tomate;Tomato products, canned, puree, without salt added;V;½ taza;125
+Jugo de tomate;Tomato juice, canned, without salt added;V;1 vaso;240
+Zanahoria baby;Carrots, baby, raw;V;5 unidades;50
+Zapallo italiano crudo;Squash, summer, zucchini, includes skin, raw;V;1 unidad;200
+Zapallo spaghetti cocido;Squash, winter, spaghetti, cooked, boiled, drained, or baked, without salt;V;1 taza;155
+Zapallo butternut cocido;Squash, winter, butternut, cooked, baked, without salt;V;½ taza;100
+Choclo cocido (mazorca);Corn, sweet, yellow, cooked, boiled, drained, without salt;Cereales;1 unidad;100
+Espinaca congelada cocida;Spinach, frozen, chopped or leaf, cooked, boiled, drained, without salt;V;½ taza;95
+Brócoli congelado cocido;Broccoli, frozen, chopped, cooked, boiled, drained, without salt;V;1 taza;184
+Mix de verduras congeladas cocidas;Vegetables, mixed, frozen, cooked, boiled, drained, without salt;V;½ taza;91
+Kale cocido;Kale, cooked, boiled, drained, without salt;V;1 taza;118
+Repollitos de Bruselas crudos;Brussels sprouts, raw;V;1 taza;88
+Edamame;Edamame, frozen, prepared;Legumbres;½ taza;78
+Yuca cocida;Cassava, raw;Cereales;½ taza;100
+Camote al horno;Sweet potato, cooked, baked in skin, flesh, without salt;Cereales;1 unidad chica;114
+Choclo desgranado congelado;Corn, sweet, yellow, frozen, kernels cut off cob, boiled, drained, without salt;Cereales;½ taza;82
+Champiñones portobello grillados;Mushrooms, portabella, grilled;V;1 unidad;84
+Algas nori;Seaweed, laver, raw;V;1 lámina;3
+Wakame;Seaweed, wakame, raw;V;½ taza;40
+Chucrut;Sauerkraut, canned, solids and liquids;V;½ taza;71
+Aceitunas verdes rellenas;Olives, pickled, canned or bottled, green;Alimentos ricos en lípidos;5 unidades;15
+Pimiento morrón en conserva;Peppers, sweet, red, canned, solids and liquids;V;½ taza;70
+Ajo en polvo;Spices, garlic powder;-;1 cdta;3
+# ---------- Frutas ----------
+Arándanos frescos;Blueberries, raw;Frutas;1 taza;148
+Arándanos congelados;Blueberries, frozen, unsweetened (Includes foods for USDA's Food Distribution Program);Frutas;1 taza;155
+Frambuesas congeladas;Raspberries, frozen, red, sweetened;Frutas;½ taza;125
+Frutillas congeladas;Strawberries, frozen, unsweetened (Includes foods for USDA's Food Distribution Program);Frutas;1 taza;150
+Mix de berries congelados;Blackberries, frozen, unsweetened;Frutas;1 taza;150
+Coco fresco;Nuts, coconut meat, raw;Alimentos ricos en lípidos;1 trozo;45
+Agua de coco;Nuts, coconut water (liquid from coconuts);Frutas;1 vaso;240
+Lima;Limes, raw;Frutas;1 unidad;67
+Maracuyá;Passion-fruit, (granadilla), purple, raw;Frutas;2 unidades;36
+Pulpa de maracuyá (jugo);Passion-fruit juice, purple, raw;Frutas;½ taza;124
+Mango congelado;Mangos, raw;Frutas;½ taza;83
+Melón calameño (honeydew);Melons, honeydew, raw;Frutas;1 taza;170
+Melón tuna / cantalupo;Melons, cantaloupe, raw;Frutas;1 taza;160
+Nectarín;Nectarines, raw;Frutas;1 unidad;140
+Plátano maduro;Bananas, raw;Frutas;1 unidad mediana;118
+Plátano verde (plátano macho) cocido;Plantains, green, boiled;Cereales;½ taza;100
+Uvas verdes;Grapes, red or green (European type, such as Thompson seedless), raw;Frutas;1 taza;151
+Higos;Figs, raw;Frutas;1 unidad;50
+Pasas morenas;Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program);Frutas;1 cda;10
+Arándanos rojos deshidratados;Cranberries, dried, sweetened (Includes foods for USDA's Food Distribution Program);Frutas;1 cda;12
+Mango deshidratado;Mango, dried, sweetened;Frutas;2 cdas;20
+Plátano deshidratado (chips);Bananas, dehydrated, or banana powder;Frutas;2 cdas;15
+Manzana deshidratada;Apples, dried, sulfured, uncooked;Frutas;5 rodajas;30
+Duraznos deshidratados;Peaches, dried, sulfured, uncooked;Frutas;2 mitades;26
+Jugo de manzana natural;Apple juice, canned or bottled, unsweetened, without added ascorbic acid;Frutas;1 vaso;240
+Jugo de uva natural;Grape juice, canned or bottled, unsweetened, without added ascorbic acid;Frutas;1 vaso;240
+Jugo de piña;Pineapple juice, canned or bottled, unsweetened, without added ascorbic acid;Frutas;1 vaso;240
+Piña en conserva;Pineapple, canned, juice pack, solids and liquids;Frutas;½ taza;125
+Peras en conserva;Pears, canned, juice pack, solids and liquids;Frutas;½ taza;124
+Cóctel de frutas en conserva;Fruit cocktail, (peach and pineapple and pear and grape and cherry), canned, juice pack, solids and liquids;Frutas;½ taza;119
+Compota de manzana sin azúcar;Applesauce, canned, unsweetened, without added ascorbic acid (Includes foods for USDA's Food Distribution Program);Frutas;½ taza;122
+Pomelo rosado;Grapefruit, raw, pink and red, all areas;Frutas;½ unidad;123
+Mandarina (tangerina);Tangerines, (mandarin oranges), raw;Frutas;1 unidad;88
+Moras;Blackberries, raw;Frutas;1 taza;144
+Frambuesas frescas;Raspberries, raw;Frutas;1 taza;123
+Kiwi dorado;Kiwifruit, ZESPRI SunGold, raw;Frutas;1 unidad;81
+Pitahaya;Pitanga, (surinam-cherry), raw;Frutas;1 unidad;100
+Carambola;Carambola, (starfruit), raw;Frutas;1 unidad;91
+Granadilla;Passion-fruit, (granadilla), purple, raw;Frutas;2 unidades;36
+Lichi;Litchis, raw;Frutas;10 unidades;95
+Maqui (berries);Elderberries, raw;Frutas;½ taza;72
+Dátil medjool;Dates, medjool;Frutas;1 unidad;24
+Ciruela fresca;Plums, raw;Frutas;1 unidad;66
+Damasco fresco;Apricots, raw;Frutas;2 unidades;70
+Cerezas frescas;Cherries, sweet, raw;Frutas;10 unidades;68
+Sandía;Watermelon, raw;Frutas;1 taza;152
+# ---------- Cereales, harinas, panes y pastas ----------
+Arroz blanco cocido (grano largo);Rice, white, long-grain, regular, enriched, cooked;Cereales;¾ taza;140
+Arroz basmati cocido;Rice, white, long-grain, regular, unenriched, cooked without salt;Cereales;¾ taza;140
+Arroz jazmín cocido;Rice, white, long-grain, regular, enriched, cooked;Cereales;¾ taza;140
+Arroz para sushi (glutinoso) cocido;Rice, white, glutinous, unenriched, cooked;Cereales;½ taza;87
+Arroz salvaje cocido;Wild rice, cooked;Cereales;¾ taza;123
+Arroz negro crudo;Rice, black, unenriched, raw;Cereales;¼ taza;45
+Avena cocida en agua (porridge);Cereals, oats, regular and quick, unenriched, cooked with water (includes boiling and microwaving), without salt;Cereales;1 taza;234
+Avena instantánea;Cereals, oats, instant, fortified, plain, dry;Cereales;½ taza;40
+Avena steel cut (cortada);Oats, whole grain, steel cut;Cereales;¼ taza;40
+Amaranto crudo;Amaranth grain, uncooked;Cereales;¼ taza;48
+Amaranto inflado;Amaranth grain, cooked;Cereales;½ taza;123
+Cebada perlada cocida;Barley, pearled, cooked;Cereales;½ taza;79
+Cebada perlada cruda;Barley, pearled, raw;Cereales;¼ taza;50
+Trigo sarraceno (alforfón);Buckwheat;Cereales;¼ taza;43
+Mijo cocido;Millet, cooked;Cereales;½ taza;87
+Farro crudo;Farro, pearled, dry, raw;Cereales;¼ taza;45
+Burgol cocido;Bulgur, cooked;Cereales;½ taza;91
+Polenta cocida;Cornmeal, yellow, self-rising, degermed, enriched;Cereales;¼ taza;35
+Fideos al huevo cocidos;Noodles, egg, enriched, cooked;Cereales;¾ taza;120
+Fideos de arroz crudos;Rice noodles, dry;Cereales;½ taza;45
+Fideos soba cocidos;Noodles, japanese, soba, cooked;Cereales;1 taza;114
+Fideos udon / ramen cocidos;Noodles, chinese, chow mein;Cereales;½ taza;23
+Pasta fresca cocida;Pasta, fresh-refrigerated, plain, cooked;Cereales;¾ taza;110
+Pan de hamburguesa;Rolls, hamburger or hotdog, plain;Cereales;1 unidad;44
+Pan de completo (hot dog);Rolls, hamburger or hotdog, plain;Cereales;1 unidad;44
+Pan francés / baguette;Bread, french or vienna (includes sourdough);Cereales;1 trozo;50
+Pan de masa madre;Bread, french or vienna (includes sourdough);Cereales;1 rebanada;40
+Pan multicereal;Bread, multi-grain (includes whole-grain);Cereales;1 rebanada;26
+Pan integral 100%;Bread, whole-wheat, commercially prepared;Cereales;1 rebanada;32
+Pan de avena;Bread, oatmeal;Cereales;1 rebanada;27
+Pan de papa;Bread, potato;Cereales;1 rebanada;32
+Pan pita integral;Bread, pita, whole-wheat;Cereales;1 unidad;64
+Pan árabe blanco grande;Bread, pita, white, enriched;Cereales;1 unidad;60
+Pan tostado (tostadas);Bread, white, commercially prepared, toasted;Cereales;1 unidad;25
+Bagel;Bagels, plain, enriched, with calcium propionate (includes onion, poppy, sesame);Cereales;½ unidad;50
+Muffin inglés;Muffins, English, plain, enriched, with ca prop (includes sourdough);Cereales;1 unidad;57
+Tortilla de trigo integral;Tortillas, ready-to-bake or -fry, whole wheat;Cereales;1 unidad;45
+Tostadas de maíz (tacos crujientes);Taco shells, baked;Cereales;1 unidad;13
+Nachos / tortillas chips;Snacks, tortilla chips, plain, white corn, salted;Cereales;10 unidades;20
+Pretzels;Snacks, pretzels, hard, plain, salted;Cereales;10 unidades;30
+Cabritas (palomitas) naturales;Snacks, popcorn, air-popped;Cereales;2 tazas;16
+Cabritas con mantequilla (microondas);Snacks, popcorn, microwave, regular (butter) flavor, made with partially hydrogenated oil;-;2 tazas;22
+Panqueques caseros;Pancakes, plain, prepared from recipe;Cereales;1 unidad;38
+Waffles;Waffles, plain, prepared from recipe;Cereales;1 unidad;75
+Harina de avena;Flour, oat, whole grain;Cereales;¼ taza;26
+Harina de almendras;Flour, almond;Alimentos ricos en lípidos;¼ taza;28
+Harina de coco;Flour, coconut;Cereales;2 cdas;15
+Harina de arroz;Rice flour, white, unenriched;Cereales;¼ taza;40
+Harina de maíz (masa harina);Corn flour, masa, enriched, white;Cereales;¼ taza;29
+Harina de quínoa;Flour, quinoa;Cereales;¼ taza;28
+Germen de trigo;Wheat germ, crude;Cereales;1 cda;7
+Semillas de cáñamo;Seeds, hemp seed, hulled;Alimentos ricos en lípidos;3 cdas;30
+Levadura nutricional;Leavening agents, yeast, baker's, active dry;-;1 cda;7
+Cereal de arroz inflado;Cereals ready-to-eat, rice, puffed, fortified;Cereales;1 taza;14
+Granola casera;Cereals ready-to-eat, granola, homemade;Cereales;¼ taza;30
+Cereal de trigo integral (all bran);Cereals ready-to-eat, wheat, puffed, fortified;Cereales;1 taza;12
+# ---------- Legumbres ----------
+Porotos negros cocidos;Beans, black, mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;130
+Porotos rojos cocidos;Beans, kidney, red, mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;130
+Porotos blancos cocidos;Beans, white, mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;130
+Porotos pintos cocidos;Beans, pinto, mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;130
+Porotos en conserva;Beans, kidney, red, mature seeds, canned, drained solids;Legumbres;¾ taza;130
+Porotos negros en conserva;Beans, black turtle, mature seeds, canned;Legumbres;¾ taza;130
+Garbanzos en conserva;Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained, rinsed in tap water;Legumbres;¾ taza;120
+Lentejas en conserva;Lentils, mature seeds, cooked, boiled, with salt;Legumbres;¾ taza;150
+Lentejas rojas crudas;Lentils, pink or red, raw;Legumbres;¼ taza;48
+Arvejas partidas cocidas;Peas, split, mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;150
+Habas cocidas;Broadbeans (fava beans), mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;130
+Porotos mung cocidos;Mung beans, mature seeds, cooked, boiled, without salt;Legumbres;¾ taza;150
+Tempeh;Tempeh;Carnes magras;1 porción;85
+Tofu firme;Tofu, firm, prepared with calcium sulfate and magnesium chloride (nigari);Carnes magras;1 porción;100
+Tofu suave (silken);Tofu, soft, prepared with calcium sulfate and magnesium chloride (nigari);Carnes magras;1 porción;100
+Seitán;Vital wheat gluten;Carnes magras;1 porción;30
+Bebida de soya sin azúcar;Soy milk, unsweetened, plain, shelf stable;Lácteos bajos en grasa;1 taza;240
+Hummus casero;Hummus, home prepared;Legumbres;2 cdas;30
+Falafel;Falafel, home-prepared;-;1 unidad;17
+Miso;Miso;-;1 cda;17
+Salsa de soya;Soy sauce made from soy (tamari);-;1 cda;18
+Salsa de soya baja en sodio;Soy sauce, reduced sodium, made from hydrolyzed vegetable protein;-;1 cda;18
+# ---------- Frutos secos y semillas ----------
+Almendras tostadas;Nuts, almonds, dry roasted, without salt added;Alimentos ricos en lípidos;10 unidades;12
+Mantequilla de almendras;Nuts, almond butter, plain, without salt added;Alimentos ricos en lípidos;1 cda;16
+Nuez de Brasil;Nuts, brazilnuts, dried, unblanched;Alimentos ricos en lípidos;2 unidades;10
+Castañas de cajú crudas;Nuts, cashew nuts, raw;Alimentos ricos en lípidos;10 unidades;15
+Nueces pecanas;Nuts, pecans;Alimentos ricos en lípidos;5 mitades;10
+Piñones (pino);Nuts, pine nuts, dried;Alimentos ricos en lípidos;1 cda;9
+Pistachos tostados;Nuts, pistachio nuts, dry roasted, without salt added;Alimentos ricos en lípidos;10 unidades;8
+Maní crudo;Peanuts, all types, raw;Alimentos ricos en lípidos;1 cda;10
+Mantequilla de maní natural;Peanut butter, smooth style, without salt;Alimentos ricos en lípidos;1 cda;16
+Mantequilla de maní crunchy;Peanut butter, chunk style, with salt;Alimentos ricos en lípidos;1 cda;16
+Maní en polvo (desgrasado);Peanut flour, defatted;Carnes magras;2 cdas;12
+Mix de frutos secos;Nuts, mixed nuts, dry roasted, with peanuts, without salt added;Alimentos ricos en lípidos;1 puñado;30
+Semillas de maravilla crudas;Seeds, sunflower seed kernels, dried;Alimentos ricos en lípidos;1 cda;9
+Semillas de zapallo tostadas;Seeds, pumpkin and squash seed kernels, roasted, without salt;Alimentos ricos en lípidos;1 cda;9
+Sésamo crudo;Seeds, sesame seeds, whole, dried;Alimentos ricos en lípidos;1 cda;9
+Tahini (pasta de sésamo);Seeds, sesame butter, tahini, from roasted and toasted kernels (most common type);Alimentos ricos en lípidos;1 cda;15
+Linaza molida;Seeds, flaxseed;Alimentos ricos en lípidos;1 cda;7
+Coco deshidratado sin azúcar;Nuts, coconut meat, dried (desiccated), not sweetened;Alimentos ricos en lípidos;1 cda;5
+Leche de coco (en lata);Nuts, coconut milk, canned (liquid expressed from grated meat and water);Alimentos ricos en lípidos;¼ taza;60
+Crema de coco;Nuts, coconut cream, canned, sweetened;-;1 cda;19
+Castañas asadas;Nuts, chestnuts, european, roasted;Cereales;5 unidades;40
+Nueces de macadamia tostadas;Nuts, macadamia nuts, dry roasted, without salt added;Alimentos ricos en lípidos;5 unidades;10
+Avellanas tostadas;Nuts, hazelnuts or filberts, dry roasted, without salt added;Alimentos ricos en lípidos;10 unidades;12
+# ---------- Lácteos y huevos ----------
+Leche entera (3,25%);Milk, whole, 3.25% milkfat, with added vitamin D;L;1 taza;244
+Leche 2% grasa;Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D;L;1 taza;244
+Leche 1% grasa;Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D;L;1 taza;244
+Leche descremada (0%);Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim);L;1 taza;245
+Leche chocolatada semidescremada;Milk, chocolate, fluid, commercial, reduced fat, with added vitamin A and vitamin D;Lácteos medios en grasa (ricos en HC);1 taza;250
+Leche sin lactosa entera;Milk, whole, 3.25% milkfat, with added vitamin D;L;1 taza;244
+Leche cultivada / buttermilk;Milk, buttermilk, fluid, cultured, lowfat;L;1 taza;245
+Kéfir;Kefir, lowfat, plain, LIFEWAY;L;1 taza;243
+Yogurt natural entero;Yogurt, plain, whole milk;L;1 pote;125
+Yogurt natural descremado;Yogurt, plain, skim milk;L;1 pote;125
+Yogurt griego con frutilla descremado;Yogurt, Greek, strawberry, nonfat;Lácteos medios en grasa (ricos en HC);1 pote;150
+Yogurt griego 2% grasa;Yogurt, Greek, plain, lowfat;L;1 pote;150
+Yogurt de vainilla;Yogurt, vanilla, low fat.;Lácteos medios en grasa (ricos en HC);1 pote;125
+Queso cottage entero;Cheese, cottage, creamed, large or small curd;L;½ taza;113
+Queso cottage 1%;Cheese, cottage, lowfat, 1% milkfat;L;½ taza;113
+Queso cottage 2%;Cheese, cottage, lowfat, 2% milkfat;L;½ taza;113
+Queso ricotta semidescremada;Cheese, ricotta, part skim milk;L;¼ taza;62
+Queso feta;Cheese, feta;Carnes grasas;1 trozo;28
+Queso de cabra blando;Cheese, goat, soft type;Carnes grasas;1 trozo;28
+Queso brie;Cheese, brie;Carnes grasas;1 trozo;28
+Queso camembert;Cheese, camembert;Carnes grasas;1 trozo;28
+Queso azul (roquefort);Cheese, blue;Carnes grasas;1 trozo;28
+Queso provolone;Cheese, provolone;Carnes grasas;1 rebanada;28
+Queso edam;Cheese, edam;Carnes grasas;1 rebanada;28
+Queso gruyere;Cheese, gruyere;Carnes grasas;1 rebanada;28
+Queso manchego;Cheese, muenster;Carnes grasas;1 rebanada;28
+Queso parmesano rallado;Cheese, parmesan, grated;Carnes grasas;1 cda;5
+Queso mozzarella fresca (bocconcino);Cheese, mozzarella, whole milk;Carnes grasas;1 unidad;28
+Queso laminado americano;Cheese, pasteurized process, American, fortified with vitamin D;Carnes grasas;1 lámina;21
+Queso crema light;Cheese, cream, low fat;Alimentos ricos en lípidos;1 cda;15
+Crema de leche espesa;Cream, fluid, heavy whipping;Alimentos ricos en lípidos;1 cda;15
+Crema ácida light;Cream, sour, reduced fat, cultured;Alimentos ricos en lípidos;1 cda;15
+Crema batida en spray;Cream, whipped, cream topping, pressurized;Alimentos ricos en lípidos;2 cdas;6
+Ghee (mantequilla clarificada);Butter oil, anhydrous;Aceites y grasas;1 cdta;5
+Mantequilla sin sal;Butter, without salt;Aceites y grasas;1 cdta;5
+Helado de chocolate;Ice creams, chocolate;-;1 bola;66
+Helado de frutilla;Ice creams, strawberry;-;1 bola;66
+Helado de yogurt;Frozen yogurts, vanilla, soft-serve;-;½ taza;72
+Huevo pochado;Egg, whole, cooked, poached;Huevo;1 unidad;50
+Omelette (tortilla de huevo);Egg, whole, cooked, omelet;Huevo;1 unidad (1 huevo);61
+Clara de huevo cocida / pasteurizada;Egg, white, raw, fresh;Carnes magras;1 unidad;33
+Clara de huevo en polvo;Egg, white, dried;Carnes magras;1 cda;7
+Huevo entero en polvo;Egg, whole, dried;Huevo;1 cda;5
+Proteína de suero (whey) en polvo;Beverages, Whey protein powder isolate;Carnes magras;1 scoop;30
+Caseína en polvo;Protein supplement, milk based, Muscle Milk, powder;Carnes magras;1 scoop;30
+# ---------- Carnes de vacuno (cocidas y crudas) ----------
+Carne molida 20% grasa (cruda);Beef, ground, 80% lean meat / 20% fat, raw;C;1 porción;100
+Carne molida 15% grasa (cruda);Beef, ground, 85% lean meat / 15% fat, raw (Includes foods for USDA's Food Distribution Program);C;1 porción;100
+Hamburguesa de vacuno casera cocida;Beef, ground, 85% lean meat / 15% fat, patty, cooked, broiled;C;1 unidad;85
+Entraña / malaya (cruda);Beef, flank, steak, separable lean and fat, trimmed to 0" fat, choice, raw;C;1 porción;100
+Entraña / malaya a la parrilla;Beef, flank, steak, separable lean and fat, trimmed to 0" fat, choice, cooked, broiled;C;1 porción;100
+Lomo vetado / ribeye a la parrilla;Beef, rib eye steak, boneless, lip off, separable lean and fat, trimmed to 0" fat, choice, cooked, grilled;C;1 porción;100
+Lomo liso / sirloin a la parrilla;Beef, top sirloin, steak, separable lean and fat, trimmed to 1/8" fat, choice, cooked, broiled;C;1 porción;100
+Filete a la plancha (solo magro);Beef, tenderloin, steak, separable lean only, trimmed to 1/8" fat, all grades, cooked, broiled;C;1 porción;100
+Punta de ganso / asiento a la parrilla;Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, all grades, cooked, roasted;C;1 porción;100
+Posta rosada / negra cocida (solo magro);Beef, round, top round, separable lean only, trimmed to 0" fat, select, cooked, braised;C;1 porción;100
+Abastero / tapapecho cocido;Beef, brisket, flat half, separable lean and fat, trimmed to 0" fat, all grades, cooked, braised;C;1 porción;100
+Osobuco cocido;Beef, shank crosscuts, separable lean only, trimmed to 1/4" fat, choice, cooked, simmered;C;1 porción;100
+Costillar de vacuno (asado de tira) cocido;Beef, rib, shortribs, separable lean and fat, choice, cooked, braised;C;1 porción;100
+Carne para guiso (cubos) cocida;Beef, chuck, under blade center steak, boneless, Denver Cut, separable lean only, trimmed to 0" fat, choice, cooked, grilled;C;1 porción;100
+Carne mechada (huachalomo cocido);Beef, chuck, arm pot roast, separable lean only, trimmed to 0" fat, choice, cooked, braised;C;1 porción;100
+Roast beef (fiambre);Beef, cured, corned beef, canned;C;1 lámina;20
+Cecina / charqui de res;Beef, cured, dried;C;1 porción;28
+Hígado de vacuno a la plancha;Beef, variety meats and by-products, liver, cooked, pan-fried;C;1 porción;100
+Corazón de vacuno cocido;Beef, variety meats and by-products, heart, cooked, simmered;C;1 porción;100
+# ---------- Cerdo, cordero y otras ----------
+Lomo de cerdo (crudo);Pork, fresh, loin, center loin (chops), boneless, separable lean only, raw;C;1 porción;100
+Filete de cerdo a la plancha;Pork, fresh, loin, tenderloin, separable lean only, cooked, roasted;C;1 porción;100
+Pulpa de cerdo cocida;Pork, fresh, shoulder, whole, separable lean only, cooked, roasted;C;1 porción;100
+Pernil cocido (carne);Pork, fresh, leg (ham), whole, separable lean only, cooked, roasted;C;1 porción;100
+Carne molida de cerdo cocida;Pork, ground, 84% lean / 16% fat, cooked, pan-broiled;C;1 porción;100
+Panceta / tocino de cerdo (crudo);Pork, fresh, belly, raw;C;1 lámina;20
+Tocino frito;Pork, cured, bacon, cooked, baked;C;1 lámina;8
+Lomo de cordero cocido;Lamb, loin, separable lean only, trimmed to 1/4" fat, choice, cooked, roasted;C;1 porción;100
+Pierna de cordero cocida;Lamb, leg, whole (shank and sirloin), separable lean only, trimmed to 1/4" fat, choice, cooked, roasted;C;1 porción;100
+Costillar de cordero cocido;Lamb, rib, separable lean and fat, trimmed to 1/4" fat, choice, cooked, roasted;C;1 porción;100
+Carne de ternera cocida;Veal, leg (top round), separable lean only, cooked, roasted;C;1 porción;100
+Carne de jabalí / cerdo silvestre;Game meat, boar, wild, cooked, roasted;C;1 porción;100
+Carne de ciervo;Game meat, deer, cooked, roasted;C;1 porción;100
+Carne de avestruz;Ostrich, inside leg, cooked;C;1 porción;100
+Conejo guisado;Game meat, rabbit, domesticated, composite of cuts, cooked, stewed;C;1 porción;100
+# ---------- Aves ----------
+Pechuga de pollo con piel asada;Chicken, broilers or fryers, breast, meat and skin, cooked, roasted;C;1 porción;100
+Pechuga de pollo cocida (hervida);Chicken, broilers or fryers, breast, meat only, cooked, stewed;C;1 porción;100
+Trutro largo de pollo sin piel (crudo);Chicken, broilers or fryers, dark meat, thigh, meat only, raw;C;1 trutro;110
+Trutro largo de pollo sin piel asado;Chicken, broilers or fryers, thigh, meat only, cooked, roasted;C;1 trutro;100
+Trutro corto de pollo sin piel asado;Chicken, broilers or fryers, dark meat, drumstick, meat only, cooked, roasted;C;1 trutro;75
+Alitas de pollo asadas;Chicken, broilers or fryers, wing, meat and skin, cooked, roasted;C;3 unidades;100
+Alitas de pollo fritas;Chicken, broilers or fryers, wing, meat and skin, cooked, fried, flour;C;3 unidades;100
+Pollo frito apanado;Chicken, broilers or fryers, breast, meat and skin, cooked, fried, batter;C;1 presa;140
+Pollo molido (crudo);Chicken, ground, raw;C;1 porción;100
+Pollo molido cocido;Chicken, ground, crumbles, cooked, pan-browned;C;1 porción;100
+Pollo deshilachado (carne blanca y oscura);Chicken, broilers or fryers, meat only, cooked, roasted;C;1 porción;100
+Pechuga de pavo asada;Turkey, whole, breast, meat only, cooked, roasted;C;1 porción;100
+Pavo molido (crudo);Turkey, ground, 93% lean, 7% fat, raw;C;1 porción;100
+Trutro de pavo asado;Turkey, whole, back, meat only, cooked, roasted;C;1 porción;100
+Pato asado (solo carne);Duck, domesticated, meat only, cooked, roasted;C;1 porción;100
+Hígado de pollo crudo;Chicken, liver, all classes, raw;C;1 porción;100
+Contre de pollo crudo;Chicken, gizzard, all classes, raw;C;1 porción;100
+# ---------- Pescados y mariscos ----------
+Salmón a la plancha (cultivo);Fish, salmon, Atlantic, farmed, cooked, dry heat;C;1 porción;100
+Salmón ahumado;Fish, salmon, chinook, smoked;C;1 porción;50
+Salmón en conserva;Fish, salmon, pink, canned, without salt, solids with bone and liquid;C;½ lata;100
+Atún fresco (crudo);Fish, tuna, fresh, yellowfin, raw;C;1 porción;100
+Atún a la plancha;Fish, tuna, yellowfin, fresh, cooked, dry heat;C;1 porción;100
+Bacalao (crudo);Fish, cod, Atlantic, raw;C;1 porción;100
+Bacalao cocido;Fish, cod, Atlantic, cooked, dry heat;C;1 porción;100
+Tilapia (cruda);Fish, tilapia, raw;C;1 filete;100
+Tilapia cocida;Fish, tilapia, cooked, dry heat;C;1 filete;100
+Trucha cocida;Fish, trout, rainbow, farmed, cooked, dry heat;C;1 porción;100
+Merluza austral / hake (cruda);Fish, whiting, mixed species, raw;C;1 filete;100
+Lenguado cocido;Fish, flatfish (flounder and sole species), cooked, dry heat;C;1 filete;100
+Corvina cocida;Fish, drum, freshwater, cooked, dry heat;C;1 filete;100
+Jurel / caballa cocida;Fish, mackerel, jack, canned, drained solids;C;1 porción;100
+Sardinas en conserva al agua (escurridas);Fish, sardine, Atlantic, canned in oil, drained solids with bone;C;1 lata;90
+Anchoas en aceite;Fish, anchovy, european, canned in oil, drained solids;C;5 unidades;20
+Pez espada / albacora cocida;Fish, swordfish, cooked, dry heat;C;1 porción;100
+Reineta (pomfret) cocida;Fish, pompano, florida, cooked, dry heat;C;1 porción;100
+Congrio / pescado blanco cocido;Fish, haddock, cooked, dry heat;C;1 porción;100
+Camarones crudos (cultivo);Crustaceans, shrimp, raw;C;10 unidades;50
+Langostinos cocidos;Crustaceans, shrimp, cooked;C;10 unidades;50
+Jaiba cocida;Crustaceans, crab, blue, cooked, moist heat;C;1 porción;85
+Centolla cocida;Crustaceans, crab, alaska king, cooked, moist heat;C;1 porción;85
+Ostiones (crudos);Mollusks, scallop, mixed species, raw;C;5 unidades;60
+Ostiones cocidos;Mollusks, scallop, (bay and sea), cooked, steamed;C;5 unidades;60
+Pulpo cocido;Mollusks, octopus, common, cooked, moist heat;C;1 porción;85
+Calamar frito apanado;Mollusks, squid, mixed species, cooked, fried;C;1 porción;85
+Ostras cocidas;Mollusks, oyster, eastern, cooked, breaded and fried;C;6 unidades;85
+Choritos al vapor;Mollusks, mussel, blue, cooked, moist heat;C;½ taza;85
+Pescado apanado frito;Fish, fish sticks, frozen, prepared;C;1 porción;85
+Surimi (palitos de jaiba);Fish, surimi;C;3 unidades;45
+# ---------- Embutidos ----------
+Salchicha de cerdo cocida;Sausage, pork and beef, fresh, cooked;C;1 unidad;48
+Chorizo español;Sausage, pork, chorizo, link or ground, cooked, pan-fried;C;1 trozo;30
+Salame tipo italiano;Salami, Italian, pork;C;1 lámina;10
+Pastrami de pavo;Pastrami, turkey;C;1 lámina;20
+Pechuga de pollo fiambre (deli);Chicken breast, deli, rotisserie seasoned, sliced, prepackaged;C;1 lámina;20
+Vienesa de vacuno;Frankfurter, beef, unheated;C;1 unidad;45
+Hamburguesa de pollo congelada;Chicken patty, frozen, cooked;C;1 unidad;75
+Hamburguesa vegetal;Veggie burgers or soyburgers, unprepared;Legumbres;1 unidad;70
+# ---------- Aceites, grasas y aderezos ----------
+Aceite de sésamo;Oil, sesame, salad or cooking;Aceites y grasas;1 cdta;5
+Aceite de linaza;Oil, flaxseed, cold pressed;Aceites y grasas;1 cdta;5
+Aceite de pepita de uva;Oil, grapeseed;Aceites y grasas;1 cdta;5
+Aceite de maní;Oil, peanut, salad or cooking;Aceites y grasas;1 cdta;5
+Aceite en spray;Oil, olive, salad or cooking;Aceites y grasas;1 disparo (1 g);1
+Manteca de cerdo;Lard;Aceites y grasas;1 cdta;5
+Aderezo vinagreta (aceite y vinagre);Salad dressing, home recipe, vinegar and oil;-;1 cda;16
+Aderezo césar;Salad dressing, caesar dressing, regular;-;1 cda;15
+Aderezo ranch;Salad dressing, ranch dressing, regular;-;1 cda;15
+Aderezo mil islas;Salad dressing, thousand island, commercial, regular;-;1 cda;16
+Salsa de ajo (alioli);Salad dressing, mayonnaise, regular;Aceites y grasas;1 cda;14
+Palta (puré);Avocados, raw, all commercial varieties;Alimentos ricos en lípidos;2 cdas;30
+# ---------- Salsas, condimentos y otros ----------
+Mostaza;Mustard, prepared, yellow;-;1 cdta;5
+Mostaza dijon;Mustard, prepared, yellow;-;1 cdta;5
+Vinagre;Vinegar, distilled;-;1 cda;15
+Vinagre balsámico;Vinegar, balsamic;-;1 cda;16
+Salsa picante (tabasco);Sauce, ready-to-serve, pepper or hot;-;1 cdta;5
+Salsa sriracha;Sauce, hot chile, sriracha;-;1 cdta;6
+Salsa pesto comercial;Sauce, pesto, ready-to-serve, refrigerated;-;1 cda;16
+Salsa bolognesa;Sauce, pasta, spaghetti/marinara, ready-to-serve;-;½ taza;125
+Salsa inglesa (worcestershire);Sauce, worcestershire;-;1 cdta;6
+Salsa de ostras;Sauce, oyster, ready-to-serve;-;1 cda;18
+Salsa hoisin;Sauce, hoisin, ready-to-serve;-;1 cda;16
+Pebre / salsa fresca;Sauce, salsa, ready-to-serve;V;2 cdas;32
+Caldo de pollo;Soup, chicken broth, ready-to-serve;-;1 taza;240
+Caldo de carne;Soup, beef broth or bouillon canned, ready-to-serve;-;1 taza;240
+Caldo de verduras;Soup, vegetable broth, ready to serve;-;1 taza;240
+Sopa de tomate;Soup, tomato, canned, prepared with equal volume water, commercial;-;1 taza;244
+Crema de champiñones;Soup, cream of mushroom, canned, prepared with equal volume water;-;1 taza;244
+Sopa de lentejas;Soup, lentil with ham, canned, ready-to-serve;-;1 taza;248
+Sal;Salt, table;-;1 cdta;6
+Pimienta negra;Spices, pepper, black;-;1 cdta;2
+Canela molida;Spices, cinnamon, ground;-;1 cdta;3
+Comino;Spices, cumin seed;-;1 cdta;2
+Orégano seco;Spices, oregano, dried;-;1 cdta;1
+Paprika / ají de color;Spices, paprika;-;1 cdta;2
+Cúrcuma;Spices, turmeric, ground;-;1 cdta;3
+Merkén / ají en polvo;Spices, chili powder;-;1 cdta;3
+Curry en polvo;Spices, curry powder;-;1 cdta;2
+Jengibre en polvo;Spices, ginger, ground;-;1 cdta;2
+Nuez moscada;Spices, nutmeg, ground;-;1 cdta;2
+Esencia de vainilla;Vanilla extract;-;1 cdta;4
+Polvos de hornear;Leavening agents, baking powder, double-acting, straight phosphate;-;1 cdta;5
+Bicarbonato;Leavening agents, baking soda;-;1 cdta;5
+Gelatina sin sabor;Gelatins, dry powder, unsweetened;Carnes magras;1 sobre;7
+# ---------- Azúcares y dulces ----------
+Azúcar morena;Sugars, brown;Azúcar;1 cdta;5
+Miel de maple;Syrups, maple;Azúcar;1 cda;20
+Jarabe de agave;Sweetener, syrup, agave;Azúcar;1 cda;21
+Jarabe de chocolate;Syrups, chocolate, fudge-type;-;1 cda;19
+Mermelada de frutilla;Jams and preserves;Azúcar;1 cda;20
+Nutella (crema de avellanas y cacao);Chocolate-flavored hazelnut spread;-;1 cda;19
+Dulce de leche (manjar);Dulce de Leche;-;1 cda;19
+Chocolate blanco;Candies, white chocolate;-;1 trozo;10
+Chocolate amargo 45-59%;Chocolate, dark, 45- 59% cacao solids;-;1 trozo;10
+Chips de chocolate;Candies, semisweet chocolate;-;1 cda;10
+Gomitas;Candies, gumdrops, starch jelly pieces;Azúcar;10 unidades;30
+Caramelos duros;Candies, hard;Azúcar;1 unidad;6
+Brownie;Cookies, brownies, prepared from recipe;-;1 unidad;24
+Queque / bizcocho de vainilla;Cake, pound, commercially prepared, butter (includes fresh and frozen);-;1 trozo;60
+Cheesecake;Cake, cheesecake, commercially prepared;-;1 trozo;80
+Kuchen / pie de manzana;Pie, apple, commercially prepared, enriched flour;-;1 trozo;125
+Galletas tipo Oreo;Cookies, chocolate sandwich, with creme filling, regular;-;3 unidades;34
+Galletas de avena;Cookies, oatmeal, commercially prepared, regular;-;1 unidad;25
+Galletas de mantequilla de maní;Cookies, peanut butter, commercially prepared, regular;-;1 unidad;15
+Barra de proteína;Snacks, granola bars, soft, uncoated, peanut butter;-;1 barra;28
+Barra de granola;Snacks, granola bars, hard, plain;Cereales;1 barra;25
+Empanada de pino horneada;Restaurant, Latino, empanadas, beef, prepared;-;1 unidad;100
+# ---------- Bebidas ----------
+Café con leche;Beverages, coffee, brewed, prepared with tap water;-;1 taza;240
+Café espresso;Beverages, coffee, brewed, espresso, restaurant-prepared;-;1 tacita;30
+Café instantáneo (polvo);Beverages, coffee, instant, regular, powder;-;1 cdta;2
+Té verde;Beverages, tea, green, brewed, regular;-;1 taza;240
+Té de hierbas;Beverages, tea, herb, other than chamomile, brewed;-;1 taza;240
+Mate / yerba mate preparado;Beverages, tea, black, brewed, prepared with tap water;-;1 taza;240
+Chocolate caliente;Milk, chocolate beverage, hot cocoa, homemade;-;1 taza;250
+Cacao en polvo para leche;Beverages, chocolate powder, no sugar added;-;1 cda;8
+Leche de avena;Oat milk, unsweetened, plain, refrigerated;-;1 taza;240
+Leche de coco (bebida);Beverages, coconut milk, sweetened, fortified with calcium, vitamins A, B12, D2;-;1 taza;240
+Leche de arroz;Beverages, rice milk, unsweetened;-;1 taza;240
+Limonada;Lemonade, frozen concentrate, white, prepared with water;-;1 vaso;250
+Bebida isotónica (Gatorade);Beverages, COCA-COLA, POWERADE, lemon-lime flavored, ready-to-drink;-;1 botella;500
+Bebida energética (Red Bull);Beverages, Energy drink, RED BULL;-;1 lata;250
+Agua mineral con gas;Beverages, carbonated, club soda;-;1 vaso;240
+Cerveza sin alcohol;Malt beverage, includes non-alcoholic beer;-;1 lata;355
+Cerveza light;Alcoholic beverage, beer, light;-;1 lata;355
+Vino rosado;Alcoholic beverage, wine, table, all;-;1 copa;150
+Tequila / gin;Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof;-;1 corrido;45
+Batido de proteína preparado con leche;Beverages, Protein powder whey based;-;1 scoop;30

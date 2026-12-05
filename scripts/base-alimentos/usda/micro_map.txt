@@ -1,0 +1,74 @@
+Queso mozzarella;Cheese, mozzarella, whole milk
+Quesillo sin sal;Cheese, mozzarella, part skim milk
+Queso fresco light;Cheese, mozzarella, low moisture, part-skim
+Queso untable;Cheese spread, pasteurized process, American
+Yogurt sin lactosa;Yogurt, fruit, low fat, 10 grams protein per 8 ounce
+Yogurt con fruta sin lactosa;Yogurt, fruit, low fat, 10 grams protein per 8 ounce
+Tofu;Tofu, raw, regular, prepared with calcium sulfate
+Carne de cerdo;Pork, fresh, composite of trimmed retail cuts (loin and shoulder blade), separable lean and fat, cooked
+Pavo rostizado;Turkey, whole, meat only, cooked, roasted
+Chuleta de cerdo centro marinada;Pork, fresh, loin, center rib (chops or roasts), bone-in, separable lean and fat, raw
+Chuleta de cerdo vetada marinada;Pork, fresh, loin, center rib (chops or roasts), bone-in, separable lean and fat, raw
+Chuleta de cordero (crudo);Lamb, rib, separable lean and fat, trimmed to 1/4" fat, choice, raw
+Asiento de picana (crudo);Beef, bottom sirloin, tri-tip roast, separable lean only, trimmed to 0" fat, all grades, raw
+Posta negra (crudo);Beef, round, top round steak, boneless, separable lean only, trimmed to 0" fat, all grades, raw
+Posta rosada (crudo);Beef, round, eye of round steak, boneless, separable lean only, trimmed to 0" fat, all grades, raw
+Charqui de vacuno;Beef, cured, dried
+Choricillo cocido;Sausage, pork, chorizo, link or ground, cooked, pan-fried
+Chorizo;Sausage, pork, chorizo, link or ground, raw
+Salame;Salami, Italian, pork
+Vienesa;Frankfurter, meat and poultry, unheated
+Prieta;Blood sausage
+Queso de cabeza;Headcheese, pork
+Almeja (crudo);Mollusks, clam, mixed species, raw
+Navajuela (crudo);Mollusks, clam, mixed species, raw
+Caracol de mar (crudo);Mollusks, whelk, unspecified, raw
+Chorito en conserva en aceite;Mollusks, mussel, blue, cooked, moist heat
+Jibia (crudo);Mollusks, squid, mixed species, raw
+Calamar;Mollusks, squid, mixed species, raw
+Ostra (crudo);Mollusks, oyster, eastern, wild, raw
+Jurel en conserva en aceite;Fish, mackerel, jack, canned, drained solids
+Lenguado (crudo);Fish, flatfish (flounder and sole species), raw
+Merluza o pescada (crudo);Fish, whiting, mixed species, raw
+Merluza cocida;Fish, whiting, mixed species, cooked, dry heat
+Pejegallo (crudo);Fish, haddock, raw
+Reineta (crudo);Fish, pompano, florida, raw
+Reineta / pescado blanco cocido;Fish, pompano, florida, cooked, dry heat
+Salmón (crudo);Fish, salmon, Atlantic, wild, raw
+Salmón coho fresco (crudo);Fish, salmon, coho, farmed, raw
+Sardina en conserva en aceite;Fish, sardine, Atlantic, canned in oil, drained solids with bone
+Trucha filete (crudo);Fish, trout, rainbow, farmed, raw
+Ovas (masago);Fish, roe, mixed species, raw
+Harina de garbanzo;Chickpea flour (besan)
+Poroto de soya cocido;Soybeans, mature cooked, boiled, without salt
+Castaña cruda pelada;Nuts, chestnuts, european, raw, peeled
+Semilla de sésamo tostada;Seeds, sesame seeds, whole, roasted and toasted
+Semillas de linaza;Seeds, flaxseed
+Crutones;Croutons, plain
+Tortilla para tacos;Tortillas, ready-to-bake or -fry, flour, refrigerated
+Cuscús cocido;Couscous, cooked
+Galletas cracker;Crackers, standard snack-type, regular
+Camote;Sweet potato, raw, unprepared (Includes foods for USDA's Food Distribution Program)
+Papa cocida;Potatoes, boiled, cooked without skin, flesh, without salt
+Aceite de coco;Oil, coconut
+Crema chantilly;Cream, fluid, heavy whipping
+Berenjena;Eggplant, raw
+Pickles;Pickles, cucumber, sweet (includes bread and butter pickles)
+Aceitunas negras;Olives, ripe, canned (small-extra large)
+Aceitunas verdes;Olives, pickled, canned or bottled, green
+Cerezas;Cherries, sweet, raw
+Durazno;Peaches, yellow, raw
+Manzana golden;Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)
+Manzana roja;Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)
+Manzana verde;Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)
+Arroz con leche;Puddings, rice, ready-to-eat
+Flan de vainilla preparado;Puddings, vanilla, ready-to-eat
+Salsa de tomates;Sauce, pasta, spaghetti/marinara, ready-to-serve
+Ron;Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof
+Vodka;Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof
+Whisky;Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof
+Asiento / punta de ganso cocida;Beef, bottom sirloin, tri-tip roast, separable lean only, trimmed to 0" fat, choice, cooked, roasted
+Papas fritas caseras;Potatoes, french fried, all types, salt not added in processing, frozen, oven-heated
+Puré de manzana;Applesauce, canned, unsweetened, without added ascorbic acid (Includes foods for USDA's Food Distribution Program)
+Bebida isotónica;Beverages, COCA-COLA, POWERADE, lemon-lime flavored, ready-to-drink
+Bebida isotónica lima limón;Beverages, COCA-COLA, POWERADE, lemon-lime flavored, ready-to-drink
