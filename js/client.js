@@ -391,9 +391,10 @@ async function renderFoodTab() {
     if (FS.cmode === "prep") { box.innerHTML = seg + prepHtml(); return drawPrep(); }
     if (FS.cmode === "mine") return (box.innerHTML = seg + mineHtml(custom));
     if (FS.cmode === "edit") { const f = custom.find((x) => x.id === FS.editId); if (!f) { FS.cmode = "mine"; return renderFoodTab(); } return (box.innerHTML = editFoodHtml(f)); }
-    box.innerHTML = seg + `<div class="guide"><b>¿Cuándo usarlo?</b> Para un producto envasado que no aparece al buscar ni al escanear. Copia la tabla nutricional del envase: si viene “por porción”, anota de cuántos gramos es la porción; si no, anota los valores por 100 g. Para algo que cocinas en casa (lentejas, cazuela, queque) usa <b>Preparación casera</b>.</div><label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl">Suplemento</option></select></label>
+    box.innerHTML = seg + `<div class="guide"><b>¿Cuándo usarlo?</b> Para un producto envasado que no aparece al buscar ni al escanear. Sácale una foto a la tabla nutricional (o cópiala a mano): si viene “por porción”, anota de cuántos gramos es la porción; si no, anota los valores por 100 g. Para algo que cocinas en casa (lentejas, cazuela, queque) usa <b>Preparación casera</b>.</div><label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl">Suplemento</option></select></label>
     <label>Nombre *<input id="nN"></label><label>Marca<input id="nB"></label><div class="row gap"><label class="grow">Código de barras<input id="nCode" inputmode="numeric"></label><button class="btn scanbtn" data-a="scan" data-into="nCode" style="align-self:end">${BARCODE}<span>Escanear</span></button></div>
     <label>Tamaño de la porción (g)<input id="nPor" type="text" inputmode="decimal" placeholder="Ej: 30 (1 scoop)"></label>
+    <button class="btn block mt" data-a="lblPhoto">📷 Sacar foto a la tabla nutricional</button><input type="file" id="lblFile" accept="image/*" capture="environment" hidden data-a-change="lblRead"><div id="lblMsg" class="muted small"></div>
     <p class="muted small">Aporte por porción indicada (o por 100 g si no indicas porción):</p>
     <div class="grid4"><label>Kcal<input id="nK" type="text" inputmode="decimal"></label><label>CHO<input id="nC" type="text" inputmode="decimal"></label><label>Lípidos<input id="nF" type="text" inputmode="decimal"></label><label>Proteína<input id="nP" type="text" inputmode="decimal"></label></div>
     <button class="btn primary big" data-a="createFood">Crear</button>`;
@@ -613,9 +614,9 @@ act("quickAdd", async () => {
 // ---------- Preparación casera: suma los ingredientes crudos y divide por el peso final cocido → aporte por 100 g
 let PREP_POOL = null;
 function prepHtml() {
-  const p = (FS.prep ||= { ings: [{ name: "", g: "" }], cooked: "", name: "" }); PREP_POOL = null;
+  const p = (FS.prep ||= { ings: [{ name: "", g: "", u: "g" }], cooked: "", name: "" }); PREP_POOL = null;
   return `<div class="guide"><b>Para lo que cocinas en casa y comes en varias porciones</b> (lentejas, cazuela, queque, salsa…).<ol>
-    <li>Anota cada ingrediente <b>crudo</b> con lo que pesó: todo lo que echaste a la olla, incluido el aceite.</li>
+    <li>Anota cada ingrediente <b>crudo</b>: todo lo que echaste a la olla, incluido el aceite. Puedes anotarlo en gramos o en medida casera (taza, cucharada, unidad…).</li>
     <li>Cuando esté lista, <b>pesa la preparación completa</b> (sin la olla: pesa la olla vacía antes y réstala).</li>
     <li>Guárdala. Después registras solo los gramos que te sirves, y la app calcula sus macros.</li></ol></div>
   <label>Nombre de la preparación<input id="pN" value="${esc(p.name)}" placeholder="Ej: Lentejas con arroz" data-a-input="prepName"></label>
@@ -629,24 +630,32 @@ async function drawPrep() {
   if (!PREP_POOL) { const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta" && !f.prep); PREP_POOL = [...custom, ...(await getFoodBase())]; }
   const L = $("#prepL"); if (!L) return;
   // v1.80.2 (Joaquín): sin <datalist> (en Android salía como sugerencias del teclado y no se podía elegir). Buscador propio con lista bajo el ingrediente.
-  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name); return `<div class="prep-ing"><div class="prep-row"><input value="${esc(it.name)}" placeholder="Busca el ingrediente…" autocomplete="off" data-a-input="prepQ" data-k="${k}"><input class="pg" type="text" inputmode="decimal" value="${it.g}" placeholder="g" data-a-input="prepIng" data-k="${k}" data-f="g" aria-label="Gramos"><button class="icon-btn" data-a="prepDel" data-k="${k}" aria-label="Quitar">✕</button></div>${f ? `<small class="muted prep-ok">✓ ${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g</small>` : ""}<div class="prep-sug" id="ps${k}"></div><small class="warn" id="pw${k}"></small></div>`; }).join("");
+  // v1.81.0 (Joaquín): cada ingrediente se puede anotar en gramos o en su medida casera / porción (como al registrar una comida)
+  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name), ops = f ? unitOpts(f) : [["g", "g", 1]], u = ops.find((o) => o[0] === it.u) ? it.u : "g";
+    const sel = `<select class="pu" data-a-change="prepUnit" data-k="${k}" aria-label="Unidad"${ops.length < 2 ? " disabled" : ""}>${ops.map((o) => `<option value="${o[0]}" ${o[0] === u ? "selected" : ""}>${o[0] === "g" ? "g" : esc(o[1].replace(/\s*\([^)]*g\)$/, ""))}</option>`).join("")}</select>`;
+    return `<div class="prep-ing"><div class="prep-row"><input value="${esc(it.name)}" placeholder="Busca el ingrediente…" autocomplete="off" data-a-input="prepQ" data-k="${k}"><input class="pg" type="text" inputmode="decimal" value="${it.g}" placeholder="${u === "g" ? "g" : "cant."}" data-a-input="prepIng" data-k="${k}" data-f="g" aria-label="Cantidad">${sel}<button class="icon-btn" data-a="prepDel" data-k="${k}" aria-label="Quitar">✕</button></div>${f ? `<small class="muted prep-ok" id="pok${k}">${prepOk(f, it)}</small>` : ""}<div class="prep-sug" id="ps${k}"></div><small class="warn" id="pw${k}"></small></div>`; }).join("");
   prepTot();
 }
 const PREP_WARN = "No está en la base: elige uno de la lista o créalo antes como producto.";
 const prepFood = (n) => { const k = norm(String(n || "").trim()); return k ? PREP_POOL?.find((f) => norm(f.name) === k) : null; };
+// gramos reales de un ingrediente según su unidad (g, medida casera o porción)
+const ingG = (it, f = prepFood(it.name)) => { const q = num(it.g) || 0; if (!f || !q) return 0; const o = unitOpts(f).find((x) => x[0] === (it.u || "g")); return q * (o ? o[2] : 1); };
+const prepOk = (f, it) => `✓ ${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g${(it.u || "g") !== "g" && ingG(it, f) ? ` · <b>= ${r0(ingG(it, f))} g</b>` : ""}`;
 function prepCalc() {
   const t = { kcal: 0, cho: 0, fat: 0, prot: 0, g: 0 };
-  for (const it of FS.prep.ings) { const f = prepFood(it.name), g = num(it.g) || 0; if (!f || !g) continue; const m = itemMacros({ ...f, g }); for (const k of ["kcal", "cho", "fat", "prot"]) t[k] += m[k]; t.g += g; }
+  for (const it of FS.prep.ings) { const f = prepFood(it.name), g = ingG(it, f); if (!f || !g) continue; const m = itemMacros({ ...f, g }); for (const k of ["kcal", "cho", "fat", "prot"]) t[k] += m[k]; t.g += g; }
   return t;
 }
 function prepTot() {
   const t = prepCalc(), w = num(FS.prep.cooked) || 0, el = $("#prepT"); if (!el) return;
-  el.innerHTML = t.g ? `Toda la olla: <b>${r0(t.kcal)} kcal</b> · C ${r0(t.cho)} · L ${r0(t.fat)} · P ${r0(t.prot)} (${r0(t.g)} g crudos)${w ? `<br>Por 100 g de preparación lista: <b>${r0((t.kcal * 100) / w)} kcal</b> · C ${r1((t.cho * 100) / w)} · L ${r1((t.fat * 100) / w)} · P ${r1((t.prot * 100) / w)}` : `<br><span class="muted">Falta el peso total de la preparación lista.</span>`}` : `<span class="muted">Agrega los ingredientes con sus gramos.</span>`;
+  el.innerHTML = t.g ? `Toda la olla: <b>${r0(t.kcal)} kcal</b> · C ${r0(t.cho)} · L ${r0(t.fat)} · P ${r0(t.prot)} (${r0(t.g)} g crudos)${w ? `<br>Por 100 g de preparación lista: <b>${r0((t.kcal * 100) / w)} kcal</b> · C ${r1((t.cho * 100) / w)} · L ${r1((t.fat * 100) / w)} · P ${r1((t.prot * 100) / w)}` : `<br><span class="muted">Falta el peso total de la preparación lista.</span>`}` : `<span class="muted">Agrega los ingredientes con su cantidad.</span>`;
 }
 act("cMode", (el) => { FS.cmode = el.dataset.m; renderFoodTab(); });
 act("prepName", (el) => { FS.prep.name = el.value; });
 act("prepW", (el) => { FS.prep.cooked = el.value; prepTot(); });
-act("prepIng", (el) => { const k = +el.dataset.k, it = FS.prep.ings[k]; it[el.dataset.f] = el.value; if (el.dataset.f === "name") { const w = $("#pw" + k); if (w) w.textContent = it.name && !prepFood(it.name) ? PREP_WARN : ""; } prepTot(); });
+act("prepIng", (el) => { const k = +el.dataset.k, it = FS.prep.ings[k]; it[el.dataset.f] = el.value; if (el.dataset.f === "name") { const w = $("#pw" + k); if (w) w.textContent = it.name && !prepFood(it.name) ? PREP_WARN : ""; }
+  const ok = $("#pok" + k), f = prepFood(it.name); if (ok && f) ok.innerHTML = prepOk(f, it); prepTot(); });
+act("prepUnit", (el) => { const it = FS.prep.ings[+el.dataset.k]; it.u = el.value; if (el.value !== "g" && (num(it.g) || 0) > 20) it.g = "1"; drawPrep(); });
 const PREP_SUG = {};
 act("prepQ", (el) => {
   const k = +el.dataset.k, it = FS.prep.ings[k]; it.name = el.value; prepTot();
@@ -660,18 +669,35 @@ act("prepQ", (el) => {
 });
 act("prepPick", (el) => {
   const k = +el.dataset.k, f = PREP_SUG[k]?.[+el.dataset.i]; if (!f) return;
-  FS.prep.ings[k].name = f.name; drawPrep(); setTimeout(() => $$("#prepL .pg")[k]?.focus(), 0);
+  const it = FS.prep.ings[k]; it.name = f.name; it.u = "g"; drawPrep(); setTimeout(() => $$("#prepL .pg")[k]?.focus(), 0);
 });
-act("prepAdd", () => { FS.prep.ings.push({ name: "", g: "" }); drawPrep(); setTimeout(() => { const x = $$("#prepL input[data-a-input=prepQ]"); x[x.length - 1]?.focus(); }, 0); });
-act("prepDel", (el) => { FS.prep.ings.splice(+el.dataset.k, 1); if (!FS.prep.ings.length) FS.prep.ings.push({ name: "", g: "" }); drawPrep(); });
+act("prepAdd", () => { FS.prep.ings.push({ name: "", g: "", u: "g" }); drawPrep(); setTimeout(() => { const x = $$("#prepL input[data-a-input=prepQ]"); x[x.length - 1]?.focus(); }, 0); });
+act("prepDel", (el) => { FS.prep.ings.splice(+el.dataset.k, 1); if (!FS.prep.ings.length) FS.prep.ings.push({ name: "", g: "", u: "g" }); drawPrep(); });
 act("prepSave", async () => {
   const name = ($("#pN")?.value || "").trim(), t = prepCalc(), w = num(FS.prep.cooked) || 0;
-  if (!name) return toast("Ponle nombre a la preparación"); if (!t.g) return toast("Agrega los ingredientes con sus gramos"); if (!w) return toast("Falta el peso total de la preparación lista");
+  if (!name) return toast("Ponle nombre a la preparación"); if (!t.g) return toast("Agrega los ingredientes con su cantidad"); if (!w) return toast("Falta el peso total de la preparación lista");
   const food = { type: "alimento", prep: true, name, src: "custom", kcal: (t.kcal * 100) / w, cho: (t.cho * 100) / w, fat: (t.fat * 100) / w, prot: (t.prot * 100) / w, cookedG: w,
-    ings: FS.prep.ings.filter((x) => prepFood(x.name) && num(x.g)).map((x) => ({ name: x.name, g: num(x.g) })) };
+    ings: FS.prep.ings.filter((x) => ingG(x)).map((x) => ({ name: x.name, g: Math.round(ingG(x) * 10) / 10, ...((x.u || "g") !== "g" ? { u: x.u, q: num(x.g) } : {}) })) };
   const id = uid(); await db.set(`${P()}/foods/${id}`, food); toast("Preparación guardada ✓");
-  FS.prep = { ings: [{ name: "", g: "" }], cooked: "", name: "" }; PREP_POOL = null; FS.cmode = "prod";
+  FS.prep = { ings: [{ name: "", g: "", u: "g" }], cooked: "", name: "" }; PREP_POOL = null; FS.cmode = "prod";
   FS.tab = "frec"; $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
+});
+// v1.81.0 (Joaquín): foto de la tabla nutricional → kcal y macros se copian solos (el cliente revisa antes de crear)
+act("lblPhoto", () => { const i = $("#lblFile"); if (i) { i.value = ""; i.click(); } });
+act("lblRead", async (el) => {
+  const file = el.files?.[0], msg = $("#lblMsg"); if (!file) return;
+  const say = (t) => { if (msg) msg.innerHTML = t; };
+  if (!navigator.onLine && !window.Tesseract) return say(`<span class="warn">Sin conexión: la primera vez el lector de etiquetas necesita internet.</span>`);
+  try {
+    const { readLabel } = await import("./label-ocr.js");
+    const r = await readLabel(file, (t) => say(esc(t)));
+    if (!r.found) return say(`<span class="warn">No pude leer la tabla. Prueba con más luz, la foto derecha y solo la tabla en el cuadro, o cópiala a mano.</span>`);
+    const v = r.vals, por = r.portion, toPor = r.base === "100" && por; // si trae porción, se llena "por porción" para que quede guardada
+    const k = toPor ? por / 100 : 1, put = (id, x) => { const e = $("#" + id); if (e && x != null) { e.value = String(Math.round(x * k * 10) / 10).replace(".", ","); e.classList.add("filled"); } };
+    put("nK", v.kcal); put("nC", v.cho); put("nF", v.fat); put("nP", v.prot);
+    const pe = $("#nPor"); if (pe) pe.value = (toPor || r.base === "porcion") && por ? String(por).replace(".", ",") : "";
+    say(`✓ Copiado ${toPor || r.base === "porcion" ? `por porción de ${esc(String(por))} g` : "por 100 g"}. <b>Revisa que los números calcen con la etiqueta</b> antes de crear.${r.warn.length ? `<br><span class="warn">${r.warn.map(esc).join("<br>")}</span>` : ""}`);
+  } catch (e) { say(`<span class="warn">${esc(e.message || "No se pudo leer la foto")}. Cópiala a mano.</span>`); }
 });
 act("createFood", async () => {
   const name = $("#nN").value.trim(); if (!name) return toast("Falta el nombre");

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.80.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -42,6 +42,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/mp3.js | (v1.78) `toMp3(blob)`: pasa el audio grabado (m4a/webm de MediaRecorder) a MP3 mono 64 kbps con js/vendor/lame.min.js (lamejs, LGPL, se carga solo al usarlo) |
 | js/push.js | Token de FCM para avisos con la app cerrada; `refreshPush` lo renueva al abrir la app (los tokens caducan) |
 | js/realfoods.js | **997 alimentos** (+ KFC): 514 de la Tabla de Composición de Alimentos **INTA 2018** + 86 del USDA que la tabla no trae + **397 del USDA agregados en v1.79.0** (al final del arreglo). [nombre, grupo, kcal, CHO disponibles, lip, prot por 100 g, g por porción de intercambio, medida, g de la medida, fuente]. Carnes/pescados crudos dicen "(crudo)" |
+| js/label-ocr.js | Lee la tabla nutricional desde una foto (Tesseract.js desde jsdelivr, corre en el celular, gratis). `parseLabel()` es puro: detecta porción, orden de columnas (100 g / porción), kJ→kcal y errores típicos del lector ("(g)"→"(9)", O→0). |
 | js/offchile.js | **8.392 productos envasados chilenos** de Open Food Facts (ODbL; `en:chile` o código 780…), verificados (kcal cuadran con macros), con fibra/azúcares/saturada/sodio de la etiqueta. Se carga al buscar/escanear; el escáner lo revisa antes de ir a internet (funciona sin señal) |
 | scripts/base-alimentos/ | Transcripción de la tabla INTA, scripts para regenerar ambas bases y LEEME con el proceso |
 | js/seed-plan.js | Plan de ejemplo de Joaquín (4 alternativas: Entreno AM, Entreno PM, Con legumbres, Entreno · 4 comidas; pauta ≈ P 120 · C 380 · G 60). Se carga una vez en "Mi registro" si no tiene opciones (`planDemo1911`) |
@@ -901,3 +902,8 @@ PENDIENTE:
 ## v1.80.2 (5-dic) — Preparación casera: ingredientes fáciles de elegir
 - Joaquín (Android): el campo del ingrediente salía diminuto, el de gramos enorme, y no podía elegir el alimento (el `<datalist>` en Android aparece como sugerencias del teclado).
 - Se quitó el `<datalist>`: buscador propio (`prepQ`) que muestra hasta 8 alimentos bajo el ingrediente (con kcal y macros por 100 g); al tocar uno (`prepPick`) queda elegido, sale "✓ kcal · C · L · P por 100 g" y el cursor salta a los gramos. Fila en grilla: ingrediente ancho · gramos 74 px · ✕ (`.prep-ing`, `.prep-row`, `.prep-sug` en app.css).
+
+## v1.81.0 (5-dic) — Foto de la etiqueta y medida casera en preparaciones
+- **Crear → Producto con etiqueta:** botón "📷 Sacar foto a la tabla nutricional". Lee la foto en el mismo celular (Tesseract.js, sin servidor ni costo; la 1ª vez descarga ~10 MB) y llena kcal, CHO, lípidos, proteína y porción. Si la etiqueta trae columna por porción y cuadra con la de 100 g, copia la de porción tal cual; si no, la de 100 g. Avisa si las kcal no cuadran con los macros. Los campos llenados quedan marcados en amarillo y el cliente revisa antes de crear.
+- **Crear → Preparación casera:** cada ingrediente tiene selector de unidad: gramos, su medida casera (de la base) o su porción (productos creados/escaneados), igual que al registrar. Muestra "= X g" y guarda en `ings` los gramos reales más `u`/`q`.
+
