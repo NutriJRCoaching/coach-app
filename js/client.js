@@ -28,8 +28,19 @@ export function clientTabs() {
   return `${restBar()}<nav class="tabs">${t.map(([k, l, i]) => `<a href="#${k}" class="${active === k ? "on" : ""}">${i}${l}</a>`).join("")}</nav>`;
 }
 
+// v1.81.2: reenvía check-ins que quedaron en el celular sin confirmar (una vez por apertura)
+let ciOutDone = false;
+async function ciOutbox() {
+  if (ciOutDone || S.preview || !S.cid) return; ciOutDone = true;
+  const pre = `ima-ci-out-${S.cid}-`, keys = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(pre) && localStorage.getItem(k)) keys.push(k); } } catch {}
+  for (const k of keys) {
+    const wk = k.slice(pre.length), path = `${P()}/checkins/${wk}`;
+    try { if (await db.exists(path)) { LS.set(k, ""); continue; } } catch { ciOutDone = false; return; } // sin señal: se intenta en la próxima apertura
+    try { await db.set(path, JSON.parse(LS.get(k)), false); await db.whenSynced?.(); LS.set(k, ""); toast(`Se envió tu check-in de la semana ${+wk.replace(/\D/g, "")} ✓`); } catch {}
+  }
+}
 export async function clientView() {
-  const [r, a] = S.route;
+  const [r, a] = S.route; ciOutbox();
   // Solo entrenamiento: sus metas salen de su calculadora (settings/calc), que maneja él
   if (S.raw && (S.raw.service || "") === "entrenamiento") S.raw.selfCalc = await db.get(`${P()}/settings/calc`).catch(() => null);
   S.client = applyStage(S.raw || {}, S.date); // objetivos de la etapa vigente
@@ -45,7 +56,7 @@ export async function clientView() {
   if (["inicio", "comida", "agua", "peso", "sueno", undefined, ""].includes(r)) S.rtNames = Object.fromEntries((await getRoutines(S.cid)).map((x) => [x.id, x.name]));
   const views = { inicio: home, comida: food, agua: waterView, pasos: stepsView, digestion: digestView, entreno: trainView, sesion: () => sessionView(a), encuesta: () => surveyView(a), resumen: () => summaryView(a),
     progreso: progress, timeline: timelineView, peso: weightView, sueno: sleepView, fotos: photosView, medidas: measuresView,
-    mas: more, plan: planView, calc: calcView, videos: videosView, compras: () => shoppingView(head), checkin: checkinView, guias: guidesView, equipo: equipView, info: infoView, ajustes: settingsView };
+    mas: more, plan: planView, calc: calcView, videos: videosView, compras: () => shoppingView(head), checkin: () => checkinView(a), guias: guidesView, equipo: equipView, info: infoView, ajustes: settingsView };
   return (views[r] || home)();
 }
 
@@ -173,6 +184,7 @@ async function pendings(day, plan, w) {
   // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
   if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
   if (!S.client?.paused && cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) out.push({ t: "Completa tu check-in semanal", to: "checkin", c: "r" });
+  if (!S.client?.paused && has("checkin") && !S.client.checkinForm) for (const m of (await ciMissing(S.client, cw.w)).slice(0, 1)) out.push({ t: `Te faltó el check-in de la semana ${m.n}`, to: "checkin/" + m.key, c: "y" });
   return out;
 }
 
@@ -1194,9 +1206,21 @@ function sleepSum(days) {
   const fh = (h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")} min`;
   return `<div class="ci-sleep"><div><small>Sueño promedio</small><b>${hs.length ? fh(avg(hs)) : "—"}</b><small>${hs.length} noche${hs.length === 1 ? "" : "s"} registradas</small></div><div><small>Calidad</small><b>${qs.length ? r1(avg(qs)).toString().replace(".", ",") + " / 5" : "—"}</b></div><div><small>Cafeína después de las 12</small><b>${cfn ? `${cf} de 7 días` : "—"}</b></div></div>`;
 }
-async function checkinView() {
-  const w = ciWeek(S.client).w, saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
+// v1.81.2 (5-dic, check-ins que "no llegaron"): semana elegida (CIW), check-in atrasado de semanas anteriores (#checkin/S01)
+// y envío confirmado con el servidor (si no hay señal queda en el celular y se reenvía solo al abrir la app: ciOutbox).
+let CIW = null;
+const weekByKey = (c, key) => { const n = +String(key || "").replace(/\D/g, ""); if (!n || !c.startDate) return null; const w = weekInfo(c, addDays(c.startDate, (n - 1) * 7)); return w.key === key ? w : null; };
+// Semanas anteriores (hasta 3) cuyo check-in no está en el servidor
+async function ciMissing(c, w) {
+  const out = [], from = appStart(c);
+  for (let i = 1; i <= 3; i++) { const pw = weekInfo(c, addDays(w.first, -7 * i)); if (pw.n < 1 || (from && pw.last < from)) break; if (!(await db.get(`${P()}/checkins/${pw.key}`))) out.push(pw); }
+  return out;
+}
+async function checkinView(key) {
+  const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
+  CIW = w; const saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
   CI = { ...saved }; CIK = `ima-ci-draft-${S.cid}-${w.key}`;
+  const miss = w === cur ? await ciMissing(S.client, w) : [];
   // v1.72: borrador guardado en el celular mientras lo llena (si sale de la app no pierde lo escrito)
   if (!saved.at) { try { const dr = JSON.parse(LS.get(CIK) || "null"); if (dr) Object.assign(CI, dr); } catch {} }
   const days = await getDays(w.first, w.last);
@@ -1225,9 +1249,11 @@ async function checkinView() {
     return `<div class="ci-q"><div>${esc(gtxt(label))}</div>${inp}${ex}</div>`;
   };
   const d0 = [w.first, appStart(S.client)].sort().pop(), nDays = Math.max(1, Math.min(7, diffDays([w.last, ymd()].sort()[0], d0) + 1));
-  if (isNutCi(S.client)) return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q);
+  if (isNutCi(S.client)) return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
+  ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
+  ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   ${prevFoco ? `<div class="ci-sec ci-open"><h3>Tu foco de la semana pasada</h3><div class="note"><b>${esc(prevFoco)}</b></div>
     ${q(["accion", "¿Cómo te fue?", ["Lo logré", "A medias", "No lo logré"]])}${q(["accionDet", "¿Qué te ayudó o qué te lo impidió?", "text"])}</div>` : ""}
   ${(() => { hasPlan = has("plan_menus") || has("plan_pdf") || has("plan_pauta"); return ""; })()}${CHECKIN.map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}</h3>
@@ -1242,12 +1268,14 @@ async function checkinView() {
   <div class="pad-x"><button class="btn primary big" data-a="ciSave">${saved.at ? "Actualizar" : "Enviar"} check-in</button></div>`;
 }
 // v1.75.0: check-in de solo nutrición (su formulario de Google) con las metas de la semana que define el coach
-function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q) {
+function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = []) {
   const c = S.client, goals = ciGoalsFor(c, w.key);
   const wts = Object.values(days).map((d) => d.weight).filter(Boolean);
   const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Tu meta: ${esc(g.obj)}</small>` : ""}</div>`);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
+  ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
+  ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   <div class="ci-sec"><p class="small">Llénalo una vez a la semana, idealmente el mismo día. Tus respuestas me permiten revisar cómo te ha ido y ajustar tu plan semana a semana, así que mientras más completas y honestas sean, mejor.</p></div>
   ${ciFormFor(c).filter((sec) => !sec.fem || c.sex === "F").map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}${sec.metas ? ` ${w.n}` : ""}</h3>
     ${sec.metas ? `<p class="muted small">Responde con lo que realmente pasó. Si una meta te costó, la mantenemos o la ajustamos a tu rutina: lo que importa es la tendencia.</p>${goals.map(gq).join("") || `<p class="muted small">Tu coach aún no define metas para esta semana.</p>`}` : ""}
@@ -1261,14 +1289,20 @@ act("ciChip", (el) => { const k = el.dataset.name; CI[k] = el.dataset.v; ciDraft
 act("ciSel", (el) => { CI[el.dataset.k] = el.value; ciDraft(); });
 act("ciTxt", (el) => { CI[el.dataset.k] = el.value; ciDraft(); });
 act("ciMulti", (el) => { const s = new Set(CI[el.dataset.k] || []); el.checked ? s.add(el.value) : s.delete(el.value); CI[el.dataset.k] = [...s]; ciDraft(); });
-act("ciSave", async () => {
-  const w = ciWeek(S.client).w, days = await getDays(w.first, w.last);
+act("ciSave", async (el) => {
+  const w = CIW || ciWeek(S.client).w, days = await getDays(w.first, w.last);
   CI.diasRegistrados = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   CI.entrenos = `${tp.doneCount}/${tp.total}`;
   if (isNutCi(S.client)) { CI.metasDef = ciGoalsFor(S.client, w.key); CI.form = "nut"; const wts = Object.values(days).map((d) => d.weight).filter(Boolean); if (wts.length) CI.pesoApp = Math.round(avg(wts) * 10) / 10; }
-  await db.set(`${P()}/checkins/${w.key}`, { ...CI, at: Date.now(), date: ymd() }, false);
-  if (CIK) LS.set(CIK, ""); toast("Check-in enviado ✓"); go("inicio");
+  const doc = { ...CI, at: Date.now(), date: ymd() }, OUT = `ima-ci-out-${S.cid}-${w.key}`;
+  LS.set(OUT, JSON.stringify(doc)); // respaldo en el celular hasta que el servidor confirme
+  if (el) { el.disabled = true; el.textContent = "Enviando…"; }
+  await db.set(`${P()}/checkins/${w.key}`, doc, false);
+  const ok = await Promise.race([db.whenSynced ? db.whenSynced().then(() => true, () => false) : Promise.resolve(true), new Promise((r) => setTimeout(() => r(false), 12000))]);
+  if (ok) { LS.set(OUT, ""); if (CIK) LS.set(CIK, ""); toast("Check-in enviado ✓"); }
+  else toast("Sin conexión: tu check-in quedó guardado en el celular y se enviará solo apenas tengas señal (abre la app con internet).", 7000);
+  CIW = null; go("inicio");
 });
 // v1.69: cada guía puede ser para todos, para un servicio o para clientes específicos (g.who, g.ids)
 export const guideFor = (g, c = S.client, cid = S.cid) => g.url && (!g.who || g.who === c?.service || (g.who === "clientes" && (g.ids || []).includes(cid)));

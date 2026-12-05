@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.81.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -910,3 +910,7 @@ PENDIENTE:
 
 ## v1.81.1 (5-dic) — Criterios del % de preparación (panel del coach)
 - En Entrenamiento del panel, la pill "Preparación N % ▾" es un botón (`readyOpen` en coach.js): abre el detalle de la sesión y el desplegable "¿Cómo se calcula el %?" (`critHtml` en sessinfo.js). Muestra: cuánto vale cada punto (verde 1 · amarillo 0,5 · rojo 0, solo los que tienen dato), el cálculo de esa sesión (ej. "2 al punto, 0 a medias, 1 lejos, 3 sin dato → 2 de 3 = 67 %"), los cortes del color del % (verde ≥85, amarillo 60–84, rojo <60) y los criterios de cada factor, armados desde PRE_FOOD/PRE_MEAL/PRE_WATER (si se cambian ahí, el desplegable se actualiza solo).
+
+## v1.81.2 (5-dic) — Check-ins que "no llegaron"
+- Revisado en la base (5-dic, desde el Chrome de Joaquín): Felipe SÍ envió el de la semana 2 (S02, 5-dic 10:54; su semana 3 parte el sábado, por eso el panel lo muestra como "semana 2 sin responder"). René no tiene NINGÚN check-in en el servidor (su S01 nunca se escribió; sus días y sesiones sí sincronizan; iPhone). Marian, Vicente y Gabriel tampoco tienen el de la semana 1.
+- Arreglos (client.js): (1) **envío confirmado**: `ciSave` guarda un respaldo `ima-ci-out-<cid>-<semana>` en el celular, escribe y espera `db.whenSynced()` (máx. 12 s); solo con confirmación dice "Check-in enviado ✓" y borra el borrador; sin señal avisa que se enviará solo. `ciOutbox()` (al abrir la app, una vez) reenvía los respaldos que no están en el servidor (`db.exists`, solo servidor). (2) **Check-in atrasado**: ruta `#checkin/S01` (`weekByKey`, `CIW` = semana elegida); `ciMissing` busca hasta 3 semanas anteriores sin check-in (desde que parte en la app) y las muestra como tarjeta "Te faltó el check-in de la semana N · Llenarlo ›" en el check-in (también en el de solo nutrición) y como pendiente amarillo en el inicio (solo la más reciente; no para clientes con formulario de Google). Si hay borrador de esa semana en el celular, se carga y la tarjeta dice "lo tienes a medio llenar".
