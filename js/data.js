@@ -808,11 +808,21 @@ export function payMsg(c, pay, late = false) {
 }
 
 // ---------- Textos en femenino si la clienta es mujer (c.sex === "F"). Las respuestas se guardan igual (en masculino) para no romper comparaciones; solo cambia lo que se muestra.
-const FEM = { lleno: "llena", orgulloso: "orgullosa", adolorido: "adolorida", seguro: "segura", hambriento: "hambrienta", satisfecho: "satisfecha", recuperado: "recuperada", relajado: "relajada", despierto: "despierta" };
+const FEM = { cansado: "cansada", descansado: "descansada", lleno: "llena", orgulloso: "orgullosa", adolorido: "adolorida", seguro: "segura", hambriento: "hambrienta", satisfecho: "satisfecha", recuperado: "recuperada", relajado: "relajada", despierto: "despierta" };
 export const isFem = (c = S.client) => c?.sex === "F";
+// v1.83.0 (Joaquín): si registró el sueño menos de la mitad de las noches, el check-in le explica por qué importa y le pregunta por su sueño de la semana
+export const SLEEP_Q = [
+  ["slH", "¿Cuántas horas dormías por noche, más o menos?", ["Menos de 5 h", "5 a 6 h", "6 a 7 h", "7 a 8 h", "8 a 9 h", "Más de 9 h"]],
+  ["slCal", "Calidad de tu sueño en general", ["Muy mala", "Mala", "Regular", "Buena", "Muy buena"]],
+  ["slBed", "¿A qué hora te dormías, más o menos?", ["Antes de las 22:00", "22:00 a 23:00", "23:00 a 00:00", "00:00 a 01:00", "Después de la 01:00"]],
+  ["slWake", "¿A qué hora despertabas, más o menos?", ["Antes de las 6:00", "6:00 a 7:00", "7:00 a 8:00", "8:00 a 9:00", "Después de las 9:00"]],
+  ["slDesp", "¿Cuántas veces despertabas en la noche?", ["Ninguna", "1", "2", "3 o más"]],
+  ["slDesc", "¿Cómo te sentías al despertar?", ["Muy cansado", "Cansado", "Normal", "Descansado", "Muy descansado"]],
+  ["slCom", "¿Algo afectó tu sueño? (ruido, pantallas, estrés, cafeína, niños…)", "text"],
+];
 export function gtxt(s, c = S.client) {
   if (!isFem(c) || !s) return s;
-  return String(s).replace(/\b(lleno|orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto)\b/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
+  return String(s).replace(/\b(lleno|orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto|cansado|descansado)\b/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
 }
 
 // ---------- Check-in: a qué semana corresponde

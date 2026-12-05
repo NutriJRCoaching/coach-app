@@ -16,7 +16,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { revNo, revOk, foodCounts, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
+import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -1223,7 +1223,9 @@ function ciAnswers(ci, c) {
   const shown = new Set(CHECKIN.flatMap((x) => x.q.map(([k]) => k)).concat(["facil", "barrera", "orgullo", "proxSemana", "foco", "accion", "accionDet", "accionFoco", "top1", "top2", "top3"]));
   const legacy = Object.entries(CHECKIN_OLD).filter(([k]) => !shown.has(k) && show(ci[k])).map(([k, l]) => text(k, l)).join("");
   const body = NUT && (show(ci.nCintura) || show(ci.nPeso) || ci.pesoApp) ? `<div class="cisec" style="--sc:#94a3b8"><h4>Peso y medidas</h4>${show(ci.nPeso) ? text("nPeso", "Peso promedio que anotó (kg)") : ""}${ci.pesoApp ? `<div class="qt"><div class="ql">Peso promedio según la app</div><div class="qa2">${String(ci.pesoApp).replace(".", ",")} kg</div></div>` : ""}${show(ci.nCintura) ? text("nCintura", "Cintura (cm)") : ""}</div>` : "";
-  return `<div class="cisecs">${metas}${body}${secs}${legacy ? `<div class="cisec"><h4>Otras respuestas (versión anterior)</h4>${legacy}</div>` : ""}${ci.ciclo ? `<div class="cisec" style="--sc:#ec4899"><h4>Ciclo</h4>${text("ciclo", "En ciclo menstrual")}</div>` : ""}</div>`;
+  // v1.83.0: su sueño de la semana contado en el check-in (cuando registró menos de la mitad de las noches)
+  const SQ = SLEEP_Q.filter(([k]) => show(ci[k])), slp = SQ.length ? `<div class="cisec" style="--sc:#a855f7"><h4>Sueño de la semana <small class="muted">(lo contó en el check-in${ci.slReg ? ` · registró ${ci.slReg} noches en la app` : ""})</small></h4>${SQ.map(([k, l, t]) => (Array.isArray(t) ? scale(k, l, t) : text(k, l))).join("")}</div>` : "";
+  return `<div class="cisecs">${metas}${body}${slp}${secs}${legacy ? `<div class="cisec"><h4>Otras respuestas (versión anterior)</h4>${legacy}</div>` : ""}${ci.ciclo ? `<div class="cisec" style="--sc:#ec4899"><h4>Ciclo</h4>${text("ciclo", "En ciclo menstrual")}</div>` : ""}</div>`;
 }
 function ciKey(ci) {
   if (ci.form === "nut") { const it = [["Meta que más le costó", ci.nMetaCosto, "#ef4444"], ["Lo más difícil con la alimentación", ci.nDificil, "#ef4444"], ["Lo más fácil", ci.nFacil, "#22c55e"], ["Orgullosa/o de", ci.nOrgullo, "#22c55e"], ["Quiere mejorar", ci.nMejorar, "#eab308"], ["Dudas", ci.nDudas, "#3b82f6"], ["Necesita de ti", ci.nNecesita, "#3b82f6"], ["Algo más", ci.nOtro, "#94a3b8"]].filter(([, v]) => v);

@@ -1134,3 +1134,5 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .ci-rev .rev-it { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; font-size: 13px; } .ci-rev .rev-it.done { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; opacity: .8; }
 .row.wrap { flex-wrap: wrap; }
 .tbl td.xcl small { display: block; font-size: 10px; } .revok { color: var(--g); margin-left: 2px; }
+/* v1.83 · sueño sin registrar en el check-in */
+.sleepask { background: color-mix(in srgb, #a855f7 10%, var(--surf)); border: 1px solid color-mix(in srgb, #a855f7 35%, var(--line)); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; } .sleepask p { margin: 6px 0 0; }

@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promp
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
-import { mealList, getDay, setDay, getDays, revNo, revOk, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
+import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
@@ -1232,7 +1232,7 @@ async function ciMissing(c, w) {
 // Comida < 60 % de la meta de kcal (o sin registro), agua < 50 % (o sin registro), sin pasos, sin sueño, cardio sugerido sin anotar.
 // Respuestas en day.rev: "ok" = está bien así · "no" = no se acuerda → ese dato no cuenta en los promedios del coach.
 function ciRevItems(w, days) {
-  const c = S.client, today = ymd(), from = appStart(c) || w.first, out = [], cdays = (c.cardio?.days || []).map(Number);
+  const c = S.client, today = ymd(), from = appStart(c) || w.first, out = [], cdays = (c.cardio?.days || []).map(Number), slLow = sleepLow(sleepReg(days, w, [w.first, from].sort().pop()));
   for (const d of w.days.filter((x) => x >= from && x < today)) {
     const x = days[d] || {}, rv = x.rev || {}, it = [];
     if (has("food_log")) { const ate = Object.values(x.meals || {}).some((m) => m.length), k = dayTotals(x).kcal, g = +c.kcal || 0;
@@ -1241,7 +1241,7 @@ function ciRevItems(w, days) {
     const wt = sum(x.water || [], (y) => y.ml), wg = c.water || 2500;
     if (wt < wg * 0.5) it.push({ k: "water", t: wt ? `Agua: <b>${wt.toLocaleString("es-CL")} ml</b> de ${wg.toLocaleString("es-CL")}` : "No registraste el agua", fix: "Agregar agua", ok: wt ? "Tomé eso, está bien" : null });
     if (x.steps == null) it.push({ k: "steps", t: "No registraste tus pasos", fix: "Anotar pasos" });
-    if (!x.sleep?.bed) it.push({ k: "sleep", t: "No registraste cómo dormiste", fix: "Anotar sueño" });
+    if (!slLow && !x.sleep?.bed) it.push({ k: "sleep", t: "No registraste cómo dormiste", fix: "Anotar sueño" });
     if (+c.cardio?.perWeek && cdays.includes(new Date(d + "T12:00").getDay()) && !(x.cardio || []).length) it.push({ k: "cardio", t: "Tenías cardio sugerido y no está anotado", fix: "Lo hice: anotarlo", ok: "No lo hice", noOk: true });
     if (it.length) out.push({ d, items: it.map((i) => ({ ...i, v: rv[i.k] })) });
   }
@@ -1270,6 +1270,17 @@ act("ciRevFix", async (el) => {
   if (k === "steps") { const v = num(await promptBox(`¿Cuántos pasos hiciste el ${fmtDate(d)}?`, "")); if (!v) return; await setDay(d, { steps: v }); toast("Pasos anotados"); return refresh(); }
   if (k === "cardio") { const C = S.client.cardio || {}, v = num(await promptBox(`¿Cuántos minutos de cardio hiciste el ${fmtDate(d)}?`, C.minutes || "")); if (!v) return; await setDay(d, { cardio: [...(day.cardio || []), { type: C.type || "Cardio", min: v, int: C.intensity || "Moderada", t: "—" }] }); toast("Cardio anotado"); return refresh(); }
 });
+// v1.83.0: noches con sueño registrado en lo que va de la semana. Si son menos de la mitad → explicar por qué importa y preguntar su sueño de la semana
+function sleepReg(days, w, d0) { const L = w.days.filter((d) => d >= d0 && d <= ymd()); return { n: L.filter((d) => sleepHours(days[d]?.sleep) != null).length, of: L.length }; }
+const sleepLow = (r) => r.of > 0 && r.n < r.of / 2;
+function sleepBlock(days, w, d0, nDays, q) {
+  const r = sleepReg(days, w, d0); if (!sleepLow(r)) return sleepSum(days);
+  return `${r.n ? sleepSum(days) : ""}<div class="sleepask"><b>😴 ${r.n ? `Esta semana registraste tu sueño solo ${r.n} de ${r.of} noches` : "Esta semana no registraste tu sueño"}</b>
+    <p class="small">El sueño es una de las cosas que más influye en tus resultados: en tu energía y rendimiento al entrenar, en tu recuperación entre sesiones, en el hambre y los antojos del día siguiente, y hasta en cómo se mueve tu peso. Si no lo registras, me falta una parte importante para entender tu semana y ajustar tu plan.</p>
+    <p class="small"><b>Te cuesta menos de 30 segundos al despertar:</b> en el inicio, toca <b>Sueño</b> y anota a qué hora te dormiste y despertaste.</p>
+    <p class="small muted">Por esta semana, cuéntame cómo dormiste en general:</p></div>
+    ${SLEEP_Q.map(q).join("")}`;
+}
 async function checkinView(key) {
   const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
   CIW = w; const saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
@@ -1317,7 +1328,7 @@ async function checkinView(key) {
     ${sec.t === "Entrenamiento" && tp.total ? `<div class="ci-q"><div>Entrenamientos de la semana</div><b>${tp.doneCount} de ${tp.total}</b></div>` : ""}
     ${sec.t === "Nutrición" ? `<div class="ci-q"><div>¿Cuántos días registraste tu alimentación en la app?</div><b>${regDays} de ${nDays}</b></div>` : ""}
     ${sec.t === "Digestión" && dep != null ? `<div class="note">Según tus registros diarios: ${r1(dep)} deposiciones por día en promedio.</div>` : ""}
-    ${sec.sleep ? sleepSum(days) : ""}
+    ${sec.sleep ? sleepBlock(days, w, d0, nDays, q) : ""}
     ${sec.q.filter((x) => hasPlan || !PLAN_Q.has(x[0])).map(q).join("")}
     ${sec.t === "Nutrición" && !hasPlan ? `<p class="muted small">Tu asesoría no tiene plan de alimentación: lo que registras en la app se compara con los macros de tu calculadora.</p>` : ""}
     ${sec.t === "Nutrición" && S.client.sex === "F" ? q(["ciclo", "¿Estás en tu ciclo menstrual?", ["Sí", "No"]]) : ""}</div>`).join("")}
@@ -1339,7 +1350,7 @@ function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = [], REV = 
     ${sec.metas ? `<p class="muted small">Responde con lo que realmente pasó. Si una meta te costó, la mantenemos o la ajustamos a tu rutina: lo que importa es la tendencia.</p>${goals.map(gq).join("") || `<p class="muted small">Tu coach aún no define metas para esta semana.</p>`}` : ""}
     ${sec.body ? (wts.length ? `<div class="note">Según tus pesajes en la app: <b>${r1(avg(wts)).toString().replace(".", ",")} kg</b> de promedio (${wts.length} pesaje${wts.length === 1 ? "" : "s"}).</div>` : q(["nPeso", "Peso promedio de la semana (kg) · en ayunas, después de ir al baño, al menos 3 días", "num"])) : ""}
     ${sec.t === "Alimentación" ? `<div class="ci-q"><div>¿Cuántos días registraste tu alimentación en la app?</div><b>${regDays} de ${nDays}</b></div>` : ""}
-    ${sec.sleep ? sleepSum(days) : ""}
+    ${sec.sleep ? sleepBlock(days, w, d0, nDays, q) : ""}
     ${sec.q.map(q).join("")}</div>`).join("")}
   <div class="pad-x"><button class="btn primary big" data-a="ciSave">${saved.at ? "Actualizar" : "Enviar"} check-in</button></div>`;
 }
@@ -1354,6 +1365,7 @@ act("ciSave", async (el) => {
   CI.diasRegistrados = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   CI.entrenos = `${tp.doneCount}/${tp.total}`;
+  { const r = sleepReg(days, w, [w.first, appStart(S.client) || w.first].sort().pop()); CI.slReg = `${r.n}/${r.of}`; }
   if (isNutCi(S.client)) { CI.metasDef = ciGoalsFor(S.client, w.key); CI.form = "nut"; const wts = Object.values(days).map((d) => d.weight).filter(Boolean); if (wts.length) CI.pesoApp = Math.round(avg(wts) * 10) / 10; }
   const doc = { ...CI, at: Date.now(), date: ymd() }, OUT = `ima-ci-out-${S.cid}-${w.key}`;
   LS.set(OUT, JSON.stringify(doc)); // respaldo en el celular hasta que el servidor confirme
