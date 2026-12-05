@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.80.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.80.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -897,3 +897,7 @@ PENDIENTE:
 ## v1.80.1 (5-dic) — Ajustes de Joaquín a la 1.80.0
 - **"¿Qué tan preparado llegó?" (y su %) es SOLO para el coach** (Entrenamiento del panel). Se quitó del resumen del cliente. El cliente sigue respondiendo las 3 preguntas de antes de entrenar.
 - **Orden: ya no se detecta solo** (se quitó `ex.at`/`stamp`). Vuelve la pregunta "¿Pudiste seguir el orden de la rutina tal cual?"; si responde **No**, aparece la lista en el orden planificado (solo los ejercicios con series anotadas) con ▲▼ para dejarla como la hizo de verdad → `survey.realOrder` = índices de `s.exercises` (`ordEditor`, `ordBase`, acción `ordMv` en train.js). `execOrder` (sessinfo.js) usa eso: Sí = planificado, No = `realOrder`, sin respuesta = null. Los avisos de la sesión siguiente (`lastOrderCard`, `orderNote`: "la última vez lo hiciste en 2° lugar… en tu rutina va 1°") y el "🔀 Cambió el orden" del resumen y del panel salen de esa respuesta.
+
+## v1.80.2 (5-dic) — Preparación casera: ingredientes fáciles de elegir
+- Joaquín (Android): el campo del ingrediente salía diminuto, el de gramos enorme, y no podía elegir el alimento (el `<datalist>` en Android aparece como sugerencias del teclado).
+- Se quitó el `<datalist>`: buscador propio (`prepQ`) que muestra hasta 8 alimentos bajo el ingrediente (con kcal y macros por 100 g); al tocar uno (`prepPick`) queda elegido, sale "✓ kcal · C · L · P por 100 g" y el cursor salta a los gramos. Fila en grilla: ingrediente ancho · gramos 74 px · ✕ (`.prep-ing`, `.prep-row`, `.prep-sug` en app.css).
