@@ -5,7 +5,7 @@ import morphdom from "./vendor/morphdom.js";
 import { db, DEMO } from "./db.js";
 import { S, setRefresher, refresh, go } from "./state.js";
 import { act, toast, closeSheet, $ } from "./ui.js";
-import { esc, ymd } from "./util.js";
+import { esc, ymd, addDays, parseYmd, weekKeyOf } from "./util.js";
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const isCoachEmail = async (email) => !!email && (await sha(email.trim().toLowerCase())) === CONFIG.coachEmailHash;
 import { clientView, clientTabs } from "./client.js";
@@ -105,6 +105,13 @@ act("logout", async () => { S.viewAs = null; await db.signOut(); location.hash =
 async function enterClient() {
   const id = S.user.uid;
   let c = await db.get("clients/" + id);
+  // v1.78.3: db.get devuelve null también cuando NO PUDO LEER (sin señal, recién iniciada la sesión). Antes eso se tomaba como
+  // "no existe" y se escribía una ficha nueva encima de la de Joaquín (4-dic: inicio = hoy, sin días de entrenamiento, plan de ejemplo).
+  // Ahora solo se crea si el servidor confirma que no existe.
+  if (!c) {
+    let ex; try { ex = await db.exists("clients/" + id); } catch { return toast("No se pudo abrir tu registro (¿sin señal?). Intenta de nuevo en un momento", 4000); }
+    if (ex) { db.forget?.("clients/" + id); c = await db.get("clients/" + id); if (!c) return toast("No se pudo abrir tu registro. Intenta de nuevo", 4000); }
+  }
   if (!c) { c = { name: "Joaquín Rojas", email: S.user.email || "", startDate: ymd(), kcal: 2400, cho: 280, fat: 70, prot: 160, steps: 9000, water: 2800, sleep: 8, phase: "Mantención", schedule: {} }; await db.set("clients/" + id, c); }
   // Primera vez: carga su rutina inicial (IMA) y el calendario semanal
   if (!c.seeded && !(await db.list(`clients/${id}/routines`)).length) {
@@ -117,6 +124,19 @@ async function enterClient() {
     const cur = (await db.get("library/exercises"))?.items || [];
     if (!cur.length) await db.set("library/exercises", { items: lib }, false);
     toast("Tu rutina quedó cargada ✓");
+  }
+  // v1.78.3: reparación única de lo que borró ese error el 4-dic: días de entrenamiento (según qué rutina hizo cada día de la
+  // semana en sus últimas sesiones), inicio de la semana 1 (el lunes de su primera sesión) y la semana de las sesiones desde el 30-nov.
+  if (!c.fix1204 && c.startDate === "2026-12-04" && !Object.keys(c.schedule || {}).length) {
+    const [ss, rr] = await Promise.all([db.list(`clients/${id}/sessions`), db.list(`clients/${id}/routines`)]), rids = new Set(rr.map((r) => r.id));
+    const fin = ss.filter((x) => x.status === "fin" && x.date && rids.has(x.routineId)).sort((a, b) => a.date.localeCompare(b.date));
+    const schedule = {}; for (const x of fin.filter((x) => x.date >= addDays(ymd(), -21))) schedule[parseYmd(x.date).getDay()] = x.routineId;
+    const first = fin[0]?.date || ss.map((x) => x.date).filter(Boolean).sort()[0];
+    const startDate = first ? addDays(first, -((parseYmd(first).getDay() + 6) % 7)) : c.startDate; // lunes de esa semana
+    c = { ...c, schedule, startDate, fix1204: true };
+    db.set("clients/" + id, { schedule, startDate, fix1204: true });
+    for (const x of ss.filter((x) => x.date >= "2026-11-30")) { const k = weekKeyOf(c, x.date); if (x.weekKey !== k) db.set(`clients/${id}/sessions/${x.id}`, { weekKey: k }); }
+    toast("Recuperé tus días de entrenamiento y tu semana 1 ✓ Revísalos en Datos", 5000);
   }
   // Objetivos pedidos por Joaquín (16-nov-2026): P 120 · C 380 · G 60 · 10.000 pasos
   if (!c.goals1611) { c = { ...c, prot: 120, cho: 380, fat: 60, kcal: 120 * 4 + 380 * 4 + 60 * 9, steps: 10000, goals1611: true }; db.set("clients/" + id, { prot: 120, cho: 380, fat: 60, kcal: c.kcal, steps: 10000, goals1611: true }); }

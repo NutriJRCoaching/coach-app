@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 4-dic-2026, versión **1.78.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -787,6 +787,11 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - **"Pose" y "Extra" se juntaron en "Pose libre"** (`PHOTO_TYPES` ahora tiene 4). Se pueden subir varias fotos a la vez (`photoUp` acepta `multiple`); la casilla muestra la última con el número de fotos y debajo sale la fila "Pose libre · N fotos" con ＋. `progPhotos(lista)` en data.js filtra las fotos de progreso y lee las antiguas `kind: "extra"` como `pose` (se usa en client.js y coach.js).
 - En la guía "Cómo tomar tus fotos", la Pose libre trae 4 ideas con dibujo: doble bíceps de frente, dorsales de frente, doble bíceps de espalda, abdominales y muslo.
 - En el comparador (cliente y coach) la Pose libre muestra la última foto de cada semana.
+
+## v1.78.3 (4-dic) — Error grave: la ficha propia de Joaquín se sobrescribía + reparación
+- Causa real de "Semana 1 desde el vie 4-dic", todos los días en DESCANSO y la racha corta: `enterClient` (el coach entra a su registro como cliente) hacía `db.get("clients/{uid}")` y, si daba `null`, creaba una ficha nueva con `db.set` (merge): `startDate` = hoy, `schedule: {}`, metas por defecto, y además se volvían a escribir el plan de ejemplo (`menus`, `pauta`, `pautaLeg`) y las metas del 16-nov. Pero `db.get` también devuelve `null` cuando NO PUEDE LEER (sin señal / sesión recién iniciada sin caché, como pasó el 4-dic al tener que volver a entrar). Probablemente ese mismo borrado de datos del celular explica la sesión cerrada.
+- Arreglo: `db.exists(path)` (`getDocFromServer`; sin conexión lanza error) — la ficha solo se crea si el servidor confirma que no existe; si no puede leer, avisa "No se pudo abrir tu registro" y no escribe nada.
+- Reparación única (`fix1204`, en `enterClient`) si `startDate === "2026-12-04"` y `schedule` vacío: `schedule` según qué rutina hizo cada día de la semana en las sesiones de los últimos 21 días; `startDate` = lunes de la semana de su primera sesión; `weekKey` recalculado para las sesiones desde el 30-nov. NO se pudo recuperar: su etapa (`phase`), agua/sueño/pasos meta y su plan de alimentación propio si lo había editado (quedó el plan de ejemplo). Firestore (plan gratis) no guarda historial.
 
 ## v1.78.2 (4-dic) — La racha ya no se corta al cambiar la fecha de inicio
 - Joaquín vio su racha en 5 (mejor 6) con "Semana 1" el viernes 4-dic: `streakCard` leía los días solo desde `appStart` (inicio del servicio / empieza a usar la app), pero los entrenos de toda la historia; al mover su inicio, los registros anteriores dejaron de contar y solo quedaban los días con entreno (lun–jue + hoy = 5; la semana anterior lun–sáb = 6).

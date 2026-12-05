@@ -60,6 +60,7 @@ const local = {
     this.watchers.add(w); w.fire();
     return () => this.watchers.delete(w);
   },
+  async exists(path) { return !!(await this.get(path)); },
   user: null,
   onAuth(cb) { this.authCbs.push(cb); cb(this.user); },
   async signIn(uid) {
@@ -131,6 +132,8 @@ const fire = {
     const { doc, getDoc, getDocFromCache } = this.m, ref = doc(this.db, path);
     return this.remember("d:" + path, () => this.read("d:" + path, () => getDoc(ref), () => getDocFromCache(ref), (s) => (s.exists() ? s.data() : null), null));
   },
+  // v1.78.3: ¿existe de verdad? Pregunta SOLO al servidor; sin conexión lanza error (nunca dice "no existe" por no poder leer)
+  async exists(path) { const { doc, getDocFromServer } = this.m; return (await getDocFromServer(doc(this.db, path))).exists(); },
   list(col) {
     const { collection, getDocs, getDocsFromCache } = this.m, ref = collection(this.db, col);
     return this.remember("c:" + col, () => this.read("c:" + col, () => getDocs(ref), () => getDocsFromCache(ref), (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), []));
