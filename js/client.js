@@ -183,8 +183,10 @@ async function pendings(day, plan, w) {
   const cw = ciWeek(S.client);
   // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
   if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
-  if (!S.client?.paused && cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) out.push({ t: "Completa tu check-in semanal", to: "checkin", c: "r" });
-  if (!S.client?.paused && has("checkin") && !S.client.checkinForm) for (const m of (await ciMissing(S.client, cw.w)).slice(0, 1)) out.push({ t: `Te faltó el check-in de la semana ${m.n}`, to: "checkin/" + m.key, c: "y" });
+  // v1.81.3 (Joaquín): si empezó el check-in y lo dejó a medias (borrador en el celular sin enviar), se le recuerda terminarlo
+  const ciSent = cw.w.n >= 1 ? !!(await db.get(P() + "/checkins/" + cw.w.key)) : true, ciHalf = !ciSent && ciDraftHas(cw.w.key);
+  if (!S.client?.paused && ciHalf) out.push({ t: "Dejaste tu check-in a medias: termínalo y envíalo", to: "checkin", c: "r" });
+  else if (!S.client?.paused && cw.open && !ciSent) out.push({ t: "Completa tu check-in semanal", to: "checkin", c: "r" });
   return out;
 }
 
@@ -1210,6 +1212,8 @@ function sleepSum(days) {
 // y envío confirmado con el servidor (si no hay señal queda en el celular y se reenvía solo al abrir la app: ciOutbox).
 let CIW = null;
 const weekByKey = (c, key) => { const n = +String(key || "").replace(/\D/g, ""); if (!n || !c.startDate) return null; const w = weekInfo(c, addDays(c.startDate, (n - 1) * 7)); return w.key === key ? w : null; };
+// ¿Hay un borrador con al menos una respuesta para esa semana?
+const ciDraftHas = (key) => { try { const d = JSON.parse(LS.get(`ima-ci-draft-${S.cid}-${key}`) || "null"); return !!d && Object.values(d).some((v) => (Array.isArray(v) ? v.length : v !== "" && v != null)); } catch { return false; } };
 // Semanas anteriores (hasta 3) cuyo check-in no está en el servidor
 async function ciMissing(c, w) {
   const out = [], from = appStart(c);
@@ -1220,7 +1224,7 @@ async function checkinView(key) {
   const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
   CIW = w; const saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
   CI = { ...saved }; CIK = `ima-ci-draft-${S.cid}-${w.key}`;
-  const miss = w === cur ? await ciMissing(S.client, w) : [];
+  const miss = []; // v1.81.3: Joaquín no quiere pedir check-ins de semanas anteriores (ciMissing queda sin uso)
   // v1.72: borrador guardado en el celular mientras lo llena (si sale de la app no pierde lo escrito)
   if (!saved.at) { try { const dr = JSON.parse(LS.get(CIK) || "null"); if (dr) Object.assign(CI, dr); } catch {} }
   const days = await getDays(w.first, w.last);
@@ -1252,6 +1256,7 @@ async function checkinView(key) {
   if (isNutCi(S.client)) return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
+  ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
   ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   ${prevFoco ? `<div class="ci-sec ci-open"><h3>Tu foco de la semana pasada</h3><div class="note"><b>${esc(prevFoco)}</b></div>
@@ -1274,6 +1279,7 @@ function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = []) {
   const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Tu meta: ${esc(g.obj)}</small>` : ""}</div>`);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
+  ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
   ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   <div class="ci-sec"><p class="small">Llénalo una vez a la semana, idealmente el mismo día. Tus respuestas me permiten revisar cómo te ha ido y ajustar tu plan semana a semana, así que mientras más completas y honestas sean, mejor.</p></div>
@@ -1629,7 +1635,10 @@ export async function checkReminders() {
       const cw = ciWeek(c, today);
       // v1.72 (Joaquín): fotos cada semana (en el check-in), medidas cada 4 semanas: la última semana de cada bloque de 4 (solo cuando las medidas estén activas)
   if (!MEASURES_SOON && has("prog_measures") && w?.n >= 4 && w.n % 4 === 0 && ymd() >= addDays(w.last, -1)) { const ms = await db.list(P() + "/measures").catch(() => []); if (!ms.some((m) => m.id >= w.first)) out.push({ t: "Toca medirte (cada 4 semanas)", to: "medidas", c: "y" }); }
-  if (!S.client?.paused && cw.open && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) once("chk-" + cw.w.key, "Completa tu check-in semanal", "Así tu coach puede ajustar tu plan");
+  if (!S.client?.paused && cw.w.n >= 1 && !(await db.get(P() + "/checkins/" + cw.w.key))) {
+    if (ciDraftHas(cw.w.key)) once("chkhalf-" + cw.w.key, "Tu check-in quedó a medias", "Termínalo y envíalo para que tu coach lo revise");
+    else if (cw.open) once("chk-" + cw.w.key, "Completa tu check-in semanal", "Así tu coach puede ajustar tu plan");
+  }
     }
   } catch (e) { console.error(e); }
 }
