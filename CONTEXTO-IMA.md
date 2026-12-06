@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.83.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.84.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -933,3 +933,6 @@ PENDIENTE:
 ## v1.83.0 (5-dic) — Sueño no registrado: el check-in explica y pregunta
 - Criterio: noches con sueño registrado en lo que va de la semana (desde que parte en la app) < la mitad (`sleepReg`, `sleepLow` en client.js). Entonces, en la sección del sueño del check-in (completa y solo nutrición) sale un recuadro morado "Esta semana no registraste tu sueño" / "…solo N de M noches", por qué importa (energía, rendimiento, recuperación, hambre y antojos, peso) y cómo registrarlo (<30 s al despertar), y las preguntas `SLEEP_Q` (data.js): horas por noche, calidad, hora aproximada de dormir y de despertar, despertares nocturnos, sensación al despertar (en femenino si es mujer: cansada/descansada) y qué lo afectó. En ese caso la revisión de la semana no pregunta el sueño día por día. Se guarda `slReg` = "n/de".
 - Coach (ciAnswers): bloque "Sueño de la semana (lo contó en el check-in · registró n/de noches en la app)" con las respuestas.
+
+## v1.84.0 (5-dic) — "¡Buenos días! ¿Cómo dormiste?"
+- `askSleep()` (client.js): la primera vez que el cliente abre el inicio en el día, entre las 6:00 y las 15:00, si no ha registrado el sueño de hoy (y tiene el módulo de sueño, ya hizo el onboarding y ya partió en la app): pantalla casi completa (`.gm-ov`) con "¡Buenos días, <nombre>!" (o "¡Hola" desde las 12), "Antes que nada, ¿cómo dormiste?", botón "😴 Registrar mi sueño" (lleva a Sueño de hoy) y "Más tarde". Una vez al día (`gmsleep:<cid>:<fecha>`). Va antes de los pasos/resumen de ayer: con "Más tarde" sigue con eso; si va a registrar, eso sale al volver al inicio.

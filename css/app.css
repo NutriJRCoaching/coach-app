@@ -1136,3 +1136,8 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .tbl td.xcl small { display: block; font-size: 10px; } .revok { color: var(--g); margin-left: 2px; }
 /* v1.83 · sueño sin registrar en el check-in */
 .sleepask { background: color-mix(in srgb, #a855f7 10%, var(--surf)); border: 1px solid color-mix(in srgb, #a855f7 35%, var(--line)); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; } .sleepask p { margin: 6px 0 0; }
+/* v1.84 · "¡Buenos días! ¿Cómo dormiste?" */
+.gm-ov { position: fixed; inset: 0; z-index: 9000; background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, #a855f7 28%, var(--bg)) 0%, var(--bg) 70%); display: flex; align-items: center; justify-content: center; padding: 24px; animation: gmIn .35s ease; }
+.gm-box { width: 100%; max-width: 380px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.gm-moon { font-size: 64px; line-height: 1; } .gm-box h2 { margin: 4px 0 0; font-size: 26px; } .gm-q { font-size: 22px; line-height: 1.3; margin: 6px 0; } .gm-box .btn.big { margin-top: 10px; }
+@keyframes gmIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

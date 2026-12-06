@@ -117,7 +117,7 @@ async function home() {
   const restTxt = plan.rotation && date === today && slot?.freeToday ? `<small class="muted">Hoy puedes entrenar (opcional)</small><b>${esc(plan.next?.name || "")}</b>`
     : plan.rotation && plan.next && plan.doneCount < plan.total ? `<small class="muted">Hoy descanso · próximo</small><b>${esc(plan.next.name)}${(() => { const n = plan.slots.find((x) => !x.rest && x.status === "proximo"); return n ? ` <span class="muted small">(${fmtDate(n.date)})</span>` : ""; })()}</b>` : `<small class="muted">Hoy</small><b>Descanso</b>`;
   const trainTxt = inProgress ? `<small class="muted">Sesión en curso</small><b>${esc(inProgress.routineName)}</b>` : slot && !slot.rest ? `<small class="muted">${slot.status === "hecho" ? "Completado" : date === today ? "Hoy te toca" : plan.rotation ? "Sugerido para este día" : "Este día toca"}</small><b>${esc(slot.name)}</b>` : restTxt;
-  if (date === today) { setTimeout(maybeOnboard, 400); setTimeout(askYesterdaySteps, 1200); }
+  if (date === today) { setTimeout(maybeOnboard, 400); setTimeout(async () => { if (!(await askSleep())) askYesterdaySteps(); }, 900); }
   return `<header class="topbar ima"><img src="icons/logo.png?v=ima2" class="hdr-logo" alt="IMA"><div class="brand-t">INTELIGENCIA MUSCULAR APLICADA</div><span class="row">${helpBtn("inicio")}${bellBtn(pend)}</span></header>${dayStrip()}
   ${date === today && today < appStart(c) ? `<div class="card startcard"><div class="card-t">${I.info}Tu plan parte ${diffDays(appStart(c), today) === 1 ? "mañana" : "el " + fmtDate(appStart(c), true)}</div><p class="small">Ese día empieza tu semana 1. Mientras, puedes recorrer la app: revisa <a href="#plan">Mi plan</a>, tus rutinas en <a href="#entreno">Entreno</a> y ajusta tus recordatorios en Más → Ajustes.</p></div>` : ""}
   ${date === today ? `<details class="pendbox ${pend.length ? "" : "ok"}"><summary>${pend.length ? I.info : I.check}${pend.length ? `Tienes ${pend.length} pendiente${pend.length > 1 ? "s" : ""}` : "Todo al día"}${pend.length ? I.chevDown : ""}</summary>
@@ -1504,6 +1504,24 @@ act("remSet", async (el) => {
 });
 const minTo = (m) => { m = ((m % 1440) + 1440) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
 const toMin = (t) => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
+// v1.84.0 (Joaquín): al entrar por primera vez en el día (6:00–15:00), si no ha registrado el sueño: "¡Buenos días! ¿Cómo dormiste?" casi a pantalla completa.
+// Un toque lleva a registrar el sueño de hoy; "Más tarde" sigue con lo de siempre (pasos y resumen de ayer).
+async function askSleep() {
+  if (S.preview || !S.cid || !dayStarted() || new Date().getHours() >= 15 || !has("home_sleep")) return false;
+  const today = ymd(), k = "gmsleep:" + S.cid + ":" + today;
+  if (LS.get(k) || !LS.get("onb:" + S.cid) || document.querySelector(".sheet-bg, .gm-ov") || today < appStart(S.client)) return false;
+  const d = await getDay(today); if (d.sleep?.bed) return false;
+  LS.set(k, "1");
+  const h = new Date().getHours(), name = (S.client?.name || "").trim().split(" ")[0];
+  const o = document.createElement("div"); o.className = "gm-ov";
+  o.innerHTML = `<div class="gm-box"><div class="gm-moon">${h < 12 ? "☀️" : "🌤️"}</div><h2>${h < 12 ? "¡Buenos días" : "¡Hola"}${name ? ", " + esc(name) : ""}!</h2>
+    <p class="gm-q">Antes que nada,<br><b>¿cómo dormiste?</b></p>
+    <p class="small muted">Anotarlo te toma menos de 30 segundos y me ayuda a entender tu energía, tu hambre y tu rendimiento de hoy.</p>
+    <button class="btn primary big" data-gm="go">😴 Registrar mi sueño</button><button class="btn ghost block" data-gm="later">Más tarde</button></div>`;
+  document.body.appendChild(o);
+  return new Promise((res) => o.addEventListener("click", (e) => { const b = e.target.closest("[data-gm]"); if (!b) return; o.remove();
+    if (b.dataset.gm === "go") { S.date = today; go("sueno"); res(true); } else { res(false); } }));
+}
 // Al entrar un día nuevo: 1) pide los pasos de ayer si faltan  2) muestra cómo te fue ayer
 async function askYesterdaySteps() {
   if (S.preview) return; // el coach mirando la app de un cliente
