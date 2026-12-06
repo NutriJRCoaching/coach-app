@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.84.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.85.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -936,3 +936,6 @@ PENDIENTE:
 
 ## v1.84.0 (5-dic) — "¡Buenos días! ¿Cómo dormiste?"
 - `askSleep()` (client.js): la primera vez que el cliente abre el inicio en el día, entre las 6:00 y las 15:00, si no ha registrado el sueño de hoy (y tiene el módulo de sueño, ya hizo el onboarding y ya partió en la app): pantalla casi completa (`.gm-ov`) con "¡Buenos días, <nombre>!" (o "¡Hola" desde las 12), "Antes que nada, ¿cómo dormiste?", botón "😴 Registrar mi sueño" (lleva a Sueño de hoy) y "Más tarde". Una vez al día (`gmsleep:<cid>:<fecha>`). Va antes de los pasos/resumen de ayer: con "Más tarde" sigue con eso; si va a registrar, eso sale al volver al inicio.
+
+## v1.85.0 (5-dic) — Editar un entrenamiento ya terminado
+- En el resumen de la sesión (cliente, no en la vista previa del coach): botón "✏️ Editar entrenamiento" (`sessEdit`, train.js). Reabre la misma sesión en la pantalla de registro (`EDIT` = id) sin cambiar su fecha ni su estado "fin": cabecera con "Editando · <fecha>" y "Guardar cambios" (`editDone`) en vez del reloj y "Terminar"; la flecha atrás también guarda. Al guardar: `editedAt`, vuelve al resumen; si la sesión no tenía encuesta (ej. se cerró sola por batería) lleva a la encuesta. Coach: badge "✏️ Editado <fecha>" en la tarjeta de la sesión (Entrenamiento).
