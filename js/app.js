@@ -179,7 +179,11 @@ function markOpen(cid) {
   const k = "openAt:" + cid, last = +(LS.get(k) || 0);
   if (Date.now() - last < 3 * 60 * 1000) return;
   LS.set(k, String(Date.now()));
-  db.set(`clients/${cid}/settings/presence`, { at: Date.now(), ver: CONFIG.appVersion, ua: /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Otro" });
+  const pr = { at: Date.now(), ver: CONFIG.appVersion, ua: /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Otro" };
+  // v1.87.0: primer día que abre la app (se guarda una sola vez; el coach lo usa como su primer día en la app si así lo marcó)
+  const fk = "firstOpen:" + cid;
+  if (!LS.get(fk)) { LS.set(fk, ymd()); db.get(`clients/${cid}/settings/presence`).then((p) => { if (p?.first) LS.set(fk, p.first); else db.set(`clients/${cid}/settings/presence`, { first: ymd() }); }).catch(() => {}); }
+  db.set(`clients/${cid}/settings/presence`, pr);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && openCid && S.role === "client") markOpen(openCid); });
 

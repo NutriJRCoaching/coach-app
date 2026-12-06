@@ -91,7 +91,9 @@ export function foodCheck(f) {
 // ---------- Semana de entrenamiento: qué toca y en qué estado está
 // schedule: { "1": routineId, "2": routineId, ... } (0=domingo)
 // Fecha desde la que el cliente usa la app (puede ser después del inicio de la semana 1, ej. semana dom–sáb y parte el lunes)
-export const appStart = (c) => [c?.startDate || "", c?.appFrom || ""].sort().pop() || "";
+// v1.87.0 (Joaquín): con `appFromFirstOpen`, el primer día en la app es el día en que entra por primera vez (firstOpen);
+// mientras no entre, nada de antes cuenta como "no llenado" (se toma como que aún no parte).
+export const appStart = (c) => [c?.startDate || "", c?.appFrom || "", c?.appFromFirstOpen ? c.firstOpen || "9999-12-31" : ""].sort().pop() || "";
 // Rotación (ej. Fullbody A/B sin días fijos): c.rotation = { on, order:[rid…], perWeek, days:[dow sugeridos], minRest }
 export const isRotation = (c) => !!(c?.rotation?.on && (c.rotation.order || []).length);
 export function nextInRotation(c, sessions) {

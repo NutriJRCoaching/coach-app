@@ -27,6 +27,11 @@ export async function loadCtx(c) {
     getDays(addDays(today, -28), today, c.id).catch(() => ({})),
     db.get(`clients/${c.id}/settings/prize90`).catch(() => null)
   ]);
+  // v1.87.0: cuando por fin entra, ese día queda como su primer día en la app (appFrom) y se apaga la espera
+  if (c.appFromFirstOpen && presence?.first) {
+    const first = presence.first; Object.assign(c, { appFrom: first > (c.startDate || "") ? first : c.appFrom || null, firstOpen: first, appFromFirstOpen: null });
+    db.set("clients/" + c.id, { appFrom: c.appFrom, firstOpen: first, appFromFirstOpen: null }).catch(() => {});
+  }
   return { routines, sessions, days, checkins, feedbacks, fbreplies, access, onb, presence, sretros, pains, days28, prize };
 }
 
@@ -91,6 +96,7 @@ export function alertsFor(c, x) {
   // v1.78.0: premio de la racha (90 días seguidos registrando = evaluación antropométrica gratis)
   for (const w of (x.prize?.wins || []).filter((w) => !w.done)) add("y", `🎁 Llegó a ${w.n} días de racha el ${fmtDate(w.date)}: coordina su evaluación antropométrica gratis`);
   if (!c.startDate) add("y", "Falta la fecha de inicio (define sus semanas)");
+  else if (c.appFromFirstOpen && !c.firstOpen) add("i", "Aún no entra a la app: su primer día en la app será el día que entre");
   else if (appStart(c) > today) add("i", `${c.appFrom > c.startDate ? "Empieza a usar la app" : "Empieza"} el ${fmtDate(appStart(c))}`);
   const miss = [["sex", "sexo"], ["birth", "fecha de nacimiento"], ["height", "estatura"]].filter(([k]) => !c[k]).map(([, l]) => l);
   if (miss.length) add("y", "Faltan datos: " + miss.join(", "));
