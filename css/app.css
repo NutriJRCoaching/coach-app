@@ -1144,3 +1144,8 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .slot.libre { opacity: .55; } .badge.libre { background: var(--surf2); color: var(--muted); }
 /* v1.88 · reemplazos en la biblioteca */
 .subsl { display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow: auto; } .subsl .subi { padding: 6px 8px; background: var(--surf2); border-radius: 8px; }
+/* v1.89 · colores por grupo muscular en la biblioteca */
+.libt tr.mgh td { background: color-mix(in srgb, var(--mc) 18%, var(--surf)); color: var(--mc); font-weight: 800; border-top: 2px solid var(--mc); }
+.libt .mdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--mc); margin-right: 8px; vertical-align: middle; }
+.libt tr.libmr td:first-child { box-shadow: inset 4px 0 0 var(--mc); }
+.libt tr.libmr select { border-color: color-mix(in srgb, var(--mc) 60%, var(--line)); }

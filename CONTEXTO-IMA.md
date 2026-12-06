@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 6-dic-2026, versión **1.88.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 6-dic-2026, versión **1.89.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -966,3 +966,6 @@ PENDIENTE:
 - Plan cargado en `plans["Recomposición corporal"].menus` (y `menus` general): 3 opciones que calzan 100 % con la pauta de Joaquín — **Día de Entrenamiento** (1ª comida = desayuno pre entreno alto en CHO y bajo en grasa con fruta; 2ª = almuerzo post entreno, la más completa), **Día de Descanso** (`noTime`, CHO y grasas más repartidos) y **Día con legumbres** (`leg`, garbanzos/lentejas con atún). 5 tiempos + comida libre "Durante el día · néctar" (`free`) con 5,5 porciones de azúcar = ≈ 570 ml de néctar al día, siempre mitad néctar / mitad agua.
 - Criterios de Joaquín para este plan: sin huevo, sin embutidos, queso chanco/mantecoso como lácteo alto en grasa, colaciones = yogur + fruta, el azúcar del día es el néctar, cocinar lo mínimo (pollo del día anterior, garbanzos en tarro, puré instantáneo).
 - Ojo (sin resolver, decide Joaquín): la pauta normal da 2760 kcal · C 364 · L 80 · P 146 vs metas 2534 · 328 · 80 · 125 (+226 kcal); la pauta con legumbres no tiene los 3 lácteos bajos en grasa de la normal (2553 kcal, calza con las metas). Respaldo del plan anterior (vacío) en localStorage del navegador integrado: `ima-bk-martin-plan-0612`.
+
+## v1.89.0 (6-dic) — Colores por grupo muscular en la biblioteca
+- `MUSCLE_COLORS` (data.js). En Biblioteca → Base de ejercicios cada grupo tiene su encabezado en su color (fondo suave, línea y punto) y cada fila una franja de ese color a la izquierda; el selector de grupo toma el borde del color. Ojo: la clase de la fila es `libmr` (la clase `mgr` ya existía para otra grilla y desarmaba la tabla).
