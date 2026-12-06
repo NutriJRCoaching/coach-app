@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.88.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 6-dic-2026, versión **1.88.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -956,3 +956,13 @@ PENDIENTE:
 - Datos (6-dic, desde el Chrome de Joaquín): respaldo en `library/exercises_backup_2026-12-06`. A los 114 ejercicios se les asignó grupo muscular (no tenían) y la lista quedó ordenada por grupo (orden de `MUSCLES`) y nombre. **Tempo no es un ejercicio aparte** (Joaquín): "Pantorrilla Tempo 330 Prensa TG" → "Pantorrilla Prensa TG", "…Tempo 330 Parado" → "Pantorrilla Parado", "Pantorrilla Prensa Horizontal Tempo 330" se unió a "Pantorrilla Prensa Horizontal" y la de Gabriel → "Pantorrilla"; en esas rutinas (René, Cristóbal, Gabriel) quedó `tempo: "3-3-0"`. Se agregaron a la biblioteca los 5 ejercicios de Gabriel que no estaban y se enlazó `libId` en 85 ejercicios de rutinas que no lo tenían. Los nombres los corrige Joaquín a mano (aún hay repetidos con otro nombre).
 - Biblioteca (coach.js): columna "Reemplazos" → hoja con todos los ejercicios del mismo grupo muscular para marcar cuáles sirven (`subs` = [ids] en el ítem; opción "marcar también al revés", activada por defecto). Renombrar un ejercicio en la biblioteca corrige el nombre en las rutinas de todos los clientes (`libRename`, por `libId` o nombre anterior). Cambiar el grupo refresca la tabla.
 - Cliente (train.js `sosOptions`): "Reemplazo SOS" muestra solo los reemplazos de la biblioteca (`subs` del ejercicio, por `libId` —ahora la sesión copia `libId`— o por nombre) más los de su rutina (`alts`), con "Última vez" si ya lo usó. Se quitaron "Otro ejercicio" (texto libre) y "Reemplazos que ya usaste". Sin opciones: aviso de que el coach aún no dejó reemplazos.
+
+## v1.88.1 (6-dic) — Puré instantáneo y néctar Andina en la base de intercambio
+- `js/intercambio.js`: + "Puré de papas instantáneo (polvo)" (Cereales, 40 g de polvo = 1 porción; ½ caja chica de 93 g) y "Néctar Andina del Valle damasco" (Azúcar, 104 ml = 1 porción = ½ vaso). La etiqueta del néctar (Jumbo): 20 kcal · 4,8 g CHO · 4,7 g azúcares por 100 ml (lleva azúcar + sucralosa: NO es "sin azúcar añadida"). El "Néctar promedio" de la base asume el doble (50 ml = 1 porción).
+- Para registrar, el puré Maggi ya está en `offchile.js` (8445291263673: 340 kcal · C 75 · L 1,1 · P 7,6 por 100 g de polvo).
+
+## Martín Contreras (6-dic, datos, sin versión) — plan de alimentación cargado
+- Ficha `clients/mx9q6vd0rdya` (Coaching 1-1, parte el lun 7-dic, check-in lunes, etapa "Recomposición corporal" S1–6). Las notas de la reunión de ingreso (3-dic) y el formulario están en `notes` de la ficha (Datos y objetivos); preferencias alimentarias en su hoja de Google "Preferencias Alimentarias MC".
+- Plan cargado en `plans["Recomposición corporal"].menus` (y `menus` general): 3 opciones que calzan 100 % con la pauta de Joaquín — **Día de Entrenamiento** (1ª comida = desayuno pre entreno alto en CHO y bajo en grasa con fruta; 2ª = almuerzo post entreno, la más completa), **Día de Descanso** (`noTime`, CHO y grasas más repartidos) y **Día con legumbres** (`leg`, garbanzos/lentejas con atún). 5 tiempos + comida libre "Durante el día · néctar" (`free`) con 5,5 porciones de azúcar = ≈ 570 ml de néctar al día, siempre mitad néctar / mitad agua.
+- Criterios de Joaquín para este plan: sin huevo, sin embutidos, queso chanco/mantecoso como lácteo alto en grasa, colaciones = yogur + fruta, el azúcar del día es el néctar, cocinar lo mínimo (pollo del día anterior, garbanzos en tarro, puré instantáneo).
+- Ojo (sin resolver, decide Joaquín): la pauta normal da 2760 kcal · C 364 · L 80 · P 146 vs metas 2534 · 328 · 80 · 125 (+226 kcal); la pauta con legumbres no tiene los 3 lácteos bajos en grasa de la normal (2553 kcal, calza con las metas). Respaldo del plan anterior (vacío) en localStorage del navegador integrado: `ima-bk-martin-plan-0612`.
