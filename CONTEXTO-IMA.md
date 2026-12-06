@@ -939,3 +939,8 @@ PENDIENTE:
 
 ## v1.85.0 (5-dic) — Editar un entrenamiento ya terminado
 - En el resumen de la sesión (cliente, no en la vista previa del coach): botón "✏️ Editar entrenamiento" (`sessEdit`, train.js). Reabre la misma sesión en la pantalla de registro (`EDIT` = id) sin cambiar su fecha ni su estado "fin": cabecera con "Editando · <fecha>" y "Guardar cambios" (`editDone`) en vez del reloj y "Terminar"; la flecha atrás también guarda. Al guardar: `editedAt`, vuelve al resumen; si la sesión no tenía encuesta (ej. se cerró sola por batería) lleva a la encuesta. Coach: badge "✏️ Editado <fecha>" en la tarjeta de la sesión (Entrenamiento).
+
+## 5-dic (datos, sin versión nueva) — Gabriel: plan de 4 días desde la semana 3
+- Cargado desde el panel (Chrome de Joaquín): rutinas nuevas `tren-inferior-a` (lun), `tren-superior-a` (mié), `tren-inferior-b` (vie), `tren-superior-b` (sáb), con las series/reps/RIR de su planilla (1-0 = 1ª serie RIR 1, 2ª RIR 0; Prensa del día 1 = 1 serie 6-8 RIR 2 con nota "RIR 2–1"; Pantorrilla con nota "Tempo 3-3-0"; Leg Curl Sentado del día 3 = 3 series 8, 6, 6). Enlazadas a la biblioteca cuando calzaba el ejercicio (Curl con mancuerna sentado, Curl predicador barra Z, Press militar peso libre y Pull ups asistidas quedaron sin enlace).
+- Fullbody A/B renombradas "Fullbody A (SOS)" / "Fullbody B (SOS)" (orden 5 y 6) con nota "solo si esta semana puedes entrenar 2 o 3 días". Se apagó la rotación (`rotation.on:false`), `schedule` = {1,3,5,6} y la semana S02 quedó congelada con `weekSched.S02` = Fullbody A lun / B mié.
+- Ojo: una sesión SOS hecha en un día fijo no marca ese día como hecho (weekPlan cuenta por rutina; solo en semanas especiales cuenta por fecha).
