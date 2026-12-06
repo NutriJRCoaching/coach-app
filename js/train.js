@@ -172,14 +172,15 @@ const timeSince = (t) => { const s = Math.floor((Date.now() - t) / 1000); return
 
 export async function sessionView(id) {
   const s = await loadSession(id); if (!s) return `${head("Sesión", "entreno")}<p class="pad muted">No se encontró la sesión.</p>`;
-  if (s.status === "fin") { go("resumen/" + id); return ""; }
+  if (s.status === "fin" && EDIT !== id) { go("resumen/" + id); return ""; }
+  const editing = s.status === "fin";
   document.getElementById("app")?.classList.add("in-session");
   const i = Math.min(S.exIdx || 0, s.exercises.length - 1), ex = s.exercises[i];
   const exNote = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {};
   if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
   const lims = limitsFor(S.client, ex.name, S.lib);
   const hasTips = ex.video || ex.notes || ex.alts?.length || exNote.text || exNote.photos?.length;
-  return `<header class="ch sess"><a href="#entreno" class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row"><span class="clock" id="clock">${timeSince(s.startedAt)}</span>${helpBtn("sesion")}<button class="btn tiny primary" data-a="finishAsk">Terminar</button></span></header>
+  return `<header class="ch sess"><a href="${editing ? "#resumen/" + s.id : "#entreno"}" ${editing ? 'data-a="editDone"' : ""} class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row">${editing ? `<span class="badge y">Editando · ${fmtDate(s.date)}</span>` : `<span class="clock" id="clock">${timeSince(s.startedAt)}</span>`}${helpBtn("sesion")}${editing ? `<button class="btn tiny primary" data-a="editDone">Guardar cambios</button>` : `<button class="btn tiny primary" data-a="finishAsk">Terminar</button>`}</span></header>
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   ${i === 0 ? lastOrderCard(S.allSess || [], s) : ""}
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
@@ -444,6 +445,15 @@ act("sessDiscard", async () => {
   await db.del(`${P()}/sessions/${S.session.id}`); S.session = null; S.rest = null; closeSheet();
   document.getElementById("app")?.classList.remove("in-session"); toast("Sesión descartada"); go("entreno");
 });
+// v1.85.0 (Joaquín): editar un entrenamiento ya terminado (se quedó sin batería, se cerró solo, anotó mal un peso o reps).
+// Reabre la misma sesión sin cambiar su fecha ni su estado; al guardar queda marcada como editada (editedAt) y vuelve al resumen.
+let EDIT = null;
+act("sessEdit", () => { if (!S.session) return; EDIT = S.session.id; S.exIdx = 0; go("sesion/" + EDIT); });
+act("editDone", () => {
+  const s = S.session; if (!s) return; s.editedAt = Date.now(); save(); EDIT = null; S.rest = null;
+  document.getElementById("app")?.classList.remove("in-session"); toast("Cambios guardados ✓");
+  go(!s.survey || !Object.keys(s.survey).length ? "encuesta/" + s.id : "resumen/" + s.id);
+});
 act("finishOk", () => { closeSheet(); S.session.endedAt = Date.now(); save(); S.rest = null; document.getElementById("app")?.classList.remove("in-session"); go("encuesta/" + S.session.id); });
 
 // ---------- Temporizador de descanso (se inicia a mano)
@@ -585,7 +595,7 @@ export async function summaryView(id) {
   ${nComp ? `<div class="card progcard"><b>${nUp} de ${nComp} ejercicio${nComp > 1 ? "s" : ""} con progreso</b><small class="muted">${[SP.part.length && `${SP.part.length} ejercicio${SP.part.length > 1 ? "s" : ""} con progreso en una serie`, SP.mix.length && `${SP.mix.length} mixto${SP.mix.length > 1 ? "s" : ""} (técnica peor en una serie)`, SP.same.length && `${SP.same.length} se mantuvo${SP.same.length > 1 ? "ron" : ""}`, SP.down.length && `${SP.down.length} bajó${SP.down.length > 1 ? "ron" : ""}`, SP.bad.length && `${SP.bad.length} con técnica peor`].filter(Boolean).join(" · ")}${SP.part.length || SP.mix.length || SP.same.length || SP.down.length || SP.bad.length ? "<br>" : ""}Comparado con la última vez que hiciste cada ejercicio. Un ejercicio progresa si mejora la primera serie (más peso, más reps o las mismas reps con más en reserva) sin empeorar la técnica.</small></div>` : ""}
   ${has("train_audio") ? `<div class="card audiofb"><div class="card-t">🎙️ Retroalimentación por audio</div><p class="muted small">Cuéntale a tu coach cómo te sentiste, qué costó, molestias, lo que quieras. Al terminar se abre WhatsApp para mandárselo (y queda guardado en su panel).</p>
     ${audio?.data ? `<audio controls data-mid="saud-${s.id}" src="${mediaUrl("saud-" + s.id, audio.data)}"></audio><button class="btn primary big" data-a="audioShare">Enviar audio por WhatsApp</button><button class="btn ghost block" data-a="audioRec">Grabar de nuevo</button>` : `<button class="btn primary big" data-a="audioRec" id="recB">● Grabar audio</button>`}</div>` : ""}
-  <div class="pad-x"><button class="btn primary big" data-a="shareImg">Compartir con tu coach</button><a class="btn block" href="#entreno">Volver</a><button class="btn ghost block red" data-a="sessDelete">Eliminar este entrenamiento</button>
+  <div class="pad-x"><button class="btn primary big" data-a="shareImg">Compartir con tu coach</button><a class="btn block" href="#entreno">Volver</a>${S.preview ? "" : `<button class="btn block" data-a="sessEdit">✏️ Editar entrenamiento</button>`}<button class="btn ghost block red" data-a="sessDelete">Eliminar este entrenamiento</button>
   <p class="muted small center">Se abre el menú para compartir: elige WhatsApp y el chat de tu coach. Después de la primera vez, su chat aparece arriba como acceso directo.</p></div>`;
 }
 // Borrar una sesión ya terminada (ej. una de prueba): se elimina con su audio y el día vuelve a quedar pendiente
