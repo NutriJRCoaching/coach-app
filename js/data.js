@@ -178,8 +178,27 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const status = s ? "hecho" : d === today ? "hoy" : d < today ? "atrasado" : "proximo";
     return { date: d, rid, name: r?.name || "Rutina", status, session: s };
   });
+  // v1.86.0 (Joaquín): rutinas SOS (nombre con "SOS" o r.sos) — p. ej. un fullbody para semanas en que solo puede entrenar 2 o 3 días.
+  // Una sesión SOS cuenta como entrenado: ocupa un día de la semana (el mismo día; si no, el primero pendiente antes; si no, el primero pendiente).
+  // Si la semana usó SOS, la meta deja de ser todos los días: es 2, o lo que haya hecho si fueron más (máx. los días del plan).
+  // Los días que ya no hacen falta quedan "libre" (no se cuentan como atrasados).
+  const isSOS = (s) => { const r = routines.find((x) => x.id === s.routineId); return !!(r?.sos || /\bsos\b/i.test(r?.name || s.routineName || "")); };
+  let nSos = 0;
+  for (const s of done.filter((x) => !used.has(x.id) && isSOS(x)).sort((a, b) => (a.date || "").localeCompare(b.date || ""))) {
+    const free = slots.filter((x) => !x.rest && x.status !== "hecho"); if (!free.length) break;
+    const slot = free.find((x) => x.date === s.date) || [...free].reverse().find((x) => x.date < s.date) || free[0];
+    Object.assign(slot, { status: "hecho", session: s, sos: true, name: s.routineName || "Rutina SOS" }); used.add(s.id); nSos++;
+  }
   const planned = slots.filter((s) => !s.rest);
-  return { week: w, slots, planned, total: planned.length, doneCount: planned.filter((s) => s.status === "hecho").length, special };
+  let total = planned.length; const doneN = planned.filter((s) => s.status === "hecho").length;
+  if (nSos) {
+    total = Math.min(planned.length, Math.max(2, doneN));
+    let need = total - doneN; const pend = planned.filter((s) => s.status !== "hecho");
+    // se mantienen pendientes los que todavía se pueden hacer (hoy/próximos) y, si faltan, los atrasados más recientes
+    const keep = new Set([...pend.filter((s) => s.status !== "atrasado"), ...pend.filter((s) => s.status === "atrasado").reverse()].slice(0, need));
+    for (const s of pend) if (!keep.has(s)) s.status = "libre";
+  }
+  return { week: w, slots, planned, total, doneCount: doneN, special, sos: nSos };
 }
 
 // Sesión de la semana anterior (misma rutina) para comparar

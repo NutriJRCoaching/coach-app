@@ -15,7 +15,7 @@ import { orderNote, lastOrderCard, orderHtml, PRE_MEAL, PRE_FOOD, PRE_WATER } fr
 
 const P = () => "clients/" + S.cid;
 const head = (t, back, right = "") => `<header class="ch">${back ? `<a href="#${back}" class="icon-btn">${I.back}</a>` : "<span></span>"}<h2>${esc(t)}</h2><span class="right">${right}</span></header>`;
-const STATUS = { hecho: "Hecho", hoy: "Hoy", atrasado: "Atrasado", proximo: "Próximo" };
+const STATUS = { hecho: "Hecho", hoy: "Hoy", atrasado: "Atrasado", proximo: "Próximo", libre: "No hace falta (SOS)" };
 const TECH = { "": "–", peor: "↓", igual: "=", mejor: "↑" };
 const TECH_NEXT = { "": "igual", igual: "mejor", mejor: "peor", peor: "" };
 const TECH_L = { "": "Técnica", peor: "↓ Peor", igual: "= Igual", mejor: "↑ Mejor" };
@@ -55,7 +55,7 @@ export async function trainView() {
   ${plan.rotation ? rotCard(plan, today) : ""}
   <div class="slots">${plan.slots.map((s) => s.rest
     ? `<div class="slot rest ${s.date === today ? "today" : ""}">${day(s.date)}<span class="rest-t">${s.date === today ? "Hoy · " : ""}Descanso${s.freeToday ? " <small>(puedes entrenar si quieres)</small>" : ""}</span>${s.freeToday && plan.next ? `<button class="btn tiny" data-a="startRoutine" data-r="${plan.next.rid}">Empezar</button>` : ""}</div>`
-    : `<div class="slot ${s.status}">${day(s.date)}<span class="grow"><b>${esc(s.name)}</b>${s.status !== "hecho" && modded.has(s.rid) ? '<span class="badge r adj">Ajustada</span>' : ""}<span class="badge ${s.status}${s.rot && s.status === "proximo" ? " sugd" : ""}">${s.extra && s.status !== "hecho" ? "Opcional" : s.rot && s.status === "proximo" ? (s.sug ? "Sugerido" : "Para completar") : STATUS[s.status]}</span></span>
+    : `<div class="slot ${s.status}">${day(s.date)}<span class="grow"><b>${esc(s.name)}</b>${s.sos ? ' <span class="badge b">SOS</span>' : ""}${s.status !== "hecho" && modded.has(s.rid) ? '<span class="badge r adj">Ajustada</span>' : ""}<span class="badge ${s.status}${s.rot && s.status === "proximo" ? " sugd" : ""}">${s.extra && s.status !== "hecho" ? "Opcional" : s.rot && s.status === "proximo" ? (s.sug ? "Sugerido" : "Para completar") : STATUS[s.status]}</span></span>
       ${s.status === "hecho" ? `<a class="btn tiny" href="#resumen/${s.session.id}">Ver</a>` : `<span class="row gap"><button class="btn tiny ghost" data-a="viewRoutine" data-r="${s.rid}">Ver</button><button class="btn tiny ${s.status === "hoy" || s.status === "atrasado" ? "primary" : ""}" data-a="startRoutine" data-r="${s.rid}">Empezar</button></span>`}</div>`).join("")}</div>
   ${has("train_self")
     ? `<div class="card"><div class="card-t">Mis rutinas</div><p class="muted small">Tu asesoría es de nutrición: tú diseñas tus rutinas. Crea tus ejercicios, elige qué días toca cada rutina y registra tus pesos aquí.</p>

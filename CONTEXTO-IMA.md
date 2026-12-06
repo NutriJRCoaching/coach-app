@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.85.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.86.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -944,3 +944,7 @@ PENDIENTE:
 - Cargado desde el panel (Chrome de Joaquín): rutinas nuevas `tren-inferior-a` (lun), `tren-superior-a` (mié), `tren-inferior-b` (vie), `tren-superior-b` (sáb), con las series/reps/RIR de su planilla (1-0 = 1ª serie RIR 1, 2ª RIR 0; Prensa del día 1 = 1 serie 6-8 RIR 2 con nota "RIR 2–1"; Pantorrilla con nota "Tempo 3-3-0"; Leg Curl Sentado del día 3 = 3 series 8, 6, 6). Enlazadas a la biblioteca cuando calzaba el ejercicio (Curl con mancuerna sentado, Curl predicador barra Z, Press militar peso libre y Pull ups asistidas quedaron sin enlace).
 - Fullbody A/B renombradas "Fullbody A (SOS)" / "Fullbody B (SOS)" (orden 5 y 6) con nota "solo si esta semana puedes entrenar 2 o 3 días". Se apagó la rotación (`rotation.on:false`), `schedule` = {1,3,5,6} y la semana S02 quedó congelada con `weekSched.S02` = Fullbody A lun / B mié.
 - Ojo: una sesión SOS hecha en un día fijo no marca ese día como hecho (weekPlan cuenta por rutina; solo en semanas especiales cuenta por fecha).
+
+## v1.86.0 (5-dic) — Las rutinas SOS cuentan como entrenado
+- `weekPlan` (data.js): una rutina es SOS si su nombre dice "SOS" (o `r.sos`). Una sesión SOS terminada ocupa un día del calendario de esa semana (el mismo día; si no, el último pendiente anterior; si no, el primero pendiente) y queda "hecho" con su nombre y badge "SOS". Si la semana usó SOS, la meta pasa a ser 2 (o lo hecho, si fueron 3+, máx. los días del plan); los días que ya no hacen falta quedan `libre` ("No hace falta (SOS)", atenuados, no cuentan como atrasados pero se pueden hacer). Vale para todos los clientes con rutinas SOS (hoy Gabriel y Vicente).
+- Datos (5-dic): las 4 rutinas nuevas de Gabriel quedaron todas en 10 / 8 reps, RIR 1 (Prensa del día 1 y Pull ups con 1 serie de 10; Leg Curl Sentado del día 3 con 3 series 10/8/8); se quitó la nota "RIR 2–1".
