@@ -1792,9 +1792,10 @@ async function library() {
   return `<h1>Biblioteca</h1>${obCard}${payCard}${svcTable}
   <div class="card"><div class="row between"><div class="card-t">Base de ejercicios (${ex.length}) · ${ex.filter((e) => e.video).length} con video · ${ex.filter((e) => e.tips).length} con tips</div><button class="btn tiny" data-a="libGuess">Asignar grupo muscular automáticamente</button></div>
   <p class="muted small">Al escribir un ejercicio en una rutina se completan solos su video, sus tips y sus reemplazos. Las variantes (agarre en V, recto, sentado…) pueden copiar los tips de la principal.</p>
-  <div class="scroll-x"><table class="tbl libt"><tr><th>Ejercicio</th><th>Grupo muscular</th><th>Video</th><th>Tips</th><th>Link del video</th><th>Tips de ejecución (uno por línea)</th><th></th></tr>
-  ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g); return items.length ? `<tr class="svg"><td colspan="7">${g || "Sin grupo"} (${items.length})</td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name"></td>
+  <div class="scroll-x"><table class="tbl libt"><tr><th>Ejercicio</th><th>Grupo muscular</th><th>Reemplazos</th><th>Video</th><th>Tips</th><th>Link del video</th><th>Tips de ejecución (uno por línea)</th><th></th></tr>
+  ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g); return items.length ? `<tr class="svg"><td colspan="8">${g || "Sin grupo"} (${items.length})</td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name"></td>
     <td><select data-a-change="libEx" data-k="${k}" data-f="group"><option value="">—</option>${MUSCLES.map((m) => `<option ${e.group === m ? "selected" : ""}>${m}</option>`).join("")}</select></td>
+    <td>${(() => { const n = (e.subs || []).filter((id) => ex.some((x) => x.id === id)).length; return `<button class="btn tiny ${n ? "" : "ghost"}" data-a="libSubs" data-id="${e.id}">${n ? `${n} reemplazo${n > 1 ? "s" : ""}` : "Elegir"}</button>`; })()}</td>
     <td class="center">${e.video ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td><td class="center">${e.tips ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td>
     <td><input value="${esc(e.video || "")}" data-a-change="libEx" data-k="${k}" data-f="video"></td><td><textarea rows="1" data-a-change="libEx" data-k="${k}" data-f="tips">${esc(e.tips || "")}</textarea></td><td><button class="icon-btn" data-a="libExDel" data-k="${k}">✕</button></td></tr>`).join("") : ""; }).join("")}</table></div>
   <button class="btn" data-a="libExAdd">＋ Ejercicio</button></div>
@@ -1810,11 +1811,40 @@ act("svcReset", async () => { if (!(await confirmBox("¿Volver a los valores de 
 act("paySet", async (el) => { await db.set("library/payment", { [el.dataset.k]: el.value.trim(), at: Date.now() }); PAYD = null; toast("Guardado"); });
 act("obSave", async () => { await db.set("library/onboarding", { videoUrl: $("#obV").value.trim(), text: $("#obT").value.trim(), manualUrl: $("#obM").value.trim(), at: Date.now() }, false); toast("Bienvenida guardada ✓"); });
 const libSave = async (doc, items) => { await db.set("library/" + doc, { items }, false); };
+// v1.88.0 (Joaquín): reemplazos por ejercicio. Al tocar "Elegir" salen todos los ejercicios del mismo grupo muscular y él marca cuáles sirven
+// de reemplazo (lib item `subs` = [ids]). Es lo único que el cliente puede elegir en "Reemplazo SOS" (ya no escribe nombres).
+let LIBR = false;
+act("libSubs", async (el) => {
+  const items = (await db.get("library/exercises"))?.items || [], e = items.find((x) => x.id === el.dataset.id); if (!e) return;
+  const same = items.filter((x) => x.id !== e.id && (x.group || "") === (e.group || "")).sort((a, b) => a.name.localeCompare(b.name, "es")), on = new Set(e.subs || []);
+  sheet(`Reemplazos de ${e.name}`, `<p class="muted small">${e.group ? `Ejercicios de <b>${esc(e.group)}</b>.` : "Este ejercicio no tiene grupo muscular: asígnale uno para ver sus posibles reemplazos."} Marca los que tus clientes pueden usar si <b>${esc(e.name)}</b> está ocupado o no está disponible.</p>
+    <label class="chk"><input type="checkbox" id="subsBoth" checked> Marcar también al revés (si A reemplaza a B, B reemplaza a A)</label>
+    <div class="subsl mt">${same.map((x) => `<label class="chk subi"><input type="checkbox" ${on.has(x.id) ? "checked" : ""} data-a-change="libSubT" data-id="${e.id}" data-s="${x.id}"> ${esc(x.name || "(sin nombre)")}${(x.subs || []).includes(e.id) && !on.has(x.id) ? ' <small class="muted">· lo tiene a él como reemplazo</small>' : ""}</label>`).join("") || '<p class="muted small">No hay otros ejercicios en este grupo.</p>'}</div>
+    <button class="btn primary block mt" data-a="closeSheet">Listo</button>`, { onClose: () => { if (LIBR) { LIBR = false; refresh(); } } });
+});
+act("libSubT", async (el) => {
+  const items = (await db.get("library/exercises"))?.items || [], a = items.find((x) => x.id === el.dataset.id), b = items.find((x) => x.id === el.dataset.s); if (!a || !b) return;
+  const set = (x, id, v) => { const S0 = new Set(x.subs || []); v ? S0.add(id) : S0.delete(id); x.subs = [...S0]; };
+  set(a, b.id, el.checked); if ($("#subsBoth")?.checked) set(b, a.id, el.checked);
+  await libSave("exercises", items); LIBR = true; toast("Guardado");
+});
+// Renombrar en la biblioteca corrige el nombre en las rutinas de todos los clientes (por libId o por el nombre anterior)
+async function libRename(e, old) {
+  const nk = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!old || nk(old) === nk(e.name)) return 0; let n = 0;
+  for (const c of await db.list("clients")) for (const r of await db.list(`clients/${c.id}/routines`).catch(() => [])) {
+    let ch = false; for (const x of r.exercises || []) { if (x.libId === e.id || nk(x.name) === nk(old)) { x.name = e.name; x.libId = e.id; ch = true; n++; } for (const a of x.alts || []) if (nk(a.name) === nk(old)) { a.name = e.name; ch = true; } }
+    if (ch) await db.set(`clients/${c.id}/routines/${r.id}`, { exercises: r.exercises });
+  }
+  return n;
+}
 act("libEx", async (el) => {
-  const items = (await db.get("library/exercises"))?.items || [], e = items[+el.dataset.k], f = el.dataset.f;
+  const items = (await db.get("library/exercises"))?.items || [], e = items[+el.dataset.k], f = el.dataset.f, old = e?.name;
   if (f === "alts") e.alts = el.value.split(";").map((x) => x.trim()).filter(Boolean).map((x) => { const [name, video] = x.split("|").map((y) => y.trim()); return { name, video: video || "" }; });
-  else e[f] = f === "inc" ? num(el.value) : el.value;
-  await libSave("exercises", items); toast("Guardado");
+  else e[f] = f === "inc" ? num(el.value) : f === "name" ? el.value.trim() : el.value;
+  await libSave("exercises", items);
+  if (f === "name") { const n = await libRename(e, old); toast(n ? `Guardado · corregido en ${n} ejercicio(s) de las rutinas` : "Guardado"); } else toast("Guardado");
+  if (f === "group") refresh();
 });
 act("libGuess", async () => { const items = (await db.get("library/exercises"))?.items || []; let n = 0; items.forEach((e) => { if (!e.group) { const g = guessMuscle(e.name); if (g) { e.group = g; n++; } } }); await libSave("exercises", items); toast(`${n} ejercicios con grupo asignado (revísalos)`); refresh(); });
 act("libExAdd", async () => { const items = (await db.get("library/exercises"))?.items || []; items.push({ id: uid(), name: "", group: "", video: "", alts: [] }); await libSave("exercises", items); refresh(); });
