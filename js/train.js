@@ -179,7 +179,7 @@ export async function sessionView(id) {
   const exNote = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {};
   if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
   const lims = limitsFor(S.client, ex.name, S.lib);
-  const hasTips = ex.video || ex.notes || ex.alts?.length || exNote.text || exNote.photos?.length;
+  const hasTips = ex.video || ex.notes || sosOptions(ex).length || exNote.text || exNote.photos?.length;
   return `<header class="ch sess"><a href="${editing ? "#resumen/" + s.id : "#entreno"}" ${editing ? 'data-a="editDone"' : ""} class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row">${editing ? `<span class="badge y">Editando · ${fmtDate(s.date)}</span>` : `<span class="clock" id="clock">${timeSince(s.startedAt)}</span>`}${helpBtn("sesion")}${editing ? `<button class="btn tiny primary" data-a="editDone">Guardar cambios</button>` : `<button class="btn tiny primary" data-a="finishAsk">Terminar</button>`}</span></header>
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   ${i === 0 ? lastOrderCard(S.allSess || [], s) : ""}
@@ -350,8 +350,8 @@ act("tips", async () => {
   ${e ? `<div class="video"><iframe src="${e}" allowfullscreen></iframe></div>` : ex.video ? `<a class="btn primary block" target="_blank" href="${esc(ex.video)}">${I.play} Ver video</a>` : `<p class="muted small">Tu coach aún no carga el video de este ejercicio.</p>`}`}
   <div class="card-t mt">Tips de ejecución</div>
   ${tips.length ? `<ul class="tiplist">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="muted small">${has("train_self") ? "Aún no anotas tips para este ejercicio: agrégalos editando tu rutina." : "Tu coach aún no carga los tips de este ejercicio."}</p>`}
-  ${ex.alts?.length ? `<div class="card-t mt">${I.swap}Reemplazos SOS</div><p class="muted small">Si la máquina está ocupada o no está disponible (mismo patrón de movimiento):</p>
-  ${ex.alts.map((a, k) => `<div class="li row between"><b>${esc(a.name)}</b><span class="row gap">${a.video ? `<a class="btn tiny" target="_blank" href="${esc(a.video)}">Video</a>` : ""}<button class="btn tiny primary" data-a="useAlt" data-k="${k}">Usar</button></span></div>`).join("")}` : ""}`);
+  ${(SOSL = sosOptions(ex)).length ? `<div class="card-t mt">${I.swap}Reemplazos SOS</div><p class="muted small">Si la máquina está ocupada o no está disponible:</p>
+  ${SOSL.map((a, k) => `<div class="li row between"><b>${esc(a.name)}</b><span class="row gap">${a.video ? `<a class="btn tiny" target="_blank" href="${esc(a.video)}">Video</a>` : ""}<button class="btn tiny primary" data-a="useAlt" data-k="${k}">Usar</button></span></div>`).join("")}` : ""}`);
 });
 // ---------- Reemplazo SOS: la rutina no cambia; solo hoy se hace otro ejercicio en su lugar.
 // La próxima vez vuelve el original con SU última vez; el reemplazo guarda su propia historia (por nombre).
@@ -362,16 +362,24 @@ function sosUsed(ex) {
   return [...seen.values()];
 }
 act("exTrend", () => { const ex = cur(); sheet("Progreso · " + ex.name, exTrendHtml(exTrend(S.allSess || [], S.session.routineId, ex.replaced ? "" : ex.exId, ex.name), ex.name)); });
+// v1.88.0 (Joaquín): el cliente solo elige entre los reemplazos que dejó el coach: los marcados en la biblioteca para ese ejercicio
+// (lib item `subs`) + los de su rutina (ex.alts). Ya no se escribe un nombre libre (se perdía después).
+const nkS = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+function sosOptions(ex) {
+  const lib = S.lib || [], orig = ex.replaced ? ex.replacedFrom : ex.name;
+  const it = lib.find((l) => ex.libId && l.id === ex.libId) || lib.find((l) => nkS(l.name) === nkS(orig));
+  const L = [...(it?.subs || []).map((id) => lib.find((l) => l.id === id)).filter(Boolean).map((l) => ({ name: l.name, video: l.video || "", tips: l.tips || "" })), ...(ex.alts || [])];
+  const seen = new Set(); return L.filter((a) => a.name && nkS(a.name) !== nkS(orig) && !seen.has(nkS(a.name)) && seen.add(nkS(a.name)));
+}
 act("sosOpen", () => {
-  const ex = cur(), used = sosUsed(ex).filter((u) => !(ex.alts || []).some((a) => a.name.toLowerCase() === u.name.toLowerCase()));
+  const ex = cur(), opts = sosOptions(ex); SOSL = opts;
   const line = (name, extra, attrs) => `<div class="li row between"><span><b>${esc(name)}</b>${extra ? `<br><small class="muted">${extra}</small>` : ""}</span><button class="btn tiny primary" ${attrs}>${ex.replaced && ex.name === name ? "Usando" : "Usar"}</button></div>`;
   sheet("Reemplazo SOS", `<p class="muted small">Solo para hoy, si <b>${esc(ex.replaced ? ex.replacedFrom : ex.name)}</b> está ocupado o no está disponible. Tu rutina no cambia: la próxima vez vuelve el original con lo que hiciste la última vez que lo hiciste.</p>
   ${ex.replaced ? `<button class="btn block mt" data-a="sosBack">↩ Volver a ${esc(ex.replacedFrom)}</button>` : ""}
-  ${(() => { const L = (n) => limitsFor(S.client, n, S.lib || []); const ok = (ex.alts || []).map((a, k) => ({ a, k, l: L(a.name) })).filter((o) => !o.l.some((l) => l.mode === "evitar"));
-    return ok.length ? `<div class="card-t mt">Reemplazos de tu coach</div>${ok.map(({ a, k, l }) => line(a.name, [a.video ? `<a target="_blank" href="${esc(a.video)}">Ver video</a>` : "", l.length ? "🩹 Con precaución" : ""].filter(Boolean).join(" · "), `data-a="useAlt" data-k="${k}"`)).join("")}` : ""; })()}
-  ${used.length ? `<div class="card-t mt">Reemplazos que ya usaste</div>${used.filter((u) => !limitsFor(S.client, u.name, S.lib || []).some((l) => l.mode === "evitar")).map((u) => line(u.name, "Última vez: " + fmtDate(u.date), `data-a="useAltName" data-n="${esc(u.name)}"`)).join("")}` : ""}
-  <div class="card-t mt">Otro ejercicio</div><div class="row gap"><input id="sosN" placeholder="Ej: Curl con apoyo en tríceps"><button class="btn primary" data-a="useAltFree">Usar</button></div>
-  <p class="muted small">Elige uno del mismo patrón de movimiento. Tu coach verá que lo reemplazaste.</p>`);
+  ${(() => { const L = (n) => limitsFor(S.client, n, S.lib || []), last = new Map(sosUsed(ex).map((u) => [nkS(u.name), u.date])); const ok = opts.map((a, k) => ({ a, k, l: L(a.name) })).filter((o) => !o.l.some((l) => l.mode === "evitar"));
+    return ok.length ? `<div class="card-t mt">Elige uno de estos</div>${ok.map(({ a, k, l }) => line(a.name, [last.has(nkS(a.name)) ? "Última vez: " + fmtDate(last.get(nkS(a.name))) : "", a.video ? `<a target="_blank" href="${esc(a.video)}">Ver video</a>` : "", l.length ? "🩹 Con precaución" : ""].filter(Boolean).join(" · "), `data-a="useAlt" data-k="${k}"`)).join("")}`
+      : `<p class="note mt">Tu coach todavía no dejó reemplazos para este ejercicio. Si no puedes hacerlo hoy, avísale por WhatsApp y déjalo sin anotar.</p>`; })()}
+  <p class="muted small">Tu coach verá que lo reemplazaste.</p>`);
 });
 function doReplace(a) {
   const ex = cur();
@@ -381,9 +389,9 @@ function doReplace(a) {
 }
 act("exCoachVid", () => { const v = cur().weekVideo; if (!v?.url) return; const e = embedUrl(v.url);
   sheet(v.name || "Video de Joacoach", e ? `<div class="video"><iframe src="${e}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>` : `<a class="btn primary block" target="_blank" href="${esc(v.url)}">Abrir video</a>`); });
-act("useAlt", (el) => doReplace(cur().alts[+el.dataset.k]));
+let SOSL = [];
+act("useAlt", (el) => { const a = SOSL[+el.dataset.k]; if (a) doReplace(a); });
 act("useAltName", (el) => doReplace({ name: el.dataset.n }));
-act("useAltFree", () => { const n = $("#sosN").value.trim(); if (!n) return toast("Escribe el nombre del ejercicio"); doReplace({ name: n }); });
 // v1.69: "Este ejercicio me molestó" → le llega al coach (campana y Entrenamiento → Lesiones y limitaciones)
 act("painOpen", () => {
   const ex = cur();

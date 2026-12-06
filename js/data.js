@@ -393,7 +393,7 @@ export function newSession(client, routine0, date = ymd(), sessions = null) {
       // v1.68: el kg sugerido es de una semana (routine.wWeek); si es de otra semana no se muestra
       const sides = e.uni ?? isUniName(e.name), tg = (e.sets || []).map((x) => (staleW && x.w != null ? (({ w, ...o }) => o)(x) : x));
       return {
-        exId: e.id, name: e.name, ...(e.alt ? { alt: true } : {}), video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
+        exId: e.id, name: e.name, ...(e.libId ? { libId: e.libId } : {}), ...(e.alt ? { alt: true } : {}), video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
         target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), chg: mx[e.id] || [], sides, pair: !!e.pair,
         sets: sides ? splitSides(tg.map(blankSet), blankSet) : tg.map(blankSet), tech: ""
       };

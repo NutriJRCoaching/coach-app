@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.87.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.88.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -951,3 +951,8 @@ PENDIENTE:
 
 ## v1.87.0 (5-dic) — Primer día en la app = el día que entra por primera vez
 - Cliente con `appFromFirstOpen: true` (hoy Gabriel, puesto a mano): `appStart` = `firstOpen` y, mientras no entre, "9999-12-31" (nada cuenta como no llenado; el panel muestra "Aún no entra a la app: su primer día en la app será el día que entre"). Al abrir la app, `markOpen` (app.js) guarda una sola vez `settings/presence.first` (y LS `firstOpen:<cid>`); la app del cliente usa ese día al tiro. Cuando el coach carga sus avisos (`loadCtx`, alerts.js), pasa `presence.first` a `appFrom`/`firstOpen` del cliente y apaga `appFromFirstOpen`. Las semanas siguen numeradas desde `startDate`.
+
+## v1.88.0 (6-dic) — Biblioteca ordenada por grupo muscular y reemplazos elegidos por el coach
+- Datos (6-dic, desde el Chrome de Joaquín): respaldo en `library/exercises_backup_2026-12-06`. A los 114 ejercicios se les asignó grupo muscular (no tenían) y la lista quedó ordenada por grupo (orden de `MUSCLES`) y nombre. **Tempo no es un ejercicio aparte** (Joaquín): "Pantorrilla Tempo 330 Prensa TG" → "Pantorrilla Prensa TG", "…Tempo 330 Parado" → "Pantorrilla Parado", "Pantorrilla Prensa Horizontal Tempo 330" se unió a "Pantorrilla Prensa Horizontal" y la de Gabriel → "Pantorrilla"; en esas rutinas (René, Cristóbal, Gabriel) quedó `tempo: "3-3-0"`. Se agregaron a la biblioteca los 5 ejercicios de Gabriel que no estaban y se enlazó `libId` en 85 ejercicios de rutinas que no lo tenían. Los nombres los corrige Joaquín a mano (aún hay repetidos con otro nombre).
+- Biblioteca (coach.js): columna "Reemplazos" → hoja con todos los ejercicios del mismo grupo muscular para marcar cuáles sirven (`subs` = [ids] en el ítem; opción "marcar también al revés", activada por defecto). Renombrar un ejercicio en la biblioteca corrige el nombre en las rutinas de todos los clientes (`libRename`, por `libId` o nombre anterior). Cambiar el grupo refresca la tabla.
+- Cliente (train.js `sosOptions`): "Reemplazo SOS" muestra solo los reemplazos de la biblioteca (`subs` del ejercicio, por `libId` —ahora la sesión copia `libId`— o por nombre) más los de su rutina (`alts`), con "Última vez" si ya lo usó. Se quitaron "Otro ejercicio" (texto libre) y "Reemplazos que ya usaste". Sin opciones: aviso de que el coach aún no dejó reemplazos.

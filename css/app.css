@@ -1142,3 +1142,5 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .gm-moon { font-size: 64px; line-height: 1; } .gm-box h2 { margin: 4px 0 0; font-size: 26px; } .gm-q { font-size: 22px; line-height: 1.3; margin: 6px 0; } .gm-box .btn.big { margin-top: 10px; }
 @keyframes gmIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .slot.libre { opacity: .55; } .badge.libre { background: var(--surf2); color: var(--muted); }
+/* v1.88 · reemplazos en la biblioteca */
+.subsl { display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow: auto; } .subsl .subi { padding: 6px 8px; background: var(--surf2); border-radius: 8px; }
