@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 6-dic-2026, versión **1.89.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 6-dic-2026, versión **1.89.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -969,3 +969,9 @@ PENDIENTE:
 
 ## v1.89.0 (6-dic) — Colores por grupo muscular en la biblioteca
 - `MUSCLE_COLORS` (data.js). En Biblioteca → Base de ejercicios cada grupo tiene su encabezado en su color (fondo suave, línea y punto) y cada fila una franja de ese color a la izquierda; el selector de grupo toma el borde del color. Ojo: la clase de la fila es `libmr` (la clase `mgr` ya existía para otra grilla y desarmaba la tabla).
+
+## v1.89.1 (6-dic) — Metas de la etapa como UNA fórmula a la vista (pedido de Joaquín: "son muchos números y no está claro")
+- Plan alimentación → "Metas de <etapa>" (`targetsCard`, `tgState`, acción `meTg` en menus.js) reemplaza las tarjetas balanceadas + la calculadora + el aviso `pautaWarn`. Son 5 pasos en fila: **1 Mantención** (kcal; por defecto `c.kcalMaint`, se puede cambiar solo para la etapa → `calc.maint`) → **2 % de la etapa** ↔ **kcal** (se sincronizan; `calc.pct`) → **3 Proteína** g/kg ↔ g → **4 Grasa** g/kg ↔ g → **5 Carbohidratos = lo que queda** ((kcal − P×4 − G×9) ÷ 4, solo lectura). Cada fila muestra su cuenta. Lo escrito ES la meta (`targets`, se guarda solo). Se quitaron el "compensador", "Usar el cálculo" y "Usar los macros de la pauta".
+- Debajo: tabla **Metas vs pauta día normal / pauta día con legumbres** (verde/rojo con la diferencia; kcal ±5 %, macros ±10 %) y un solo aviso: "La pauta no calza: ajusta las porciones de la pauta. Las metas no cambian". Regla de Joaquín: **la pauta se ajusta a las metas, no al revés.**
+- Planes viejos sin `calc.pct`: el % se deduce de metas ÷ mantención (ej. Martín 2534 / 2670 = −5,1 %).
+- Datos (6-dic): Martín — sus metas de Recomposición quedan 2534 kcal · P 125 · G 80 · C 328 (las que calculó Joaquín). Su pauta normal tenía 3 lácteos bajos en grasa de más (2760 kcal); se quitaron (igual que su pauta con legumbres) → 2550 kcal · C 334 · G 80 · P 125, calza. En las opciones se sacaron la leche descremada (licuado / café) y el yogur descremado de las colaciones (queda 1 yogur + fruta).

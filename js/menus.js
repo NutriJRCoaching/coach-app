@@ -253,68 +253,66 @@ const pMac = (p) => { const t = { kcal: 0, cho: 0, fat: 0, prot: 0 }; for (const
 const mealTot = (m) => totals({ meals: [m] }).t;
 const macTxt = (t) => `${r0(t.kcal)} kcal · C ${r0(t.cho)} · L ${r0(t.fat)} · P ${r0(t.prot)}`;
 const fmtN = (v) => (v == null || v === "" ? "" : String(Math.round(+v * 100) / 100));
-// Pauta: se crea aquí mismo (día normal y día con legumbres) y se compara con las metas del cliente
-// ¿La pauta (con el ajuste de la etapa, si tiene) calza con las metas vigentes? kcal ±5 %, macros ±10 %
-// ¿La pauta calza con las metas de esta etapa? kcal ±5 %, macros ±10 %
-function pautaWarn() {
-  const T = MW.targets, m = pautaMac(MW.pauta, pautaExtras(MW.menus)), L = [["kcal", "kcal", 0.05], ["cho", "CHO", 0.1], ["fat", "lípidos", 0.1], ["prot", "proteína", 0.1]];
-  if (!Object.values(MW.pauta).some((v) => +v) || !+T.kcal) return "";
-  const off = L.filter(([k, , t]) => +T[k] && Math.abs(m[k] / T[k] - 1) > t);
-  if (!off.length) return `<div class="note okn">✓ La pauta calza con las metas de <b>${esc(MW.phase)}</b>.</div>`;
-  return `<div class="note warnn">⚠ <b>Ajusta la pauta para calzar con las metas de ${esc(MW.phase)}:</b> ${off.map(([k, l]) => { const d = Math.round(m[k] - T[k]); return `${l} ${r0(m[k])} vs ${r0(T[k])} (${d > 0 ? "+" : ""}${d})`; }).join(" · ")}.</div>`;
-}
-// Metas de la etapa: calculadora propia (mantención × (1 + %), proteína y grasa por kilo, CHO completa) o los macros de la pauta
-function calcRes(c) {
-  const k = MW.calc, kg = c.lastKg, m = +k.maint || +c.kcalMaint || null, pct = k.pct !== "" && k.pct != null ? +k.pct : c.pctOf(MW.phase);
-  const pk = +k.protKg || +c.protKg || 2, fk = +k.fatKg || +c.fatKg || 0.8;
-  if (!m) return { miss: "la mantención (calcúlala en Etapas o escríbela aquí)", pct, pk, fk };
-  const kcal = Math.round(m * (1 + pct / 100)); if (!kg) return { kcal, miss: "un peso registrado", pct, pk, fk };
-  const prot = Math.round(pk * kg), fat = Math.round(fk * kg); return { kcal, prot, fat, cho: Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4)), pct, pk, fk, m };
+// Metas de la etapa = UNA fórmula a la vista (pedido de Joaquín, 6-dic): mantención → % de la etapa → kcal;
+// proteína y grasa por kilo; los carbohidratos son lo que queda. Lo que se escribe aquí ES la meta del cliente (se guarda solo).
+// Debajo, la pauta se compara con estas metas (la pauta se ajusta a las metas, no al revés).
+const KF = { cho: 4, fat: 9, prot: 4 };
+const r2 = (v) => Math.round(v * 100) / 100;
+const fmt = (v, d = 0) => (v == null || v === "" || isNaN(v) ? "" : (d ? Math.round(v * 10 ** d) / 10 ** d : Math.round(v)).toLocaleString("es-CL"));
+const tgKg = () => S._coachClient?.lastKg || +MW.calc.kg || null;
+const choRest = (kcal, prot, fat) => (kcal && prot != null && fat != null ? Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4)) : null);
+function tgState(c) {
+  const T = MW.targets, k = MW.calc, kg = tgKg(), maint = +k.maint || +c.kcalMaint || null;
+  const pct0 = k.pct != null && k.pct !== "" ? +k.pct : c.pctOf(MW.phase);
+  const kcal = +T.kcal || (maint ? Math.round(maint * (1 + pct0 / 100)) : null);
+  const pct = k.pct != null && k.pct !== "" ? +k.pct : maint && kcal ? r1((kcal / maint - 1) * 100) : pct0;
+  const prot = +T.prot || (kg ? Math.round((+k.protKg || +c.protKg || 2) * kg) : null);
+  const fat = +T.fat || (kg ? Math.round((+k.fatKg || +c.fatKg || 0.8) * kg) : null);
+  let cho = choRest(kcal, prot, fat); if (+T.cho && cho != null && Math.abs(T.cho - cho) <= 2) cho = +T.cho;
+  return { maint, pct, kcal, prot, fat, cho, kg };
 }
 function targetsCard(c) {
-  const R = calcRes(c), T = MW.targets, k = MW.calc, pm = pautaMac(MW.pauta, pautaExtras(MW.menus)), col = phaseColor(MW.phase);
-  return `<div class="card tg-card" style="--pc:${col}"><div class="row between"><div><div class="card-t">Metas de ${esc(MW.phase)}</div><span class="muted small">Lo que la app le muestra al cliente las semanas de esta etapa.</span></div>
-    </div>${tgBalance(c, T, pm)}
-    <div class="tg-calc"><span class="muted small">Calculadora:</span>
-      <label>Mantención<input type="number" value="${k.maint ?? ""}" placeholder="${c.kcalMaint || ""}" data-a-change="meCalc" data-k="maint"></label>
-      <label>% vs mant.<input type="number" value="${k.pct ?? ""}" placeholder="${c.pctOf(MW.phase)}" data-a-change="meCalc" data-k="pct"></label>
-      <label>Proteína g/kg<input type="number" step="0.1" value="${k.protKg ?? ""}" placeholder="${c.protKg ?? 2}" data-a-change="meCalc" data-k="protKg"></label>
-      <label>Grasa g/kg<input type="number" step="0.1" value="${k.fatKg ?? ""}" placeholder="${c.fatKg ?? 0.8}" data-a-change="meCalc" data-k="fatKg"></label>
-      <span class="small">${k.kg ? `<span class="muted">metas puestas con ${String(k.kg).replace(".", ",")} kg · </span>` : ""}${c.lastKg ? `${r1(c.lastKg)} kg hoy →` : ""} ${R.miss ? `<span class="muted">Falta ${esc(R.miss)}.</span>` : `<b>${R.kcal} kcal · C ${R.cho} · L ${R.fat} · P ${R.prot}</b>`}</span>
-      ${R.miss ? "" : `<button class="btn small" data-a="meTgCalc">Usar el cálculo</button>`}<button class="btn small ghost" data-a="meTgPauta" title="Las metas quedan iguales a lo que aporta la pauta">Usar los macros de la pauta (${r0(pm.kcal)} kcal)</button></div></div>`;
+  const s = tgState(c), col = phaseColor(MW.phase), kg = s.kg, kgT = kg ? fmt(kg, 1) + " kg" : "su peso";
+  const inp = (k, v, w = 80, step = "1") => `<input class="tgf-i" style="width:${w}px" type="number" step="${step}" value="${v ?? ""}" placeholder="–" data-a-change="meTg" data-k="${k}">`;
+  const pk = kg && s.prot ? r2(s.prot / kg) : "", fk = kg && s.fat ? r2(s.fat / kg) : "";
+  const ok = s.kcal && s.prot != null && s.fat != null;
+  // Pauta vs metas (día normal y día con legumbres)
+  const en = pautaExtras(MW.menus), el = MW.menus.some((m) => m.leg) ? pautaExtras(MW.menus, true) : en;
+  const rows = [["Pauta día normal", MW.pauta, en], ["Pauta día con legumbres", MW.pautaLeg, el]].filter(([, p]) => Object.values(p || {}).some((v) => +v));
+  const TT = { kcal: s.kcal, cho: s.cho, fat: s.fat, prot: s.prot }, KS = [["kcal", 0.05], ["cho", 0.1], ["fat", 0.1], ["prot", 0.1]];
+  let allOk = true;
+  const cell = (m, k, tol) => { if (!+TT[k]) return `<td>${fmt(m[k])}</td>`; const d = Math.round(m[k] - TT[k]), bad = Math.abs(m[k] / TT[k] - 1) > tol; if (bad) allOk = false; return `<td class="${bad ? "r" : "g"}">${fmt(m[k])} <small>${d ? (d > 0 ? "+" : "") + d : "✓"}</small></td>`; };
+  const tbl = rows.length && ok ? `<table class="tgv"><tr><th></th><th>Kcal</th><th>Carbohidratos</th><th>Grasa</th><th>Proteína</th></tr>
+      <tr class="tgv-m"><td>Metas</td><td>${fmt(TT.kcal)}</td><td>${fmt(TT.cho)} g</td><td>${fmt(TT.fat)} g</td><td>${fmt(TT.prot)} g</td></tr>
+      ${rows.map(([l, p, ex]) => { const m = pautaMac(p, ex); return `<tr><td>${l}</td>${KS.map(([k, t]) => cell(m, k, t)).join("")}</tr>`; }).join("")}</table>
+    <div class="note ${allOk ? "okn" : "warnn"}">${allOk ? "✓ La pauta calza con las metas." : "⚠ La pauta no calza con las metas: ajusta las porciones de la pauta (abajo) hasta que no quede nada en rojo. Las metas no cambian."}</div>` : "";
+  return `<div class="card tg-card" style="--pc:${col}"><div class="card-t">Metas de ${esc(MW.phase)}</div>
+    <span class="muted small">Así se calculan. Lo que quede aquí es la meta que ve el cliente (se guarda solo).</span>
+    <div class="tgf">
+      <div class="tgf-row"><span class="tgf-n">1</span><b>Mantención</b><span>${inp("maint", s.maint, 90)} kcal</span><small class="muted">viene de Etapas → cálculo de requerimientos (aquí la puedes cambiar solo para esta etapa)</small></div>
+      <div class="tgf-row"><span class="tgf-n">2</span><b>${esc(MW.phase)}</b><span>${inp("pct", s.pct, 70, "0.1")} % → ${inp("kcal", s.kcal, 90)} kcal</span><small class="muted">${s.maint && s.kcal ? `${fmt(s.maint)} ${s.pct < 0 ? "−" : "+"} ${fmt(Math.abs(s.pct), 1)} % = ${fmt(s.kcal)} kcal` : "escribe la mantención"}</small></div>
+      <div class="tgf-row"><span class="tgf-n">3</span><b>Proteína</b><span>${inp("protKg", pk, 70, "0.05")} g/kg × ${kgT} = ${inp("prot", s.prot, 70)} g</span><small class="muted">${s.prot != null ? `= ${fmt(s.prot * 4)} kcal` : ""}</small></div>
+      <div class="tgf-row"><span class="tgf-n">4</span><b>Grasa</b><span>${inp("fatKg", fk, 70, "0.05")} g/kg × ${kgT} = ${inp("fat", s.fat, 70)} g</span><small class="muted">${s.fat != null ? `= ${fmt(s.fat * 9)} kcal` : ""}</small></div>
+      <div class="tgf-row"><span class="tgf-n">5</span><b>Carbohidratos</b><span>lo que queda: <b class="tgf-res">${s.cho != null ? fmt(s.cho) + " g" : "–"}</b></span><small class="muted">${ok ? `(${fmt(s.kcal)} − ${fmt(s.prot * 4)} − ${fmt(s.fat * 9)}) ÷ 4${kg && s.cho ? ` · ${fmt(s.cho / kg, 2)} g/kg` : ""}` : ""}</small></div>
+    </div>${kg ? "" : `<div class="note">Sin peso del cliente no se pueden calcular los g/kg: escribe los gramos directo.</div>`}${tbl}</div>`;
 }
-// Metas balanceadas: kcal fija; al cambiar un macro (en g o g/kg) el macro "compensador" se ajusta para mantener las kcal.
-// Al cambiar las kcal, se ajusta el compensador. Si cambias el compensador mismo, cambian las kcal.
-const KF = { cho: 4, fat: 9, prot: 4 };
-const tgKg = () => S._coachClient?.lastKg || +MW.calc.kg || null;
-function tgBalance(c, T, pm) {
-  const kg = tgKg(), comp = MW.calc.comp || "fat", kc = +T.kcal || 0;
-  const pctK = (x) => (kc && T[x] ? Math.round((T[x] * KF[x] * 100) / kc) : null);
-  const diff = (x) => { if (!pm || !+T[x]) return ""; const d = Math.round(pm[x] - T[x]), bad = Math.abs(pm[x] / T[x] - 1) > (x === "kcal" ? 0.05 : 0.1); return `<small class="${bad ? "r" : "g"}" title="Lo que aporta la pauta vs la meta">pauta ${r0(pm[x])}${d ? ` (${d > 0 ? "+" : ""}${d})` : " ✓"}</small>`; };
-  const mac = (x, l) => `<div class="tgm ${x === comp ? "comp" : ""}"><b>${l}${x === comp ? ' <span class="badge">se ajusta</span>' : ""}</b>
-    <span class="tgm-in"><input type="number" value="${T[x] ?? ""}" data-a-change="meTgM" data-k="${x}" placeholder="–"><small>g</small></span>
-    <span class="tgm-in"><input type="number" step="0.05" value="${kg && T[x] ? r2(T[x] / kg) : ""}" data-a-change="meTgK" data-k="${x}" placeholder="–" ${kg ? "" : "disabled"}><small>g/kg</small></span>
-    <small class="muted">${pctK(x) != null ? pctK(x) + " % de las kcal" : "&nbsp;"}</small>${diff(x)}</div>`;
-  return `<div class="tg-bal"><div class="tgm kc"><b>Calorías</b><span class="tgm-in"><input type="number" value="${T.kcal ?? ""}" data-a-change="meTgM" data-k="kcal" placeholder="–"><small>kcal</small></span><small class="muted">${kg ? `peso ${r1(kg)} kg` : "sin peso: no hay g/kg"}</small>${diff("kcal")}</div>
-    ${mac("prot", "Proteína")}${mac("fat", "Lípidos")}${mac("cho", "Carbohidratos")}
-    <div class="tg-comp small"><span class="muted">Al cambiar un macro se ajusta:</span><label class="ck"><input type="radio" name="tgcomp" value="fat" ${comp === "fat" ? "checked" : ""} data-a-change="meTgComp">Lípidos</label><label class="ck"><input type="radio" name="tgcomp" value="cho" ${comp === "cho" ? "checked" : ""} data-a-change="meTgComp">Carbohidratos</label></div></div>`;
-}
-const r2 = (v) => Math.round(v * 100) / 100;
-function tgSet(k, v) {
-  const T = MW.targets, comp = MW.calc.comp || "fat", others = ["cho", "fat", "prot"].filter((x) => x !== comp);
-  if (v === "" || v == null || isNaN(v)) delete T[k]; else T[k] = Math.max(0, Math.round(v));
-  const sumK = (list) => list.reduce((a, x) => a + (+T[x] || 0) * KF[x], 0);
-  if (k === comp || !+T.kcal) T.kcal = Math.round(sumK(["cho", "fat", "prot"])); // cambió el compensador (o no hay kcal): cambian las kcal
-  else { // cambió otro macro o las kcal: el compensador absorbe la diferencia
-    const g = Math.round((T.kcal - sumK(others)) / KF[comp]);
-    T[comp] = Math.max(0, g); if (g < 0) T.kcal = Math.round(sumK(["cho", "fat", "prot"]));
-  }
-  const kg = tgKg(); if (S._coachClient?.lastKg) MW.calc.kg = Math.round(S._coachClient.lastKg * 10) / 10; else if (kg) MW.calc.kg = kg;
+act("meTg", (el) => {
+  const c = S._coachClient, k = MW.calc, f = el.dataset.k, v = el.value === "" ? null : num(el.value), s = tgState(c), kg = s.kg;
+  let { maint, pct, kcal, prot, fat } = s;
+  if (f === "maint") { maint = v; if (v) kcal = Math.round(v * (1 + (pct || 0) / 100)); }
+  else if (f === "pct") { pct = v ?? 0; if (maint) kcal = Math.round(maint * (1 + pct / 100)); }
+  else if (f === "kcal") { kcal = v; if (maint && v) pct = r1((v / maint - 1) * 100); }
+  else if (f === "prot") prot = v == null ? null : Math.round(v);
+  else if (f === "fat") fat = v == null ? null : Math.round(v);
+  else if (f === "protKg" && kg && v != null) prot = Math.round(v * kg);
+  else if (f === "fatKg" && kg && v != null) fat = Math.round(v * kg);
+  if (maint) k.maint = maint; else delete k.maint;
+  k.pct = pct ?? 0;
+  if (kg) { k.kg = Math.round(kg * 10) / 10; if (prot) k.protKg = r2(prot / kg); if (fat) k.fatKg = r2(fat / kg); }
+  delete k.comp;
+  MW.targets = Object.fromEntries(Object.entries({ kcal, prot, fat, cho: choRest(kcal, prot, fat) }).filter(([, x]) => x != null));
   redraw();
-}
-act("meTgM", (el) => tgSet(el.dataset.k, el.value === "" ? "" : num(el.value)));
-act("meTgK", (el) => { const kg = tgKg(); if (!kg) return; tgSet(el.dataset.k, el.value === "" ? "" : num(el.value) * kg); });
-act("meTgComp", (el) => { MW.calc.comp = el.value; redraw(); });
+});
 const phaseColor = (p) => ({ "Break de dieta": "#a855f7", "Déficit leve": "#e0484e", "Déficit moderado": "#c3242b", "Déficit agresivo": "#8e1b1f", "Mini cut": "#b0263a", "Mantención": "#7d7d86", "Recomposición corporal": "#3b82f6", "Dieta reversa": "#d6a21e", "Superávit / Volumen": "#22a35a" }[p] || "#888");
 // Pestañas: una por etapa del Timeline (y las que ya tienen plan)
 function phaseStrip(c) {
@@ -354,7 +352,7 @@ function editorHtml(c) {
   <div class="seg scroll optseg">${ms.map((x, k) => `<button class="${k === MW.k ? "on" : ""}" style="--oc:${optColor(k)}" data-a="meOpt" data-k="${k}"><i class="gdot" style="background:${optColor(k)}"></i>${esc(x.name || "Opción " + (k + 1))}${x.leg ? " 🫘" : ""}</button>`).join("")}<button data-a="meAdd">＋ Nueva opción</button></div>
   ${ms.length && !hasLeg ? `<div class="note row between"><span>Falta el <b>día con legumbres</b>: arma una opción propia para ese día (no se le pide al cliente que modifique otra).</span><button class="btn small" data-a="meLegAdd">＋ Día con legumbres</button></div>` : ""}</div>
   ${eggsAsMeat(ms) ? `<div class="note warnn row between"><span>⚠ Hay <b>${eggsAsMeat(ms)} huevo(s) contados como carne magra</b> (11 g de proteína y 2 g de grasa por porción). El huevo tiene su propio grupo: 75 kcal · C 0,5 · L 5 · P 6 por unidad.</span><button class="btn small" data-a="meEggFix">Pasar huevos al grupo Huevo</button></div>` : ""}
-  ${targetsCard(c)}${pautaWarn()}${pautaCard(c)}`;
+  ${targetsCard(c)}${pautaCard(c)}`;
   if (!mn) return head;
   const oc = optColor(MW.k);
   const { t, por } = totals(mn);
@@ -405,9 +403,6 @@ act("meLeg", (el) => { cur().leg = el.checked; redraw(); });
 act("mePhase", (el) => { loadMW(S._coachClient, el.dataset.p); redraw(false); }); // lo de la etapa anterior ya quedó guardado solo
 act("meFrom", (el) => { const P = el.dataset.p ? S._coachClient.plans?.[el.dataset.p] : null; Object.assign(MW, { menus: clone(P?.menus || []), pauta: clone(P?.pauta || {}), pautaLeg: clone(P?.pautaLeg || {}), targets: {}, calc: {}, k: 0 }); if (!P) MW.menus = [newMenu("Opción 1")]; MW.exists = true; redraw(); toast(P ? `Copia del plan de ${el.dataset.p}: ajusta las metas y la pauta` : "Plan vacío creado"); });
 act("meTg", (el) => { if (el.value === "") delete MW.targets[el.dataset.k]; else MW.targets[el.dataset.k] = num(el.value); const kg = S._coachClient?.lastKg; if (kg) MW.calc.kg = Math.round(kg * 10) / 10; redraw(); });
-act("meCalc", (el) => { if (el.value === "") delete MW.calc[el.dataset.k]; else MW.calc[el.dataset.k] = num(el.value); redraw(); });
-act("meTgCalc", () => { const c = S._coachClient, R = calcRes(c); MW.targets = { kcal: R.kcal, cho: R.cho, fat: R.fat, prot: R.prot }; if (c.lastKg) MW.calc.kg = Math.round(c.lastKg * 10) / 10; redraw(); });
-act("meTgPauta", () => { const m = pautaMac(MW.pauta, pautaExtras(MW.menus)), kg = S._coachClient?.lastKg; MW.targets = { kcal: r0(m.kcal), cho: r0(m.cho), fat: r0(m.fat), prot: r0(m.prot) }; if (kg) MW.calc.kg = Math.round(kg * 10) / 10; redraw(); });
 act("mePauta", (el) => { const p = el.dataset.p === "l" ? MW.pautaLeg : MW.pauta; if (el.value === "") delete p[el.dataset.g]; else p[el.dataset.g] = num(el.value); MW.openPauta = true; redraw(); });
 act("mePautaOpen", (el) => { MW.openPauta = !el.parentElement.open; });
 act("mePautaCopy", async () => {

@@ -590,6 +590,16 @@ label.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; col
 .ph-tab.on { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, var(--surf)); box-shadow: 0 0 0 1px var(--pc); }
 .new-plan { border-left: 6px solid var(--pc); } .new-plan .ps-name { font-size: 26px; font-weight: 900; color: var(--pc); }
 .tg-card { border-left: 5px solid var(--pc); }
+.tgf { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.tgf-row { display: grid; grid-template-columns: 26px 130px auto 1fr; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surf2); }
+.tgf-row > span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tgf-n { width: 22px; height: 22px; border-radius: 50%; background: var(--pc); color: #fff; font-weight: 800; font-size: 12px; justify-content: center; }
+.tgf-i { font-weight: 800; text-align: center; margin: 0; }
+.tgf-res { font-size: 16px; }
+.tgv { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+.tgv th, .tgv td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; } .tgv th:first-child, .tgv td:first-child { text-align: left; }
+.tgv .tgv-m td { font-weight: 800; } .tgv td.r { color: var(--r); } .tgv td.g { color: var(--g); } .tgv small { opacity: .8; }
+@media (max-width: 699px) { .tgf-row { grid-template-columns: 26px 1fr; } .tgf-row > small { grid-column: 2; } .tgf-row > span:not(.tgf-n) { grid-column: 2; } }
 .tg-now { display: flex; gap: 8px; } .tg-now label { margin: 0; text-align: center; } .tg-now input { width: 86px; font-weight: 800; font-size: 15px; text-align: center; }
 .tg-calc { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; } .tg-calc label { margin: 0; } .tg-calc input { width: 84px; }
 .blk-t td.vs1 { font-size: 12px; white-space: nowrap; } .blk-t td.vs1 .g { color: var(--g); } .blk-t td.vs1 .r { color: var(--r); } .blk-t th.vs1h { text-align: center; }
