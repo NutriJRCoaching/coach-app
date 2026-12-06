@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.86.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 5-dic-2026, versión **1.87.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -948,3 +948,6 @@ PENDIENTE:
 ## v1.86.0 (5-dic) — Las rutinas SOS cuentan como entrenado
 - `weekPlan` (data.js): una rutina es SOS si su nombre dice "SOS" (o `r.sos`). Una sesión SOS terminada ocupa un día del calendario de esa semana (el mismo día; si no, el último pendiente anterior; si no, el primero pendiente) y queda "hecho" con su nombre y badge "SOS". Si la semana usó SOS, la meta pasa a ser 2 (o lo hecho, si fueron 3+, máx. los días del plan); los días que ya no hacen falta quedan `libre` ("No hace falta (SOS)", atenuados, no cuentan como atrasados pero se pueden hacer). Vale para todos los clientes con rutinas SOS (hoy Gabriel y Vicente).
 - Datos (5-dic): las 4 rutinas nuevas de Gabriel quedaron todas en 10 / 8 reps, RIR 1 (Prensa del día 1 y Pull ups con 1 serie de 10; Leg Curl Sentado del día 3 con 3 series 10/8/8); se quitó la nota "RIR 2–1".
+
+## v1.87.0 (5-dic) — Primer día en la app = el día que entra por primera vez
+- Cliente con `appFromFirstOpen: true` (hoy Gabriel, puesto a mano): `appStart` = `firstOpen` y, mientras no entre, "9999-12-31" (nada cuenta como no llenado; el panel muestra "Aún no entra a la app: su primer día en la app será el día que entre"). Al abrir la app, `markOpen` (app.js) guarda una sola vez `settings/presence.first` (y LS `firstOpen:<cid>`); la app del cliente usa ese día al tiro. Cuando el coach carga sus avisos (`loadCtx`, alerts.js), pasa `presence.first` a `appFrom`/`firstOpen` del cliente y apaga `appFromFirstOpen`. Las semanas siguen numeradas desde `startDate`.

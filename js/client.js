@@ -44,6 +44,7 @@ export async function clientView() {
   // Solo entrenamiento: sus metas salen de su calculadora (settings/calc), que maneja él
   if (S.raw && (S.raw.service || "") === "entrenamiento") S.raw.selfCalc = await db.get(`${P()}/settings/calc`).catch(() => null);
   S.client = applyStage(S.raw || {}, S.date); // objetivos de la etapa vigente
+  if (S.client.appFromFirstOpen && !S.client.firstOpen && !S.preview) S.client.firstOpen = LS.get("firstOpen:" + S.cid) || ymd(); // v1.87.0: hoy es su primer día en la app
   await loadMatrix();
   // Agua automática: 40 ml por kg del último peso (si el coach no fijó una meta a mano)
   if (!S.raw?.water && !(S.client.stage?.water)) { const dd = await getDays(addDays(ymd(), -30), ymd()); const kg = Object.keys(dd).sort().map((k) => weightCorr(dd[k])).filter(Boolean).pop() || S.raw?.weightStart; if (kg) S.client.water = waterAuto(kg); }
