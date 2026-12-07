@@ -90,7 +90,10 @@ const fire = {
     this.app = a.initializeApp(CONFIG.firebase);
     this.db = f.initializeFirestore(this.app, { localCache: f.persistentLocalCache({ tabManager: f.persistentMultipleTabManager() }) });
     // La sesión queda guardada en el celular (IndexedDB y, de respaldo, localStorage)
-    this.auth = au.initializeAuth(this.app, { persistence: [au.indexedDBLocalPersistence, au.browserLocalPersistence] });
+    // v1.90.2: localStorage PRIMERO. En el Android de Joaquín la app "olvidó" la sesión pero sí recordaba su correo (que vive en
+    // localStorage): si IndexedDB no abre a tiempo al iniciar, Firebase pasaba a la siguiente opción vacía y mostraba el login.
+    // Firebase migra sola la sesión que ya estaba guardada en IndexedDB, así que nadie tiene que volver a entrar.
+    this.auth = au.initializeAuth(this.app, { persistence: [au.browserLocalPersistence, au.indexedDBLocalPersistence] });
     try { navigator.storage?.persist?.(); } catch {} // pide al navegador no borrar los datos guardados
   },
   // Lectura rápida y segura:
@@ -179,7 +182,12 @@ const fire = {
       this.user = u;
       // v1.78.1: quien entró antes con "Mantener sesión iniciada" desmarcado tenía la sesión guardada solo mientras la app
       // estuviera abierta (el celular cierra las apps instaladas seguido → pedía correo y clave a cada rato). Se pasa a guardada.
-      if (u) { try { if (localStorage.getItem("keep") === "0") { localStorage.setItem("keep", "1"); this.m.setPersistence(this.auth, this.m.indexedDBLocalPersistence).catch(() => {}); } } catch {} }
+      if (u) { try { if (localStorage.getItem("keep") === "0") { localStorage.setItem("keep", "1"); this.m.setPersistence(this.auth, this.m.browserLocalPersistence).catch(() => {}); } } catch {} }
+      // v1.90.2: diagnóstico. Si la sesión desaparece sin que nadie tocara "Cerrar sesión", se anota (el coach lo guarda en users/{uid}.lostSessions al volver a entrar, ver app.js onUser)
+      try {
+        if (u) localStorage.setItem("authUid", u.uid);
+        else if (localStorage.getItem("authUid")) { localStorage.removeItem("authUid"); localStorage.setItem("lostSess", JSON.stringify({ at: Date.now(), ver: CONFIG.appVersion, standalone: matchMedia("(display-mode: standalone)").matches, ua: navigator.userAgent.slice(0, 160) })); }
+      } catch {}
       cb(u);
     });
   },
@@ -194,7 +202,7 @@ const fire = {
   async reloadUser() { await this.auth.currentUser?.reload(); this.user = this.auth.currentUser; },
   async freshToken() { await this.auth.currentUser?.getIdToken(true); },
   async resetPass(email) { await this.m.sendPasswordResetEmail(this.auth, email); },
-  async signOut() { await this.m.signOut(this.auth); },
+  async signOut() { try { localStorage.removeItem("authUid"); } catch {} await this.m.signOut(this.auth); }, // cierre pedido: no cuenta como sesión perdida
   // Crea la cuenta del cliente sin cerrar la sesión del coach (usa una 2ª instancia)
   async createClientAccount(email, pass, name) {
     const sec = this.m.initializeApp(CONFIG.firebase, "sec-" + Date.now());

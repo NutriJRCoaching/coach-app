@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.90.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.90.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -984,4 +984,10 @@ PENDIENTE:
 
 ## v1.90.1 (7-dic) — Publicar la retro sin subir el video ya no borra la grabación
 - Causa de la pérdida de la retro de René semana 2: tocó "Publicar al cliente" sin "Subir a mi Drive"; `fbSave` publicó sin video y borró la copia guardada (`recPut(null)`). Ahora, si hay grabación de esa semana y el link está vacío, pregunta antes ("Publicar sin video" / Cancelar), y la copia del navegador solo se borra si se publicó CON link. Además desde v1.90.0 el video ya se descarga solo al terminar.
+
+## v1.90.2 (7-dic) — La sesión se volvió a cerrar sola en el Android de Joaquín
+- Pista: la pantalla de login sí tenía su correo recordado (localStorage `lastEmail` intacto), pero la sesión de Firebase no estaba. La sesión vivía primero en IndexedDB; si IndexedDB no abre a tiempo al iniciar la app, Firebase pasa a la siguiente persistencia (vacía) y muestra el login.
+- Cambio (db.js `init`): `initializeAuth` con `[browserLocalPersistence, indexedDBLocalPersistence]` (localStorage primero). Firebase migra sola la sesión existente desde IndexedDB: nadie tiene que volver a entrar. El arreglo de `keep = "0"` ahora pasa a `browserLocalPersistence`.
+- Diagnóstico: `onAuth` guarda LS `authUid`; si llega `null` sin haber tocado "Cerrar sesión" (`signOut` borra `authUid` antes), anota LS `lostSess` {at, ver, standalone, ua}. Al volver a entrar el coach, `onUser` lo guarda en `users/{uid}.lostSessions.{timestamp}` (los clientes no tienen permiso de escribir `users`, así que en ellos queda solo en el celular). Si vuelve a pasar, mirar ese campo en Firestore.
+- Otras causas posibles a descartar con él: cambiar la contraseña ("Olvidé mi contraseña" cierra la sesión en todos los aparatos) o borrar datos/caché de Chrome en el celular.
 
