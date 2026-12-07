@@ -1159,3 +1159,13 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .libt .mdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--mc); margin-right: 8px; vertical-align: middle; }
 .libt tr.libmr td:first-child { box-shadow: inset 4px 0 0 var(--mc); }
 .libt tr.libmr select { border-color: color-mix(in srgb, var(--mc) 60%, var(--line)); }
+/* v1.91.0: Hoy con última conexión y día de check-in; agregar por grupo en la biblioteca; etapas por fecha */
+.cmeta { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; font-size: 12px; flex: none; text-align: right; }
+.hoyc .cmeta { margin: 4px 0 2px; justify-content: flex-start; }
+.cidia { color: var(--muted, #888); } .cidia.on { background: var(--y); color: #111; font-weight: 800; padding: 1px 8px; border-radius: 999px; }
+.citoday { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--y) 16%, var(--surf)); border: 1px solid color-mix(in srgb, var(--y) 45%, var(--line)); }
+.citoday .chip { padding: 4px 11px; }
+.libt tr.mgh .mgadd { color: var(--mc); border-color: color-mix(in srgb, var(--mc) 55%, var(--line)); background: var(--surf); font-weight: 700; }
+.stnew { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; } .stnew label { min-width: 150px; }
+.stdates input[type="date"] { width: 140px; } .stdates .row { margin-bottom: 2px; }
+@media (max-width: 700px) { .ayer .ayerrow { flex-wrap: wrap; } .ayer .cmeta { width: 100%; justify-content: flex-start; margin-left: 0; } }

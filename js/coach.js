@@ -110,8 +110,9 @@ function hoyView(clients, ALL) {
   const hr = new Date().getHours(), hi = hr < 12 ? "Buenos días" : hr < 20 ? "Buenas tardes" : "Buenas noches";
   return `${backupNote()}<div class="row between"><div><h1>${hi}, Joaco</h1><p class="muted">${fmtDate(ymd(), true)} · ${items.length ? `${items.length} cosa${items.length > 1 ? "s" : ""} por resolver${nR ? `, <b class="r">${nR} urgente${nR > 1 ? "s" : ""}</b>` : ""}` : "todo al día ✓"}</p></div>
   ${items.length ? `<button class="btn primary" data-a="hoyGo" data-i="0">Empezar por lo primero →</button>` : ""}</div>
+  ${ciTodayCard(clients)}
   ${(() => { const L = clients.filter((c) => !c.paused && !c.example); return L.length ? `<div class="pvquick"><span class="muted small">👁 Ver como cliente:</span>${L.map((c) => `<button class="chip" data-a="previewClient" data-id="${c.id}">${esc((c.name || "").split(" ")[0])}</button>`).join("")}</div>` : ""; })()}
-  ${items.length ? `<div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row" href="#coach/c/${cid}/resumen">${avatar(c)}<b>${esc(c.name || "")}</b></a><span class="row gap"><small class="muted">${esc(SERVICES[c.service] || "")}</small><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>
+  ${items.length ? `<div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row" href="#coach/c/${cid}/resumen">${avatar(c)}<b>${esc(c.name || "")}</b></a><span class="row gap"><small class="muted">${esc(SERVICES[c.service] || "")}</small><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>${cMeta(c, ALL[cid]?.x)}
     ${xs.map((x) => `<button class="hoyi ${x.c}" data-a="hoyGo" data-i="${items.indexOf(x)}"><span class="dot"></span><span>${esc(x.t)}</span>›</button>`).join("")}</div>`; }).join("")}</div>`
     : `<div class="card center pad"><div class="big">🎉</div><p>No hay nada pendiente. Buen momento para revisar planes o grabar contenido.</p></div>`}
   ${ayerCard(clients, ALL)}
@@ -130,9 +131,19 @@ function ayerCard(clients, ALL) {
       d.steps ? `<span class="${c.steps && d.steps >= c.steps * 0.9 ? "g" : ""}">👟 ${(+d.steps).toLocaleString("es-CL")}</span>` : "",
       sl != null ? `<span class="${sl >= 7 ? "" : "y"}">😴 ${String(Math.round(sl * 10) / 10).replace(".", ",")} h</span>` : "",
       d.weight ? `<span>⚖️ ${String(d.weight).replace(".", ",")} kg</span>` : ""].filter(Boolean);
-    return `<a class="ayerrow" href="#coach/c/${c0.id}/resumen">${avatar(c0)}<b>${esc((c0.name || "").split(" ")[0])}</b><span class="ayerbits">${bits.join("")}</span></a>`;
+    return `<a class="ayerrow" href="#coach/c/${c0.id}/resumen">${avatar(c0)}<b>${esc((c0.name || "").split(" ")[0])}</b><span class="ayerbits">${bits.join("")}</span>${cMeta(c0, x)}</a>`;
   });
-  return rows.length ? `<details class="card-d ayer" open><summary class="card-t">Ayer · ${fmtDate(y, true)}</summary>${rows.join("")}</details>` : "";
+  return rows.length ? `<details class="card-d ayer" open><summary class="card-t">Ayer · ${fmtDate(y, true)} <small class="muted">· a la derecha: última vez que abrió la app y su día de check-in</small></summary>${rows.join("")}</details>` : "";
+}
+// v1.91.0 (Joaquín): en Hoy, la última conexión a la app y el día de check-in de cada cliente; el día se pinta cuando es hoy.
+const ciIsToday = (c) => c.checkinDay != null && c.checkinDay !== "" && +c.checkinDay === new Date().getDay();
+function cMeta(c, x) {
+  const at = x?.presence?.at, ci = c.checkinDay != null && c.checkinDay !== "";
+  return `<span class="cmeta"><span class="lastopen ${lastOpenCls(at)}" title="${at ? `Abrió la app por última vez · ${esc(x.presence.ua || "")} · v${esc(x.presence.ver || "?")}` : "Aún no hay registro de cuándo abrió la app"}">📱 ${at ? lastOpenTxt(at) : "—"}</span>${ci ? `<span class="cidia ${ciIsToday(c) ? "on" : ""}" title="Día de check-in">${ciIsToday(c) ? "📋 Check-in HOY" : `📋 ${checkinDayTxt(c)}`}</span>` : ""}</span>`;
+}
+function ciTodayCard(clients) {
+  const L = clients.filter((c) => !c.paused && !c.example && ciIsToday(c));
+  return L.length ? `<div class="citoday">📋 <b>Hoy es día de check-in de:</b> ${L.map((c) => `<a class="chip" href="#coach/c/${c.id}/checkins">${esc((c.name || "").split(" ")[0])}</a>`).join("")}</div>` : "";
 }
 act("hoyGo", (el) => { const { clients, ALL } = S.coachAlerts || {}; const items = hoyItems(clients || [], ALL || {}); const i = +el.dataset.i; if (!items[i]) return; HOYQ = { items, i }; location.hash = `#coach/c/${items[i].cid}/${items[i].tab}`; });
 act("hoyNext", () => { if (!HOYQ) return; const cur = HOYQ.items[HOYQ.i]; let j = HOYQ.i + 1; while (j < HOYQ.items.length && HOYQ.items[j].cid === cur.cid && HOYQ.items[j].tab === cur.tab) j++; if (j >= HOYQ.items.length) { HOYQ = null; toast("¡Listo! No quedan pendientes en la lista 🎉"); location.hash = "#coach"; return; } HOYQ.i = j; const n = HOYQ.items[j]; location.hash = `#coach/c/${n.cid}/${n.tab}`; });
@@ -167,7 +178,7 @@ async function overview(clients, ALL) {
   ${rows.map(({ c, x, A, w, plan, foodDays, wDays, lastCi, lv }) => `<tr><td><span class="lv ${lv}"></span></td><td><a href="#coach/c/${c.id}/resumen" class="row">${avatar(c)}<b>${esc(c.name)}</b></a>${c.example ? ' <span class="badge">ejemplo</span>' : ""}<br><small class="muted">${x.access?.ok ? "✓ con acceso" : c.email ? "sin acceso aún" : "sin correo"}</small>${x.access?.ok ? `<br><small class="lastopen ${lastOpenCls(x.presence?.at)}" title="${x.presence ? `Última vez que abrió la app · ${esc(x.presence.ua || "")} · v${esc(x.presence.ver || "?")}` : "Se registra desde la versión 1.43 de la app"}">${x.presence?.at ? "📱 " + lastOpenTxt(x.presence.at) : "📱 aún sin registro"}</small>` : ""}</td>
     <td>${c.service ? esc(SERVICES[c.service]) : '<span class="badge r">Definir</span>'}${c.modalidad ? `<br><small class="muted">${esc(c.modalidad)}</small>` : ""}</td>
     <td>${w ? `${w.n}<br><small style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</small>` : "—"}</td>
-    <td>${checkinDayTxt(c)}${c.checkinForm ? '<br><small class="muted">formulario</small>' : ""}${lastCi ? `<br><small class="muted">últ. sem. ${+lastCi.id.slice(1)}</small>` : ""}</td>
+    <td>${ciIsToday(c) ? `<span class="cidia on">${checkinDayTxt(c)} · hoy</span>` : checkinDayTxt(c)}${c.checkinForm ? '<br><small class="muted">formulario</small>' : ""}${lastCi ? `<br><small class="muted">últ. sem. ${+lastCi.id.slice(1)}</small>` : ""}</td>
     <td>${active({ x, c }) && plan && plan.total ? `${(() => { const t = trainSoFar(plan, today); return `<span class="pill ${t.done >= t.due ? "g" : t.due - t.done >= 2 ? "r" : "y"}" title="Hechos / los que le correspondían hasta hoy (de ${t.total} en la semana)">${t.done}/${t.due}</span><br><small class="muted">de ${t.total}</small>`; })()}` : "—"}</td>
     <td>${active({ x, c }) && c.service !== "entrenamiento" ? (foodDays.n ? `<span class="pill ${ratioCls(foodDays.k, foodDays.n)}" title="Días con comida registrada / días que van de su semana">${foodDays.k}/${foodDays.n}</span>` : '<span class="muted small">recién parte</span>') : "—"}</td><td>${active({ x, c }) ? (wDays.n ? `<span class="pill ${ratioCls(wDays.k, wDays.n)}" title="Días con peso / días que van de su semana">${wDays.k}/${wDays.n}</span>` : '<span class="muted small">recién parte</span>') : "—"}</td>
     <td class="ovchips">${pendDrop(A, c.id)}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">Aún no tienes clientes. Crea uno con “＋ Nuevo cliente” o usa “Importar clientes”.</td></tr>`}</table>`;
@@ -1796,12 +1807,12 @@ async function library() {
   <div class="card"><div class="row between"><div class="card-t">Base de ejercicios (${ex.length}) · ${ex.filter((e) => e.video).length} con video · ${ex.filter((e) => e.tips).length} con tips</div><button class="btn tiny" data-a="libGuess">Asignar grupo muscular automáticamente</button></div>
   <p class="muted small">Al escribir un ejercicio en una rutina se completan solos su video, sus tips y sus reemplazos. Las variantes (agarre en V, recto, sentado…) pueden copiar los tips de la principal.</p>
   <div class="scroll-x"><table class="tbl libt"><tr><th>Ejercicio</th><th>Grupo muscular</th><th>Reemplazos</th><th>Video</th><th>Tips</th><th>Link del video</th><th>Tips de ejecución (uno por línea)</th><th></th></tr>
-  ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g); return items.length ? `<tr class="svg mgh" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td colspan="8"><span class="mdot"></span>${g || "Sin grupo"} (${items.length})</td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr class="libmr" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name"></td>
+  ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g); return items.length || g ? `<tr class="svg mgh" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td colspan="8"><span class="row between"><span><span class="mdot"></span>${g || "Sin grupo"} (${items.length})</span>${g ? `<button class="btn tiny mgadd" data-a="libExAdd" data-g="${esc(g)}">＋ Agregar a ${esc(g)}</button>` : ""}</span></td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr class="libmr" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name"></td>
     <td><select data-a-change="libEx" data-k="${k}" data-f="group"><option value="">—</option>${MUSCLES.map((m) => `<option ${e.group === m ? "selected" : ""}>${m}</option>`).join("")}</select></td>
     <td>${(() => { const n = (e.subs || []).filter((id) => ex.some((x) => x.id === id)).length; return `<button class="btn tiny ${n ? "" : "ghost"}" data-a="libSubs" data-id="${e.id}">${n ? `${n} reemplazo${n > 1 ? "s" : ""}` : "Elegir"}</button>`; })()}</td>
     <td class="center">${e.video ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td><td class="center">${e.tips ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td>
     <td><input value="${esc(e.video || "")}" data-a-change="libEx" data-k="${k}" data-f="video"></td><td><textarea rows="1" data-a-change="libEx" data-k="${k}" data-f="tips">${esc(e.tips || "")}</textarea></td><td><button class="icon-btn" data-a="libExDel" data-k="${k}">✕</button></td></tr>`).join("") : ""; }).join("")}</table></div>
-  <button class="btn" data-a="libExAdd">＋ Ejercicio</button></div>
+  <p class="muted small">Para agregar un ejercicio usa <b>＋ Agregar</b> en el encabezado de su grupo muscular.</p></div>
   <div class="card"><div class="card-t">Guías para clientes</div><p class="muted small">Guías generales (porciones de intercambio, no pasar hambre…). Elige quién la ve: al subirla le aparece un aviso en su inicio. El plan de cada cliente va en su pestaña "Plan alimentación".</p>${gd.map((g, k) => `<div class="guiderow"><div class="row gap"><input value="${esc(g.title)}" data-a-change="libG" data-k="${k}" data-f="title" placeholder="Título"><input class="grow" value="${esc(g.url)}" data-a-change="libG" data-k="${k}" data-f="url" placeholder="Link (PDF en Drive)"><input class="grow" value="${esc(g.desc || "")}" data-a-change="libG" data-k="${k}" data-f="desc" placeholder="Descripción"><button class="icon-btn" data-a="libGDel" data-k="${k}">✕</button></div>
     <div class="row gap wrap small"><span class="muted">La ven:</span><select data-a-change="libG" data-k="${k}" data-f="who"><option value="">Todos los clientes</option>${Object.entries(SERVICES).map(([v, t]) => `<option value="${v}" ${g.who === v ? "selected" : ""}>Solo ${t}</option>`).join("")}<option value="clientes" ${g.who === "clientes" ? "selected" : ""}>Clientes específicos</option></select>
     ${g.who === "clientes" ? `<span class="row gap wrap">${CLS.map((c) => `<label class="chk"><input type="checkbox" ${(g.ids || []).includes(c.id) ? "checked" : ""} data-a-change="libGId" data-k="${k}" data-id="${c.id}"> ${esc(c.name || "")}</label>`).join("")}</span>` : ""}</div></div>`).join("")}<button class="btn" data-a="libGAdd">＋ Guía</button></div>
@@ -1850,7 +1861,14 @@ act("libEx", async (el) => {
   if (f === "group") refresh();
 });
 act("libGuess", async () => { const items = (await db.get("library/exercises"))?.items || []; let n = 0; items.forEach((e) => { if (!e.group) { const g = guessMuscle(e.name); if (g) { e.group = g; n++; } } }); await libSave("exercises", items); toast(`${n} ejercicios con grupo asignado (revísalos)`); refresh(); });
-act("libExAdd", async () => { const items = (await db.get("library/exercises"))?.items || []; items.push({ id: uid(), name: "", group: "", video: "", alts: [] }); await libSave("exercises", items); refresh(); });
+// v1.91.0 (Joaquín): se agrega dentro de su grupo muscular (pide el nombre y avisa si ya existe con ese nombre)
+act("libExAdd", async (el) => {
+  const g = el.dataset.g || "", name = await promptBox(g ? `Nuevo ejercicio de ${g}` : "Nuevo ejercicio"); if (!name) return;
+  const items = (await db.get("library/exercises"))?.items || [], nk = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const dup = items.find((x) => nk(x.name) === nk(name));
+  if (dup && !(await confirmBox(`Ya existe "${dup.name}"${dup.group ? ` en ${dup.group}` : ""}. ¿Lo agrego igual?`, "Agregar igual"))) return;
+  items.push({ id: uid(), name, group: g, video: "", alts: [] }); await libSave("exercises", items); toast(`Agregado a ${g || "Sin grupo"} ✓`); refresh();
+});
 act("libExDel", async (el) => { const items = (await db.get("library/exercises"))?.items || []; items.splice(+el.dataset.k, 1); await libSave("exercises", items); refresh(); });
 let CLS = [];
 act("tmCopy", async (el) => { try { await navigator.clipboard.writeText(el.dataset.t); toast("Copiado"); } catch { toast("No se pudo copiar"); } });
@@ -1896,20 +1914,20 @@ async function stagesView(c) {
   if (!STB.month) STB.month = ymd().slice(0, 7);
   const nextM = (m) => { const [y, mm] = m.split("-").map(Number); return `${mm === 12 ? y + 1 : y}-${String(mm === 12 ? 1 : mm + 1).padStart(2, "0")}`; };
   const inp = (k, i, v, w = 70, ph = "", step = "any") => `<input type="number" step="${step}" data-a-change="stF" data-i="${i}" data-k="${k}" value="${esc(v ?? "")}" placeholder="${esc(ph)}" style="width:${w}px">`;
-  return `<div class="card"><div class="row between"><div class="card-t">Calendario de etapas · semana actual ${now}</div><span class="muted small">Elige una etapa y toca los días: se pinta la semana completa de ese día.</span></div>
-  <div class="chips">${Object.keys(PHASES).map((p) => `<button class="chip ${STB.brush === p ? "on" : ""}" style="${STB.brush === p ? `background:${phaseColor(p)};border-color:${phaseColor(p)}` : `box-shadow:inset 3px 0 0 ${phaseColor(p)}`}" data-a="stBrush" data-p="${esc(p)}">${p}</button>`).join("")}<button class="chip ${STB.brush === "" ? "on" : ""}" data-a="stBrush" data-p="">Borrar</button></div>
-  <div class="st-cals"><div>${monthCal(c, { month: STB.month, nav: "stMonth", act: "stPaint", selWeek: now })}</div><div>${monthCal(c, { month: nextM(STB.month), act: "stPaint", selWeek: now })}</div></div></div>
+  return `${stNewCard(c, st)}
+  <div class="card"><div class="row between"><div class="card-t">Calendario de etapas · semana actual ${now}</div><span class="muted small">Las fechas se cambian en la tabla de abajo.</span></div>
+  <div class="st-cals"><div>${monthCal(c, { month: STB.month, nav: "stMonth", selWeek: now })}</div><div>${monthCal(c, { month: nextM(STB.month), selWeek: now })}</div></div></div>
   ${reqCard(c, kg)}
   ${maintCard(c, await getDays(addDays(ymd(), -70), ymd(), c.id), true)}
   <div class="card scroll-x"><label class="small stepsdef">Pasos diarios por defecto (los usa una etapa que no tenga los suyos, o si aún no hay etapas)<input type="number" min="0" step="500" value="${c.steps || ""}" data-a-change="stStepsDef" placeholder="Ej: 10000" style="width:110px"></label>
-  <table class="tbl stt"><tr><th>Etapa</th><th>Semanas</th><th>Plan de alimentación y metas</th><th>Pasos</th><th title="Cambio de peso esperado por semana (% del peso). Vacío = el de fábrica de la etapa">Ritmo del peso<br><small class="muted">% por semana</small></th><th>Nota para el cliente</th></tr>
+  <table class="tbl stt"><tr><th>Etapa</th><th>Desde · hasta</th><th>Plan de alimentación y metas</th><th>Pasos</th><th title="Cambio de peso esperado por semana (% del peso). Vacío = el de fábrica de la etapa">Ritmo del peso<br><small class="muted">% por semana</small></th><th>Nota para el cliente</th></tr>
   ${st.map((x, i) => { const P = c.plans?.[x.phase], T = P?.targets || {}, soon = x.from - now;
     return `<tr><td><span class="dotc" style="background:${phaseColor(x.phase)}"></span><b>${esc(x.phase)}</b></td>
-    <td class="small">S${x.from}–S${x.to}<br><span class="muted">${fmtDate(addDays(c.startDate || ymd(), (x.from - 1) * 7))} – ${fmtDate(addDays(c.startDate || ymd(), x.to * 7 - 1))}</span></td>
+    <td class="small stdates"><span class="row gap"><input type="date" value="${wkFirst(c, x.from)}" data-a-change="stDate" data-i="${i}" data-k="from"><span>al</span><input type="date" value="${wkLast(c, x.to)}" data-a-change="stDate" data-i="${i}" data-k="to"><button class="icon-btn" data-a="stDel" data-i="${i}" title="Quitar esta etapa">✕</button></span><span class="muted">Semanas ${x.from}${x.to > x.from ? `–${x.to}` : ""} · ${x.to - x.from + 1} semana${x.to > x.from ? "s" : ""}</span></td>
     <td>${P ? `<span class="badge g">Plan listo</span> <span class="small">${T.kcal ? `${T.kcal} kcal · C ${T.cho ?? "–"} · L ${T.fat ?? "–"} · P ${T.prot ?? "–"}` : '<span class="muted">sin metas</span>'}</span>` : `<span class="badge ${x.to >= now && soon <= 2 ? "r" : "y"}">Falta el plan</span>`} <a class="btn tiny" href="#coach/c/${c.id}/plan">${P ? "Ver" : "Armarlo"}</a></td>
     <td>${inp("steps", i, x.steps, 76, c.steps || "")}</td>
     <td>${inp("rate", i, x.rate, 66, String(PHASE_RATE[x.phase] ?? "").replace(".", ","))}</td>
-    <td><input value="${esc(x.note || "")}" data-a-change="stF" data-i="${i}" data-k="note" style="width:220px" placeholder="La ve en su Timeline y en su plan"></td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">Pinta semanas en el calendario para crear etapas.</td></tr>`}</table>
+    <td><input value="${esc(x.note || "")}" data-a-change="stF" data-i="${i}" data-k="note" style="width:220px" placeholder="La ve en su Timeline y en su plan"></td></tr>`; }).join("") || `<tr><td colspan="6" class="muted">Agrega la primera etapa arriba, con su fecha de inicio y de término.</td></tr>`}</table>
   <p class="muted small">Cada etapa usa su propio plan de alimentación (con sus metas de calorías y macros), que se arma en <b>Plan alimentación</b>. El cardio se define en <b>Entrenamiento → Configuración</b>. Las semanas que ya pasaron quedan como se planificaron.</p></div>
   <div class="card"><details><summary class="small muted">% por defecto de cada etapa (aplica a todos tus clientes)</summary><div class="grid4">${Object.keys(PHASES).map((p) => `<label>${p}<input type="number" step="1" value="${pctDef(p)}" data-a-change="stPctDef" data-p="${esc(p)}"></label>`).join("")}</div></details></div>`;
 }
@@ -1988,6 +2006,55 @@ const stSave = async (fn) => { const c = await getClient(CW.cid); const st = val
 act("stStepsDef", async (el) => { await db.set("clients/" + CW.cid, { steps: num(el.value) || null }); resetAlerts(); toast("Guardado"); });
 act("stBrush", (el) => { STB.brush = el.dataset.p; refresh(); });
 act("stMonth", (el) => { STB.month = el.dataset.m; refresh(); });
+// v1.91.0 (Joaquín): las etapas se anotan con fecha de inicio y de término (antes se pintaban las semanas una a una en el calendario).
+// Se siguen guardando como semanas (from/to = n° de semana): una fecha cae en la semana del cliente que la contiene,
+// así que la etapa abarca semanas completas (su semana parte el día de su fecha de inicio).
+const wkFirst = (c, n) => addDays(c.startDate || ymd(), (n - 1) * 7);
+const wkLast = (c, n) => addDays(c.startDate || ymd(), n * 7 - 1);
+const wkOf = (c, d) => Math.max(1, weekInfo(c, d).n);
+let STN = { phase: "Mantención", from: "", to: "" };
+function stNewCard(c, st) {
+  if (!c.startDate) return `<div class="card"><div class="card-t">Nueva etapa</div><p class="muted small">Primero define su fecha de inicio (semana 1) en <b>Datos y objetivos</b>.</p></div>`;
+  if (STN.cid !== c.id) STN = { cid: c.id, phase: STN.phase, from: "", to: "" };
+  const lastTo = st.length ? Math.max(...st.map((x) => +x.to)) : 0, defFrom = lastTo ? wkFirst(c, lastTo + 1) : c.startDate;
+  const from = STN.from || defFrom, to = STN.to, wd = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][new Date(c.startDate + "T12:00").getDay()];
+  let prev = "";
+  if (from && to) {
+    if (to < from) prev = `<span class="r">La fecha de término es anterior a la de inicio.</span>`;
+    else { const nf = wkOf(c, from), nt = wkOf(c, to), f2 = wkFirst(c, nf), t2 = wkLast(c, nt), over = st.filter((x) => +x.to >= nf && +x.from <= nt);
+      prev = `Quedará: <b>${fmtDate(f2, true)} → ${fmtDate(t2, true)}</b> · semanas ${nf}${nt > nf ? `–${nt}` : ""} (${nt - nf + 1} semana${nt > nf ? "s" : ""})${f2 !== from || t2 !== to ? ` <span class="muted">· ajustada a semanas completas: su semana parte el ${wd}</span>` : ""}${over.length ? `<br><span class="y">Reemplaza esas semanas de: ${over.map((x) => esc(x.phase)).join(", ")}</span>` : ""}`; }
+  }
+  return `<div class="card"><div class="card-t">Nueva etapa</div><div class="stnew">
+    <label>Etapa<select data-a-change="stNew" data-k="phase">${Object.keys(PHASES).map((p) => `<option ${STN.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>
+    <label>Desde<input type="date" value="${esc(from)}" data-a-change="stNew" data-k="from"></label>
+    <label>Hasta<input type="date" value="${esc(to)}" data-a-change="stNew" data-k="to"></label>
+    <button class="btn primary" data-a="stAdd" ${from && to && to >= from ? "" : "disabled"}>Agregar etapa</button></div>
+    ${prev ? `<p class="small">${prev}</p>` : `<p class="muted small">Elige la fecha de inicio y la de término.</p>`}</div>`;
+}
+act("stNew", (el) => { STN[el.dataset.k] = el.value; refresh(); });
+// Pone la etapa `phase` en las semanas nf..nt (pisa lo que había ahí). `drop` = índice de una etapa que se está editando (se quita primero y conserva sus datos).
+async function stSetRange(phase, nf, nt, drop = -1) {
+  const c = await getClient(CW.cid), old = validSt(c), map = {}, keep = drop >= 0 ? old[drop] : null;
+  old.forEach((x, i) => { if (i === drop) return; for (let k = +x.from; k <= +x.to; k++) map[k] = x.phase; });
+  if (phase) for (let k = nf; k <= nt; k++) map[k] = phase;
+  const ns = Object.keys(map).map(Number).sort((a, b) => a - b), runs = [];
+  for (const k of ns) { const l = runs[runs.length - 1]; if (l && l.phase === map[k] && l.to === k - 1) l.to = k; else runs.push({ phase: map[k], from: k, to: k }); }
+  const st = runs.map((r) => { const prev = (keep && keep.phase === r.phase && r.from <= nt && r.to >= nf ? keep : null) || old.find((x, i) => i !== drop && x.phase === r.phase && r.from >= +x.from && r.from <= +x.to) || old.find((x, i) => i !== drop && x.phase === r.phase && r.to >= +x.from && r.to <= +x.to); const { from, to, phase: _p, auto, ...rest } = prev || {}; return { ...rest, phase: r.phase, from: r.from, to: r.to }; });
+  await stStore(c, st);
+}
+act("stAdd", async () => {
+  const c = await getClient(CW.cid), st = validSt(c), lastTo = st.length ? Math.max(...st.map((x) => +x.to)) : 0;
+  const from = STN.from || (lastTo ? wkFirst(c, lastTo + 1) : c.startDate), to = STN.to; if (!from || !to || to < from) return;
+  const nf = wkOf(c, from), nt = wkOf(c, to), ph = STN.phase;
+  STN = { cid: c.id, phase: ph, from: "", to: "" }; await stSetRange(ph, nf, nt); toast(`${ph}: semanas ${nf}–${nt} ✓`);
+});
+act("stDate", async (el) => {
+  const c = await getClient(CW.cid), st = validSt(c), x = st[+el.dataset.i]; if (!x || !el.value) return;
+  let nf = +x.from, nt = +x.to; if (el.dataset.k === "from") nf = wkOf(c, el.value); else nt = wkOf(c, el.value);
+  if (nt < nf) { toast("La fecha de término no puede quedar antes que la de inicio"); refresh(); return; }
+  await stSetRange(x.phase, nf, nt, +el.dataset.i); toast(`${x.phase}: semanas ${nf}–${nt} ✓`);
+});
+act("stDel", async (el) => { const c = await getClient(CW.cid), x = validSt(c)[+el.dataset.i]; if (!x || !(await confirmBox(`¿Quitar la etapa ${x.phase} (semanas ${x.from}–${x.to})?`, "Quitar"))) return; await stSetRange(null, 0, -1, +el.dataset.i); });
 act("stPaint", async (el) => {
   const c = await getClient(CW.cid), n = +el.dataset.w, old = validSt(c), map = {};
   old.forEach((x) => { for (let k = +x.from; k <= +x.to; k++) map[k] = x.phase; });

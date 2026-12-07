@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.90.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.91.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -990,4 +990,10 @@ PENDIENTE:
 - Cambio (db.js `init`): `initializeAuth` con `[browserLocalPersistence, indexedDBLocalPersistence]` (localStorage primero). Firebase migra sola la sesión existente desde IndexedDB: nadie tiene que volver a entrar. El arreglo de `keep = "0"` ahora pasa a `browserLocalPersistence`.
 - Diagnóstico: `onAuth` guarda LS `authUid`; si llega `null` sin haber tocado "Cerrar sesión" (`signOut` borra `authUid` antes), anota LS `lostSess` {at, ver, standalone, ua}. Al volver a entrar el coach, `onUser` lo guarda en `users/{uid}.lostSessions.{timestamp}` (los clientes no tienen permiso de escribir `users`, así que en ellos queda solo en el celular). Si vuelve a pasar, mirar ese campo en Firestore.
 - Otras causas posibles a descartar con él: cambiar la contraseña ("Olvidé mi contraseña" cierra la sesión en todos los aparatos) o borrar datos/caché de Chrome en el celular.
+
+## v1.91.0 (7-dic) — Hoy con última conexión y check-in, biblioteca por grupo y etapas por fecha (pedidos de Joaquín)
+- **Hoy (coach)**: cada cliente muestra a la derecha `cMeta(c, x)` (coach.js): "📱 hoy 12:46" (última vez que abrió la app, `presence.at`, con `lastOpenTxt`/`lastOpenCls`: verde hoy/ayer, amarillo 2–3 días, rojo 4+) y "📋 <día de check-in>". Va en cada fila de "Ayer" y en cada tarjeta de pendientes. Cuando hoy es su día de check-in (`ciIsToday`: `checkinDay` = día de la semana de hoy) el día se pinta amarillo ("📋 Check-in HOY") y arriba de Hoy sale la franja "Hoy es día de check-in de: …" (`ciTodayCard`, chips que llevan a su pestaña Check-in; sin pausados ni ejemplos). En la tabla de Clientes la columna Check-in también se pinta ese día.
+- **Biblioteca**: se agrega un ejercicio desde el encabezado de su grupo muscular ("＋ Agregar a Pecho"…): pide el nombre (`promptBox`), avisa si ya existe uno con el mismo nombre (sin tildes ni mayúsculas) y lo crea con ese grupo. Ahora se ven todos los grupos de `MUSCLES`, aunque tengan 0. Se quitó el botón "＋ Ejercicio" del final.
+- **Etapas por fecha**: tarjeta "Nueva etapa" (`stNewCard`, estado `STN`) con etapa + Desde + Hasta; muestra antes cómo quedará (fechas, semanas, si se ajustó a semanas completas y qué etapas reemplaza). En la tabla, la columna "Desde · hasta" tiene las dos fechas editables (`stDate`) y ✕ para quitar la etapa (`stDel`). Todo pasa por `stSetRange(phase, nf, nt, drop)`, que pisa esas semanas y conserva pasos, ritmo y nota de la etapa. **El dato sigue guardado en semanas** (`from`/`to`): una fecha cae en la semana del cliente que la contiene (`wkOf`), así que la etapa abarca semanas completas que parten el día de su `startDate`. El calendario quedó solo para ver (`stPaint`/`stBrush` quedan sin uso). Sin `startDate` pide definirla primero.
+- Probado en la copia demo (/tmp/demoapp): agregar etapa, cambiar fechas (la nota se conserva), agregar ejercicio en Pecho, franja de check-in de hoy; sin errores en consola.
 
