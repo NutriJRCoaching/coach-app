@@ -290,9 +290,12 @@ addEventListener("hashchange", () => { if (document.querySelector(".sheet-bg")) 
 function registerSW() {
   let reg = null, updating = false;
   const reload = () => location.reload();
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (updating) reload(); });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (updating && !document.body.classList.contains("rec-on")) reload(); });
+  const recOn = () => document.body.classList.contains("rec-on"); // v1.90.0: nunca recargar en medio de una grabación
   const update = async () => {
-    if (updating) return; updating = true;
+    if (updating) return;
+    if (recOn()) return toast("Termina la grabación primero; después actualizas", 4000);
+    updating = true;
     try { sessionStorage.setItem("justUpdated", "1"); } catch {}
     const btn = document.querySelector("#upd button"); if (btn) btn.textContent = "Actualizando…";
     try { (reg?.waiting || reg?.installing)?.postMessage("skip"); } catch {}
@@ -302,6 +305,7 @@ function registerSW() {
   const ask = () => {
     try { if (sessionStorage.getItem("justUpdated")) return; } catch {}
     if (document.getElementById("upd")) return;
+    if (recOn()) return setTimeout(ask, 30000); // el aviso espera a que termines de grabar
     const d = document.createElement("div");
     d.id = "upd"; d.className = "upd";
     d.innerHTML = `<span><b>Nueva versión disponible</b><small>Toca para actualizar la app</small></span><button class="btn small">Actualizar</button>`;
