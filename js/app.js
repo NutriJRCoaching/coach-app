@@ -193,7 +193,10 @@ export async function onUser(u) {
   if (!u) { S.role = null; return loginView(); }
   const isCoach = DEMO ? u.uid === "coach-demo" : await isCoachEmail(u.email);
   S.role = isCoach ? "coach" : "client";
-  if (isCoach) { db.set("users/" + u.uid, { role: "coach", email: u.email, name: "Coach" }); }
+  if (isCoach) {
+    db.set("users/" + u.uid, { role: "coach", email: u.email, name: "Coach" });
+    try { const lost = localStorage.getItem("lostSess"); if (lost) { localStorage.removeItem("lostSess"); db.set("users/" + u.uid, { lostSessions: { [Date.now()]: JSON.parse(lost) } }); } } catch {} // v1.90.2: sesión perdida sin tocar "Cerrar sesión"
+  }
   else {
     // Cliente: su ficha se busca por su correo en "access" (la creó el coach antes de que tuviera cuenta)
     let cid = null;
