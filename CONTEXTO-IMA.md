@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.91.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.91.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -997,3 +997,5 @@ PENDIENTE:
 - **Etapas por fecha**: tarjeta "Nueva etapa" (`stNewCard`, estado `STN`) con etapa + Desde + Hasta; muestra antes cómo quedará (fechas, semanas, si se ajustó a semanas completas y qué etapas reemplaza). En la tabla, la columna "Desde · hasta" tiene las dos fechas editables (`stDate`) y ✕ para quitar la etapa (`stDel`). Todo pasa por `stSetRange(phase, nf, nt, drop)`, que pisa esas semanas y conserva pasos, ritmo y nota de la etapa. **El dato sigue guardado en semanas** (`from`/`to`): una fecha cae en la semana del cliente que la contiene (`wkOf`), así que la etapa abarca semanas completas que parten el día de su `startDate`. El calendario quedó solo para ver (`stPaint`/`stBrush` quedan sin uso). Sin `startDate` pide definirla primero.
 - Probado en la copia demo (/tmp/demoapp): agregar etapa, cambiar fechas (la nota se conserva), agregar ejercicio en Pecho, franja de check-in de hoy; sin errores en consola.
 
+## v1.91.1 (7-dic)
+- Biblioteca: el botón del encabezado de cada grupo dice solo "＋ Agregar" (el grupo ya se entiende por el encabezado; queda en el `title`).
