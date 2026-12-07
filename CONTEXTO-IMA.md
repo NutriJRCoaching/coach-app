@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 6-dic-2026, versión **1.89.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.90.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -975,3 +975,10 @@ PENDIENTE:
 - Debajo: tabla **Metas vs pauta día normal / pauta día con legumbres** (verde/rojo con la diferencia; kcal ±5 %, macros ±10 %) y un solo aviso: "La pauta no calza: ajusta las porciones de la pauta. Las metas no cambian". Regla de Joaquín: **la pauta se ajusta a las metas, no al revés.**
 - Planes viejos sin `calc.pct`: el % se deduce de metas ÷ mantención (ej. Martín 2534 / 2670 = −5,1 %).
 - Datos (6-dic): Martín — sus metas de Recomposición quedan 2534 kcal · P 125 · G 80 · C 328 (las que calculó Joaquín). Su pauta normal tenía 3 lácteos bajos en grasa de más (2760 kcal); se quitaron (igual que su pauta con legumbres) → 2550 kcal · C 334 · G 80 · P 125, calza. En las opciones se sacaron la leche descremada (licuado / café) y el yogur descremado de las colaciones (queda 1 yogur + fruta).
+
+## v1.90.0 (7-dic) — Las grabaciones ya no se pierden (Joaquín perdió 2 retros, la última la de René semana 2)
+- **Descarga automática**: al tocar ■ Terminar, recorder.js (`stopRecording` → `saveFile`) descarga el .webm al computador (carpeta Descargas) con nombre legible: "Retro {cliente} semana N AAAA-MM-DD HH.MM", "Video {cliente} …" o "Video {ejercicio} …" (`startRecording({ name })`, puesto desde coach.js en recStart, recFree y exVidRec). Sigue igual el flujo de subir a Drive / publicar.
+- **Respaldo en vivo**: mientras graba, cada trozo de 1 s se guarda en IndexedDB `ima-rec-live` (store `c`, claves `{sid}|000001`… y `{sid}|meta` {name, at, beat}); latido cada 10 s (también en pausa). Se borra al terminar, reiniciar o descartar. Al abrir la app (`checkLostRecordings`, 4 s después de cargar) si hay una grabación sin latido hace > 30 s (pestaña recargada, app actualizada, Chrome cerrado, PC apagado) pregunta "Encontré una grabación que no alcanzó a guardarse… ¿La descargo?" → descarga "(recuperada)"; si no, ofrece borrarla o la vuelve a ofrecer la próxima vez. El archivo recuperado no trae la duración escrita (se reproduce igual).
+- **No se actualiza la app mientras graba** (app.js `registerSW`): con `body.rec-on` el aviso "Nueva versión disponible" espera, el botón Actualizar avisa "Termina la grabación primero" y `controllerchange` no recarga.
+- Sin probar grabando de verdad (el entorno no tiene pantalla/cámara): revisado código y sintaxis.
+

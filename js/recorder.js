@@ -7,6 +7,51 @@ import { esc, LS } from "./util.js";
 let R = null; // grabación en curso
 // v1.67.5: si recargas o cierras la pestaña mientras grabas, Chrome pregunta antes ("¿Salir del sitio?")
 addEventListener("beforeunload", (e) => { if (R) { e.preventDefault(); e.returnValue = ""; } });
+// ---------- v1.90.0: la grabación NO se pierde nunca (pedido de Joaquín: perdió 2 retros, la última la de René semana 2)
+// 1) Mientras grabas, cada segundo de video se guarda en el navegador (IndexedDB "ima-rec-live"). Si la pestaña se recarga,
+//    se actualiza la app, se cierra Chrome o se cae el PC, al volver a abrir IMA aparece "Encontré una grabación…" para descargarla.
+// 2) Al tocar Terminar, el video se DESCARGA SOLO al computador (carpeta Descargas), además de quedar listo para subir.
+let LDBP = null;
+const ldb = () => (LDBP ||= new Promise((res, rej) => { const q = indexedDB.open("ima-rec-live", 1); q.onupgradeneeded = () => q.result.createObjectStore("c"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+const ltx = async (fn) => { try { const d = await ldb(); await new Promise((res) => { const t = d.transaction("c", "readwrite"); fn(t.objectStore("c")); t.oncomplete = t.onerror = t.onabort = () => res(); }); } catch (e) { console.warn("Respaldo de la grabación", e); } };
+const lput = (k, v) => ltx((st) => st.put(v, k));
+const lclear = (sid) => ltx((st) => st.delete(IDBKeyRange.bound(sid + "|", sid + "|\uffff")));
+const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`; };
+const cleanName = (n) => String(n || "Video IMA").replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim();
+export function saveFile(blob, name) {
+  const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = cleanName(name).replace(/\.webm$/i, "") + ".webm";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+// Respaldo en vivo de una grabación: { sid, n } → trozos "sid|000001"…, y "sid|meta" con nombre, inicio y último latido
+function liveStart(r) {
+  r.sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); r.n = 0;
+  const beat = () => lput(r.sid + "|meta", { name: r.name, at: r.t0 || Date.now(), beat: Date.now() });
+  beat(); clearInterval(r.hb); r.hb = setInterval(beat, 10000); // latido también en pausa: así otra pestaña no la toma por perdida
+  r.rec.ondataavailable = (e) => { if (!e.data.size) return; r.chunks.push(e.data); lput(`${r.sid}|${String(++r.n).padStart(6, "0")}`, e.data); };
+}
+// Al abrir IMA: ¿quedó alguna grabación a medias (sin latido hace más de 30 s, o sea, de una pestaña que ya no está)?
+async function lostRecordings() {
+  const out = {};
+  try {
+    const d = await ldb();
+    await new Promise((res) => { const q = d.transaction("c").objectStore("c").openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); const [sid, part] = String(c.key).split("|"); const o = (out[sid] ||= { sid, parts: [] }); if (part === "meta") o.meta = c.value; else o.parts.push(c.value); c.continue(); }; q.onerror = () => res(); });
+  } catch { return []; }
+  return Object.values(out).filter((o) => o.sid !== R?.sid && (!o.meta || Date.now() - (o.meta.beat || 0) > 30000));
+}
+let LOST_CHECKED = false;
+export async function checkLostRecordings() {
+  if (LOST_CHECKED || !window.indexedDB) return; LOST_CHECKED = true;
+  for (const o of await lostRecordings()) {
+    if (!o.parts.length) { await lclear(o.sid); continue; }
+    const blob = new Blob(o.parts, { type: "video/webm" }), mins = Math.max(1, Math.round(o.parts.length / 60)), when = o.meta?.at ? new Date(o.meta.at).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "";
+    const name = o.meta?.name || `Grabación recuperada ${stamp()}`;
+    if (await confirmBox(`Encontré una grabación que no alcanzó a guardarse: "${name}" (≈ ${mins} min${when ? ", " + when : ""}). ¿La descargo a tu computador?`, "Descargar")) {
+      saveFile(blob, name + " (recuperada)"); await lclear(o.sid); toast("Descargada en tu carpeta Descargas ✓ · la puedes subir con \"⬆ Mandar un video\"", 6000);
+    } else if (await confirmBox("¿Borrar esa grabación para siempre? (si no, te la vuelvo a ofrecer la próxima vez)", "Borrar")) await lclear(o.sid);
+  }
+}
+setTimeout(() => checkLostRecordings(), 4000);
+
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Un "reloj" en un worker: sigue marcando aunque la pestaña quede en segundo plano (requestAnimationFrame se congela)
@@ -24,7 +69,7 @@ function stageUI(guideHtml) {
 }
 act("guideTog", () => { const on = !document.body.classList.contains("rec-guide"); document.body.classList.toggle("rec-guide", on); LS.set("recGuide", on ? "1" : "0"); if (R) bar(); keepBubbleIn(); });
 
-export async function startRecording({ onDone, guideHtml }) {
+export async function startRecording({ onDone, guideHtml, name }) {
   if (R) return;
   if (!navigator.mediaDevices?.getDisplayMedia) return toast("Este navegador no permite grabar la pantalla (usa Chrome en el computador)");
   document.body.classList.add("rec-on"); // oculta los otros clientes, tus pendientes y el preanálisis de la página
@@ -66,8 +111,8 @@ export async function startRecording({ onDone, guideHtml }) {
   const opts = { mimeType: mime, videoBitsPerSecond: 2_000_000, // v1.67.9: 1080p a 2 Mbps (antes 3): ≈ 15 MB por minuto, un tercio menos y casi igual de nítido
     audioBitsPerSecond: 96_000 };
   const rec = new MediaRecorder(out, opts);
-  const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  R = { rec, chunks, out, opts, t0: Date.now(), paused: 0, pausedAt: 0, transcript: "", interim: "", cues: [], marks: [], uStart: null, mirror: LS.get("bubMirror") !== "0", onDone, cam, color: "#ef4444", stopAll: () => { stopTick(); screen.getTracks().forEach((t) => t.stop()); cam.getTracks().forEach((t) => t.stop()); } };
+  const chunks = [];
+  R = { name: cleanName(name || "Video IMA") + " " + stamp(), rec, chunks, out, opts, t0: Date.now(), paused: 0, pausedAt: 0, transcript: "", interim: "", cues: [], marks: [], uStart: null, mirror: LS.get("bubMirror") !== "0", onDone, cam, color: "#ef4444", stopAll: () => { stopTick(); screen.getTracks().forEach((t) => t.stop()); cam.getTracks().forEach((t) => t.stop()); } };
   vt.onended = () => stopRecording(); // si toca "Dejar de compartir" en Chrome
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) {
@@ -90,7 +135,7 @@ export async function startRecording({ onDone, guideHtml }) {
   drawLayer();
   if (!(await waitStart())) return; // v1.67.2: acomoda la burbuja tranquilo y parte cuando quieras
   await countdown(); if (!R) return;
-  rec.start(1000); R.t0 = Date.now(); R.started = true;
+  liveStart(R); rec.start(1000); R.t0 = Date.now(); R.started = true;
   bar();
 }
 // Antes de la cuenta regresiva: la burbuja se puede mover y agrandar; la grabación parte al tocar "● Empezar"
@@ -206,19 +251,20 @@ act("recRestart", async () => {
   if (!(await confirmBox("¿Borrar lo grabado y empezar de nuevo?", "Reiniciar"))) return;
   if (!R) return;
   killRec(R);
-  const rec = new MediaRecorder(R.out, R.opts); R.chunks = []; rec.ondataavailable = (e) => e.data.size && R.chunks.push(e.data);
+  clearInterval(R.hb); if (R.sid) lclear(R.sid);
+  const rec = new MediaRecorder(R.out, R.opts); R.chunks = [];
   Object.assign(R, { rec, transcript: "", interim: "", cues: [], marks: [], uStart: null, paused: 0, pausedAt: 0, started: false });
   R.clearDraw?.();
   if (!(await waitStart())) return;
   await countdown(); if (!R) return;
-  rec.start(1000); R.t0 = Date.now(); R.started = true; bar();
+  liveStart(R); rec.start(1000); R.t0 = Date.now(); R.started = true; bar();
   try { R.sr?.start(); } catch {}
 });
 act("recCancel", async () => {
   if (!R) return;
   if (!(await confirmBox("¿Descartar esta grabación? No se guarda nada.", "Descartar"))) return;
   const r = R; if (!r) return; R = null; r.waiting?.(false);
-  killRec(r); r.stopAll(); clearInterval(r.iv); try { r.sr?.stop(); } catch {} endUI(); toast("Grabación descartada");
+  killRec(r); r.stopAll(); clearInterval(r.iv); try { r.sr?.stop(); } catch {} endUI(); clearInterval(r.hb); if (r.sid) lclear(r.sid); toast("Grabación descartada");
 });
 export function stopRecording() {
   if (!R || R.rec.state === "inactive") return;
@@ -231,6 +277,9 @@ export function stopRecording() {
     // v1.67.7: Chrome graba el webm SIN duración (por eso el video "iba cargando" y no se podía saltar al minuto que quieres).
     // Se escribe la duración en el archivo antes de guardarlo/subirlo, así sirve en el panel, en Drive y en la app del cliente.
     try { toast("Preparando el video…"); await import("./vendor/fix-webm-duration.js"); if (window.ysFixWebmDuration) blob = await window.ysFixWebmDuration(blob, secs * 1000, { logger: false }); } catch (e) { console.warn("Sin duración", e); }
+    // v1.90.0: se descarga sola al computador, apenas terminas (respaldo aunque después no la subas)
+    try { saveFile(blob, r.name); toast("Video descargado en tu carpeta Descargas ✓", 4000); } catch (e) { console.warn(e); }
+    clearInterval(r.hb); if (r.sid) lclear(r.sid);
     R = null; r.onDone?.({ blob, secs, transcript: (r.transcript + (r.interim ? " " + r.interim : "")).trim(), cues: r.cues, marks: r.marks });
   };
   r.rec.stop();

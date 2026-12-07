@@ -868,7 +868,7 @@ function exVidSheet() {
     <p class="small muted" id="exvP">Lo ve en su próximo entrenamiento, arriba de este ejercicio.</p>`);
 }
 act("exVidFile", (el) => { const f = el.files?.[0]; el.value = ""; if (!f) return; if (EXV?.url) URL.revokeObjectURL(EXV.url); EXV = { k: +el.dataset.k, rid: RE.r.id, blob: f, name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f) }; exVidSheet(); });
-act("exVidRec", async (el) => { const k = +el.dataset.k; await startRecording({ guideHtml: "", onDone: ({ blob }) => { if (EXV?.url) URL.revokeObjectURL(EXV.url); EXV = { k, rid: RE.r.id, blob, name: RE.r.exercises[k]?.name || "Video", url: URL.createObjectURL(blob) }; exVidSheet(); } }); });
+act("exVidRec", async (el) => { const k = +el.dataset.k; await startRecording({ name: `Video ${RE.r.exercises[k]?.name || "ejercicio"}`, guideHtml: "", onDone: ({ blob }) => { if (EXV?.url) URL.revokeObjectURL(EXV.url); EXV = { k, rid: RE.r.id, blob, name: RE.r.exercises[k]?.name || "Video", url: URL.createObjectURL(blob) }; exVidSheet(); } }); });
 act("exVidUp", async () => { // con clic directo: si la subida parte sola, Chrome bloquea la ventana de permiso de Drive
   const X = EXV; if (!X) return; const name = $("#exvN")?.value.trim() || X.name, p = $("#exvP"), c = await getClient(RE.cid);
   try {
@@ -1489,8 +1489,8 @@ function replyCard(r) {
 }
 act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.dataset.w}`, { seen: true }); resetAlerts(); refresh(); });
 act("recStart", async (el) => {
-  const cid = CW.cid, week = el.dataset.w;
-  await startRecording({ guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
+  const cid = CW.cid, week = el.dataset.w, cn = (await getClient(cid))?.name || "cliente";
+  await startRecording({ name: `Retro ${cn} semana ${+String(week).replace(/\D/g, "")}`, guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
 });
 // ---------- Grabar en cualquier momento (no solo la retro semanal): ej. un video de bienvenida mostrando la app con "Ver como cliente".
 // Al terminar: subir a Drive y mandárselo al cliente (clients/{id}/videos: le aparece en el inicio hasta que lo vea y queda en Más → Videos de tu coach),
@@ -1499,7 +1499,8 @@ let FREEREC = null;
 addEventListener("beforeunload", (e) => { if (FREEREC) { e.preventDefault(); e.returnValue = ""; } }); // grabación libre aún sin mandar
 act("recFree", async (el) => {
   const cid = el.dataset.cid || S.preview?.cid || CW?.cid || null;
-  await startRecording({ guideHtml: "", onDone: ({ blob, secs }) => { if (FREEREC?.url) URL.revokeObjectURL(FREEREC.url); FREEREC = { cid, blob, secs, url: URL.createObjectURL(blob) }; freeRecSheet(); } });
+  const fn = cid ? (await getClient(cid))?.name : "";
+  await startRecording({ name: `Video ${fn || "IMA"}`, guideHtml: "", onDone: ({ blob, secs }) => { if (FREEREC?.url) URL.revokeObjectURL(FREEREC.url); FREEREC = { cid, blob, secs, url: URL.createObjectURL(blob) }; freeRecSheet(); } });
 });
 // Un video que ya tiene (archivo): mismo flujo; la subida parte con el clic en "Subir…" (si parte sola, Chrome bloquea la ventana de permiso de Drive)
 act("frFile", async (el) => {
