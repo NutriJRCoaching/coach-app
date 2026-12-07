@@ -1567,10 +1567,12 @@ act("trPoints", () => {
 act("fbSave", async (el) => {
   const L = LASTREC?.cid === CW.cid && LASTREC.week === el.dataset.w ? LASTREC : null;
   const fb = { week: el.dataset.w, videoUrl: $("#fbV").value.trim(), chapters: parseChapters($("#fbCh")?.value || ""), ...(L?.cues?.length && $("#fbV").value.trim() ? { cues: L.cues } : {}), points: $("#fbP").value.split("\n").map((x) => x.trim()).filter(Boolean), text: $("#fbT").value.trim(), at: Date.now() };
+  // v1.90.1: publicar sin haber subido el video borraba la única copia (pasó con la retro de René semana 2)
+  if (L && !fb.videoUrl && !(await confirmBox("Ojo: grabaste un video pero todavía NO lo subes a Drive, así que tu cliente no lo vería. Toca Cancelar y usa \"Subir a mi Drive\" primero. ¿O publicar igual sin video? (la grabación queda guardada)", "Publicar sin video"))) return;
   await db.set(`clients/${CW.cid}/feedbacks/${fb.week}`, { ...fb, answered: true });
   resetAlerts();
   await db.set("clients/" + CW.cid, { feedback: fb, weeklyGoals: $("#fbG").value.split("\n").map((x) => x.trim()).filter(Boolean) });
-  if (L) recPut(null); // ya publicada: la copia guardada en el navegador ya no hace falta
+  if (L && fb.videoUrl) recPut(null); // ya publicada CON su video: la copia guardada en el navegador ya no hace falta
   toast("Publicado ✓");
 });
 

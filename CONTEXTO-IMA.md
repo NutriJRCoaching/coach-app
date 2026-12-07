@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.90.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.90.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -981,4 +981,7 @@ PENDIENTE:
 - **Respaldo en vivo**: mientras graba, cada trozo de 1 s se guarda en IndexedDB `ima-rec-live` (store `c`, claves `{sid}|000001`… y `{sid}|meta` {name, at, beat}); latido cada 10 s (también en pausa). Se borra al terminar, reiniciar o descartar. Al abrir la app (`checkLostRecordings`, 4 s después de cargar) si hay una grabación sin latido hace > 30 s (pestaña recargada, app actualizada, Chrome cerrado, PC apagado) pregunta "Encontré una grabación que no alcanzó a guardarse… ¿La descargo?" → descarga "(recuperada)"; si no, ofrece borrarla o la vuelve a ofrecer la próxima vez. El archivo recuperado no trae la duración escrita (se reproduce igual).
 - **No se actualiza la app mientras graba** (app.js `registerSW`): con `body.rec-on` el aviso "Nueva versión disponible" espera, el botón Actualizar avisa "Termina la grabación primero" y `controllerchange` no recarga.
 - Sin probar grabando de verdad (el entorno no tiene pantalla/cámara): revisado código y sintaxis.
+
+## v1.90.1 (7-dic) — Publicar la retro sin subir el video ya no borra la grabación
+- Causa de la pérdida de la retro de René semana 2: tocó "Publicar al cliente" sin "Subir a mi Drive"; `fbSave` publicó sin video y borró la copia guardada (`recPut(null)`). Ahora, si hay grabación de esa semana y el link está vacío, pregunta antes ("Publicar sin video" / Cancelar), y la copia del navegador solo se borra si se publicó CON link. Además desde v1.90.0 el video ya se descarga solo al terminar.
 
