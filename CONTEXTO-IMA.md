@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.99.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.99.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1083,4 +1083,7 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `CI_LATE_DAYS = 3`, `ciDue(c, w)` (día de check-in de esa semana: si es al inicio de la semana, cae en la siguiente; con día a mitad de semana, ese día; sin día, el último de la semana) y `ciDeadline` en data.js. `ciTarget` (client.js) ya no deja el atrasado abierto hasta que se abra el siguiente: solo hasta `ciDeadline`.
 - `checkinView` sin semana: si hay uno atrasado sin enviar y dentro del plazo, abre ese. El aviso "Check-in atrasado" dice hasta qué día tiene plazo.
 - Probado en modo demo: lunes con semanas lun–dom (cubre la anterior) → plazo jueves; sábado → plazo martes.
+
+## v1.99.2 (8-dic) — Digestión del check-in en horizontal
+- `ciDigReg` (client.js) ahora es una tabla `.ci-dig`: fila de días de la semana, abajo deposiciones y abajo Molestias Sí (rojo) / No / "—" sin registro; días futuros atenuados. Debajo, la lista de molestias con su día ("lun 30 nov: …").
 
