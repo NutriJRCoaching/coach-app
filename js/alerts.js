@@ -3,7 +3,7 @@ import { db } from "./db.js";
 import { S } from "./state.js";
 import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS, emptyAnswer, sleepHours } from "./util.js";
 import { getRoutines, getSessions, getDays } from "./data.js";
-import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
+import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, ciSkip, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
 import { GROUPS, pautaExtras, pautaMac } from "./foods.js";
 
 export const SERVICES = { completa: "Coaching 1-1", entrenamiento: "Entrenamiento", nutricion: "Nutrición" };
@@ -170,7 +170,7 @@ export function alertsFor(c, x) {
     const prev = weekInfo(c, addDays(w.first, -7));
     for (const k of [w.key, prev.n >= 1 ? prev.key : null]) if (k && ci[k] && !answered(k)) add("r", `Check-in de la semana ${+k.slice(1)} sin responder`, "checkins");
     const due = ciOverdue(c, today); // si su check-in es al inicio de la semana, cubre la anterior: se avisa recién pasado ese día
-    if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ci[due.key]) add("y", `No ha enviado el check-in de la semana ${due.n}`, "checkins");
+    if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key]) add("y", `No ha enviado el check-in de la semana ${due.n}`, "checkins");
     if (c.checkinForm && c.checkinDay != null && new Date().getDay() === +c.checkinDay) add("i", "Hoy le toca el check-in por formulario", "checkins");
     if (active && trains(c)) {
       const plan = weekPlan(c, x.routines, x.sessions);

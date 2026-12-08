@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promp
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
-import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, CHECKIN_W1, goalGroups, goalItems, goalItemTxt, themeIcon, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
+import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, CHECKIN_W1, ciSkip, ciFirst, goalGroups, goalItems, goalItemTxt, themeIcon, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
@@ -126,6 +126,7 @@ async function home() {
   ${date === today && c.paused ? `<div class="card"><div class="card-t">⏸ Asesoría en pausa</div><p class="small">Tu coach dejó tu asesoría en pausa${c.paused.note ? ` (${esc(c.paused.note)})` : ""}. Puedes seguir registrando si quieres; no se te pedirá check-in.</p></div>` : ""}
   ${date === today ? await annCards() : ""}
   ${date === today ? await streakCard(anyLog(day, date, new Set(sessions.filter((x) => x.status === "fin").map((x) => x.date)))) : ""}
+  ${date === today && (c.weeklyGoals || []).length && today >= appStart(c) ? focusCard(c) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
   ${date === today ? await newGuidesCard() : ""}
@@ -901,6 +902,13 @@ function thumbUrl(u) {
 export const freshFb = (c) => (c.feedback && (c.feedback.points?.length || c.feedback.text || c.feedback.videoUrl) && Date.now() - (c.feedback.at || 0) < 9 * 864e5 ? c.feedback : null);
 // v1.96: foco de la semana por tema (Sueño, Alimentación…): título con ícono y sus metas debajo
 export const focusHtml = (lines) => `<div class="focus">${goalGroups(lines).map((g) => `<div class="fg">${g.t ? `<div class="fg-t"><span>${themeIcon(g.t)}</span>${esc(g.t)}</div>` : ""}<ul>${g.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul></div>`).join("")}</div>`;
+// v1.98 (Joaquín): el foco de la semana también en el inicio, como el aviso de video del coach. Cuando el coach lo cambia
+// aparece abierto con "Nuevo"; después de verlo queda plegado (se abre tocándolo).
+function focusCard(c) {
+  const sig = (c.weeklyGoals || []).join("|"), k = `ima-focus-seen-${S.cid}`, isNew = LS.get(k) !== sig, n = goalItems(c.weeklyGoals).length;
+  if (isNew) setTimeout(() => LS.set(k, sig), 1500);
+  return `<details class="card focuscard ${isNew ? "fbmini" : ""}" ${isNew ? "open" : ""}><summary class="card-t">🎯 Tu foco de esta semana <small class="muted">· ${n} meta${n === 1 ? "" : "s"}</small>${isNew ? ' <span class="badge r">Nuevo</span>' : ""}</summary>${focusHtml(c.weeklyGoals)}</details>`;
+}
 // ================================================================ PROGRESO
 async function progress() {
   const c = S.client, w = weekInfo(c, ymd());
@@ -1220,7 +1228,7 @@ const weekByKey = (c, key) => { const n = +String(key || "").replace(/\D/g, "");
 function ciTarget(c, cw = ciWeek(c)) {
   if (cw.open) return cw.w.n >= 1 ? { w: cw.w, late: false } : null;
   const t = ymd(), w = cw.w.last < t ? cw.w : weekInfo(c, addDays(cw.w.first, -7)), from = appStart(c);
-  if (w.n < 1 || (from && w.last < from)) return null;
+  if (w.n < 1 || (from && w.last < from) || ciSkip(c, w)) return null;
   return { w, late: true };
 }
 // ¿Hay un borrador con al menos una respuesta para esa semana?
@@ -1228,7 +1236,7 @@ const ciDraftHas = (key) => { try { const d = JSON.parse(LS.get(`ima-ci-draft-${
 // Semanas anteriores (hasta 3) cuyo check-in no está en el servidor
 async function ciMissing(c, w) {
   const out = [], from = appStart(c);
-  for (let i = 1; i <= 3; i++) { const pw = weekInfo(c, addDays(w.first, -7 * i)); if (pw.n < 1 || (from && pw.last < from)) break; if (!(await db.get(`${P()}/checkins/${pw.key}`))) out.push(pw); }
+  for (let i = 1; i <= 3; i++) { const pw = weekInfo(c, addDays(w.first, -7 * i)); if (pw.n < 1 || (from && pw.last < from) || ciSkip(c, pw)) break; if (!(await db.get(`${P()}/checkins/${pw.key}`))) out.push(pw); }
   return out;
 }
 // ---------- v1.82.0 (Joaquín): antes del check-in, revisar los días con registros muy bajos o sin registrar.
@@ -1299,7 +1307,7 @@ async function checkinView(key) {
   const pw = weekInfo(S.client, addDays(w.first, -7)), prevCi = pw.n >= 1 ? await db.get(`${P()}/checkins/${pw.key}`) : null;
   // v1.96: cada meta del foco (por tema) se evalúa por separado; sin metas del coach, el foco que propuso en su check-in anterior
   const FI = saved.focoRes?.length ? saved.focoRes.map(({ t, it }) => ({ t, it })) : (S.client.weeklyGoals || []).length ? goalItems(S.client.weeklyGoals) : prevCi?.foco ? [{ t: "", it: prevCi.foco }] : [];
-  CIFI = FI; const prevFoco = FI.map(goalItemTxt).join(" · "), W1 = w.n === 1;
+  CIFI = FI; const prevFoco = FI.map(goalItemTxt).join(" · "), W1 = ciFirst(S.client, w);
   if (prevFoco && !isNutCi(S.client)) CI.accionFoco = prevFoco;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   const q = ([k, label, type, extra, ph]) => {
@@ -1374,7 +1382,7 @@ act("ciSave", async (el) => {
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   CI.entrenos = `${tp.doneCount}/${tp.total}`;
   if (!isNutCi(S.client)) {
-    if (w.n === 1) CI.w1 = true;
+    if (ciFirst(S.client, w)) CI.w1 = true;
     const FI = CIFI || [];
     if (FI.length) { CI.focoRes = FI.map((x, i) => ({ t: x.t, it: x.it, r: CI["fr_" + i] || "" })); const R = CI.focoRes.map((x) => x.r).filter(Boolean); CI.accion = !R.length ? "" : R.every((r) => r === "Lo logré") ? "Lo logré" : R.every((r) => r === "No lo logré") ? "No lo logré" : "A medias"; }
   }
