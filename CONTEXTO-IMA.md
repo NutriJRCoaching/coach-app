@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.97.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.98.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1051,3 +1051,10 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Antes solo había un campo de link. Ahora **⬆ Subir PDF** en cada guía (Biblioteca → Guías para clientes, `libGFile`) y **⬆ Subir PDF del plan** (Plan alimentación → PDF e indicaciones, `planPdfFile`). `docUpload` sube el archivo (PDF o imagen, máx. 50 MB) a su Google Drive con el mismo acceso que las retros (`uploadToDrive`, permiso drive.file, visible para quien tenga el link), en la carpeta **"IMA · Documentos"** (`folderId(name)`, id guardado en LS `driveFolder:<nombre>`; la de retros sigue en `driveFolder`), y deja el link puesto. En la guía, si no tiene título usa el nombre del archivo y marca `at` (aviso de guía nueva al cliente).
 - Fila de guía ordenada: título · link · Subir PDF · descripción · ✕.
 - Probado en demo que se ve y sin errores; la subida real a Drive no se puede probar en demo.
+
+## v1.98.0 (8-dic) — Primer check-in recién en su día de check-in + foco en el inicio (Martín Contreras)
+- Caso: Martín tiene semanas mié→mar (startDate 2-dic), check-in los lunes y entró a la app el 8-dic. La app le pedía "Completa tu check-in semanal" de la semana 1 (abierta lun 7 y mar 8) con 1 día en la app.
+- **Regla** (data.js `CI_MIN_DAYS = 4`, `ciSkip(c, w)`): una semana en la que estuvo menos de 4 días en la app (desde `appStart`) no tiene check-in: `ciWeek` la deja cerrada, `ciTarget` y `ciMissing` la saltan (no sale como atrasada) y en el panel `alerts` no avisa "No ha enviado el check-in" (`ciOverdue` + `!ciSkip`). El primero se le pide en su día de check-in de la semana siguiente (Martín: lun 14).
+- `ciFirst(c, w)`: el primer check-in real (todas las semanas anteriores saltadas) usa las preguntas de partida `CHECKIN_W1` y guarda `w1` (antes era `w.n === 1`).
+- **Foco en el inicio** (`focusCard`): tarjeta "🎯 Tu foco de esta semana · N metas", por tema. Cuando el coach lo cambia aparece abierta, con borde rojo y "Nuevo"; ya vista queda plegada (se abre tocándola). Lo visto se recuerda en el celular (LS `ima-focus-seen-<cid>` = las metas).
+- Probado en demo con el caso de Martín (ya no sale el check-in; tarjeta nueva abierta y después plegada) y simulado día a día del 8 al 21-dic: con inicio 2-dic el primero se pide lun 14 y mar 15 (semana 2) con las preguntas de partida; con inicio 7-dic, dom 13 y lun 14 (semana 1).

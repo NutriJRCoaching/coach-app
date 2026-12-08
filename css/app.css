@@ -1192,3 +1192,8 @@ details.rvtips .tiplist { margin-top: 4px; }
 /* v1.97: fila de guía ordenada (título · link · Subir PDF · descripción · ✕) */
 .guiderow > .row { flex-wrap: wrap; } .guiderow > .row > input { width: auto; flex: 1 1 180px; min-width: 140px; }
 .guiderow .upfile { flex: none; white-space: nowrap; }
+/* v1.98: foco de la semana en el inicio */
+details.focuscard > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+details.focuscard > summary::-webkit-details-marker { display: none; }
+details.focuscard > summary::after { content: "▸"; margin-left: auto; color: var(--muted); } details.focuscard[open] > summary::after { content: "▾"; }
+details.focuscard .focus { margin-top: 10px; }

@@ -906,8 +906,15 @@ export const ciOff = (c) => (c?.checkinDay == null || c.checkinDay === "" || !c.
 export const ciLate = (c) => { const o = ciOff(c); return o != null && o <= 2; };
 // Semana que cubre un check-in hecho hoy. open = es el momento de pedirlo (los 2 últimos días de la semana;
 // si es "atrasado": el último día de la semana, el día de check-in y el siguiente).
+// v1.98 (Joaquín, Martín Contreras): si el cliente entró a la app con menos de 4 días de esa semana por delante, esa semana
+// NO tiene check-in (no se le pide, no se avisa como atrasado y el coach no la ve como faltante): el primero es el de la
+// semana siguiente, en su día de check-in. Ese primer check-in es el que usa las preguntas de partida (CHECKIN_W1).
+export const CI_MIN_DAYS = 4;
+export const ciSkip = (c, w) => { const from = appStart(c); return !!w && (w.n < 1 || (!!from && diffDays(w.last, from) + 1 < CI_MIN_DAYS)); };
+export const ciFirst = (c, w) => { for (let k = 1; k < w.n; k++) if (!ciSkip(c, weekInfo(c, addDays(w.first, -7 * (w.n - k))))) return false; return true; };
 export function ciWeek(c, date = ymd()) {
   const r = ciWeek0(c, date), from = appStart(c);
+  if (r.open && ciSkip(c, r.w) && r.w.n >= 1) return { w: r.w, open: false };
   // Antes de su primera semana en la app (ej. el domingo antes de partir): se muestra el check-in de la semana en que parte, sin pedirlo
   if (r.w.n < 1 || (from && r.w.last < from)) return { w: weekInfo(c, [date, from].sort().pop()), open: false };
   return r;
