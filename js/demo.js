@@ -22,7 +22,7 @@ export async function seedClient(set, cid, extra = {}) {
     phase: "Recomposición corporal", kcal: 2600, cho: 300, fat: 75, prot: 170, steps: 9000, water: 2800, sleep: 8, rest: 180,
     cardio: { perWeek: 2, type: "Bici", minutes: 25, intensity: "Moderada", days: [3, 6] },
     schedule: { 1: "antA", 2: "posA", 4: "antB", 5: "posB" },
-    weeklyGoals: ["Registrar todas las comidas al menos 5 días", "Llegar a 9.000 pasos diarios", "Dormir antes de las 23:30"],
+    weeklyGoals: ["Alimentación:", "- Registrar todas las comidas al menos 5 días", "Pasos y actividad:", "- Llegar a 9.000 pasos diarios", "Sueño:", "- Dormir antes de las 23:30"],
     dates: [{ date: addDays(today, 12), label: "Evaluación antropométrica" }],
     stages: [
       { phase: "Mantención", from: 1, to: 2, kcal: 2700, cho: 320, fat: 80, prot: 160, note: "Adaptación: aprender a registrar y llegar a la proteína" },
