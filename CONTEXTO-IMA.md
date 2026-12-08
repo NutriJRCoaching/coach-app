@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.98.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.98.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1058,3 +1058,9 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `ciFirst(c, w)`: el primer check-in real (todas las semanas anteriores saltadas) usa las preguntas de partida `CHECKIN_W1` y guarda `w1` (antes era `w.n === 1`).
 - **Foco en el inicio** (`focusCard`): tarjeta "🎯 Tu foco de esta semana · N metas", por tema. Cuando el coach lo cambia aparece abierta, con borde rojo y "Nuevo"; ya vista queda plegada (se abre tocándola). Lo visto se recuerda en el celular (LS `ima-focus-seen-<cid>` = las metas).
 - Probado en demo con el caso de Martín (ya no sale el check-in; tarjeta nueva abierta y después plegada) y simulado día a día del 8 al 21-dic: con inicio 2-dic el primero se pide lun 14 y mar 15 (semana 2) con las preguntas de partida; con inicio 7-dic, dom 13 y lun 14 (semana 1).
+
+## v1.98.1 (8-dic) — Manual "?" con pantallazos actuales
+- Pantallazos de `icons/manual/*.webp` regenerados desde la versión actual (modo demo, `scripts/manual-shots.py`; si `/usr/bin/google-chrome` no existe, quitar `executable_path`). Imagen con `?v=2` para que no quede la vieja en caché.
+- Demo: el foco del cliente demo ahora va por tema (para que el pantallazo muestre el formato nuevo).
+- Textos del manual al día: inicio (racha, foco de la semana, macros), entreno (Ver con tempo y tips plegados, ajustes del coach en rojo), progreso (Ver y calificar, timeline), check-in (aparece el día de su check-in, marcar cada meta del foco, borrador guardado).
+- Martín Contreras: inicio de asesoría 2-dic (semanas mié→mar), acceso a la app desde el 8-dic y check-in los lunes por comodidad → con la regla de v1.98.0 su primer check-in se le pide el lun 14 (cubre la semana 2, 9–15 dic) con las preguntas de partida.
