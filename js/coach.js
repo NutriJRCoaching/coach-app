@@ -9,6 +9,7 @@ import { e1rm } from "./util.js";
 import { keyPhrases } from "./transcribe.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
+import { nkEx, sameEx, dupGroups } from "./exnames.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
 import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
@@ -922,6 +923,7 @@ async function saveRoutine(R, silent) {
   let list = [];
   if (!r.isNew) { const m = modsBetween(old, r.exercises); list = m.list; r.exercises.forEach((e) => (e.changed = m.ids.has(e.id))); }
   const all = [...pre, ...list];
+  const libN = await libSyncRoutine(r.exercises).catch((err) => (console.error(err), 0)); // v1.94: los ejercicios y reemplazos nuevos entran a la biblioteca
   const data = { name: r.name, exercises: r.exercises, note: r.note || "", order: r.order ?? 0, updatedAt: Date.now(), ...(r.wWeek ? { wWeek: r.wWeek } : {}) };
   if (all.length) data.changes = { week: w.key, list: all, pre, base: JSON.stringify(old), baseNote: oldNote, at: Date.now() };
   else if (sameWk) data.changes = null; // deshiciste todo: el cliente no ve aviso de modificaciones
@@ -935,8 +937,9 @@ async function saveRoutine(R, silent) {
   if (data.changesHist) r.changesHist = data.changesHist;
   // v1.53: la rutina ya NO se marca revisada sola al guardar; el coach la marca con "Revisada · ajustes listos"
   R.orig = JSON.stringify(r.exercises); R.origNote = r.note || ""; r.isNew = false;
-  if (!silent) { toast(all.length ? `Guardado · ${all.length} cambio(s) marcados para el cliente` : "Guardado"); refresh(); }
-  else resetAlerts();
+  const libT = libN ? ` · ${libN} ejercicio${libN > 1 ? "s" : ""} nuevo${libN > 1 ? "s" : ""} en la biblioteca` : "";
+  if (!silent) { toast((all.length ? `Guardado · ${all.length} cambio(s) marcados para el cliente` : "Guardado") + libT); refresh(); }
+  else { resetAlerts(); if (libN) toast(`${libN} ejercicio${libN > 1 ? "s" : ""} nuevo${libN > 1 ? "s" : ""} agregado${libN > 1 ? "s" : ""} a la biblioteca`); }
 }
 act("rSave", () => saveRoutine(RE, false));
 // Guardado automático y Deshacer (undo.js): la rutina que está abierta en Entrenamiento
@@ -1787,6 +1790,8 @@ async function library() {
   const ex = (await db.get("library/exercises"))?.items || [], gd = (await db.get("library/guides"))?.items || [], fd = await db.get("library/foods");
   CLS = (await db.list("clients")).filter((c) => !c.archived && !c.example).sort((a, b) => (a.name || "").localeCompare(b.name || "", "es"));
   const MXc = await loadMatrix(true);
+  const U = await libUsage(ex); LUSE = U.use; LMISS = U.missing; LIBX = ex; DUPS = dupGroups(ex);
+  const LF = LIBF, shown = (e) => LF !== "uso" || U.use.has(e.id), used = ex.filter((e) => U.use.has(e.id));
   const val = (k, sv) => MXc[k]?.[sv] ?? defaultOf(k, sv);
   let grp = "";
   const svcTable = `<div class="card"><div class="card-t">Servicios: qué incluye cada asesoría</div><p class="muted small">Marca qué ve el cliente según su tipo de asesoría. Los cambios se aplican de inmediato a todos los clientes de ese servicio. Para ver el resultado usa “Ver como cliente” o crea un cliente de ejemplo de cada tipo.</p>
@@ -1805,9 +1810,12 @@ async function library() {
   <div class="row gap"><button class="btn primary" data-a="obSave">Guardar</button><button class="btn" data-a="obOpen">Ver cómo se ve</button></div></div>`;
   return `<h1>Biblioteca</h1>${obCard}${payCard}${svcTable}
   <div class="card"><div class="row between"><div class="card-t">Base de ejercicios (${ex.length}) · ${ex.filter((e) => e.video).length} con video · ${ex.filter((e) => e.tips).length} con tips</div><button class="btn tiny" data-a="renRev" title="Compara el nombre de cada ejercicio en las rutinas con el que tenía la última vez que el cliente lo entrenó">🔍 Revisar cambios de nombre en rutinas</button> <button class="btn tiny" data-a="libGuess">Asignar grupo muscular automáticamente</button></div>
-  <p class="muted small">Al escribir un ejercicio en una rutina se completan solos su video, sus tips y sus reemplazos. Las variantes (agarre en V, recto, sentado…) pueden copiar los tips de la principal.</p>
-  <div class="scroll-x"><table class="tbl libt"><tr><th>Ejercicio</th><th>Reemplazos</th><th>Video</th><th>Tips</th><th>Tips de ejecución (uno por línea)</th><th></th></tr>
-  ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g); return items.length || g ? `<tr class="svg mgh" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td colspan="6"><span class="row between"><span><span class="mdot"></span>${g || "Sin grupo"} (${items.length})</span>${g ? `<button class="btn tiny mgadd" data-a="libExAdd" data-g="${esc(g)}" title="Agregar un ejercicio a ${esc(g)}">＋ Agregar</button>` : ""}</span></td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr class="libmr" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name">${g ? "" : `<select data-a-change="libEx" data-k="${k}" data-f="group" title="Asignar grupo muscular"><option value="">Asignar grupo…</option>${MUSCLES.map((m) => `<option>${m}</option>`).join("")}</select>`}</td>
+  <p class="muted small">Al escribir un ejercicio en una rutina se completan solos su video, sus tips y sus reemplazos. Los ejercicios y reemplazos nuevos que escribas en una rutina entran solos a la biblioteca al guardarla.</p>
+  <div class="row gap wrap libf"><button class="btn tiny ${LF === "uso" ? "ghost" : "primary"}" data-a="libFilt" data-f="all">Todos (${ex.length})</button><button class="btn tiny ${LF === "uso" ? "primary" : "ghost"}" data-a="libFilt" data-f="uso" title="En la rutina de algún cliente o en sus reemplazos">En uso por clientes (${used.length})</button><button class="btn tiny ${DUPS.length ? "warnb" : "ghost"}" data-a="libDups">🔁 Posibles repetidos (${DUPS.length})</button>${U.missing.length ? `<button class="btn tiny warnb" data-a="libMiss">＋ ${U.missing.length} de las rutinas sin agregar</button>` : ""}</div>
+  ${LF === "uso" ? `<p class="small mt">En uso: <b>${used.length}</b> ejercicios · sin video <b>${used.filter((e) => !e.video).length}</b> · sin tips <b>${used.filter((e) => !e.tips).length}</b>. Son los que te conviene grabar y completar primero.</p>` : ""}
+  <div class="scroll-x"><table class="tbl libt"><tr><th>Ejercicio</th><th>Uso</th><th>Reemplazos</th><th>Video</th><th>Tips</th><th>Tips de ejecución (uno por línea)</th><th></th></tr>
+  ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g && shown(e)); return items.length || (g && LF !== "uso") ? `<tr class="svg mgh" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td colspan="7"><span class="row between"><span><span class="mdot"></span>${g || "Sin grupo"} (${items.length})</span>${g ? `<button class="btn tiny mgadd" data-a="libExAdd" data-g="${esc(g)}" title="Agregar un ejercicio a ${esc(g)}">＋ Agregar</button>` : ""}</span></td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr class="libmr" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name">${g ? "" : `<select data-a-change="libEx" data-k="${k}" data-f="group" title="Asignar grupo muscular"><option value="">Asignar grupo…</option>${MUSCLES.map((m) => `<option>${m}</option>`).join("")}</select>`}</td>
+    <td>${usoCell(e.id)}</td>
     <td>${(() => { const n = (e.subs || []).filter((id) => ex.some((x) => x.id === id)).length; return `<button class="btn tiny ${n ? "" : "ghost"}" data-a="libSubs" data-id="${e.id}">${n ? `${n} reemplazo${n > 1 ? "s" : ""}` : "Elegir"}</button>`; })()}</td>
     <td class="center">${e.video ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td><td class="center">${e.tips ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td>
     <td><textarea rows="1" data-a-change="libEx" data-k="${k}" data-f="tips">${esc(e.tips || "")}</textarea></td><td><button class="icon-btn" data-a="libExDel" data-k="${k}">✕</button></td></tr>`).join("") : ""; }).join("")}</table></div>
@@ -1824,6 +1832,112 @@ act("svcReset", async () => { if (!(await confirmBox("¿Volver a los valores de 
 act("paySet", async (el) => { await db.set("library/payment", { [el.dataset.k]: el.value.trim(), at: Date.now() }); PAYD = null; toast("Guardado"); });
 act("obSave", async () => { await db.set("library/onboarding", { videoUrl: $("#obV").value.trim(), text: $("#obT").value.trim(), manualUrl: $("#obM").value.trim(), at: Date.now() }, false); toast("Bienvenida guardada ✓"); });
 const libSave = async (doc, items) => { await db.set("library/" + doc, { items }, false); };
+// ---------- v1.94.0 (Joaquín): la biblioteca se arma desde las rutinas de los clientes, filtro "En uso" y posibles repetidos
+let LIBF = "all", LUSE = new Map(), LMISS = [], LIBX = [], DUPS = [];
+act("libFilt", (el) => { LIBF = el.dataset.f; refresh(); });
+// Dónde se usa cada ejercicio de la biblioteca: rutinas de clientes activos (no las propias de solo nutrición), sus reemplazos,
+// y los reemplazos SOS de la biblioteca (subs) de esos ejercicios, que el cliente también puede elegir.
+async function libUsage(lib) {
+  const byId = new Map(lib.map((l) => [l.id, l])), byN = new Map(lib.map((l) => [nkEx(l.name), l]));
+  const find = (e) => byN.get(nkEx(e.name)) || (e.libId && byId.get(e.libId)) || null;
+  const use = new Map(), miss = new Map();
+  const add = (l, x) => { if (!use.has(l.id)) use.set(l.id, []); use.get(l.id).push(x); };
+  const lack = (name, group, tips, w) => { const k = nkEx(name); if (!miss.has(k)) miss.set(k, { name: name.trim(), group, tips: tips || "", where: [] }); miss.get(k).where.push(w); };
+  const rr = await Promise.all(CLS.filter((c) => c.service !== "nutricion").map(async (c) => [c, await db.list(`clients/${c.id}/routines`).catch(() => [])]));
+  for (const [c, rs] of rr) for (const r of rs) {
+    if (r.own) continue;
+    for (const e of r.exercises || []) {
+      const nm = (e.name || "").trim(); if (!nm) continue; const l = find(e), w = { c: c.name || "", r: r.name || "" };
+      if (l) add(l, { ...w, how: "rutina" }); else lack(nm, guessMuscle(nm), e.notes, w);
+      for (const a of e.alts || []) { const an = (a.name || "").trim(); if (!an) continue; const la = byN.get(nkEx(an)); if (la) add(la, { ...w, how: "reemplazo", of: nm }); else lack(an, l?.group || guessMuscle(an), a.tips, { ...w, of: nm }); }
+    }
+  }
+  for (const id of [...use.keys()]) { if (!use.get(id).some((x) => x.how === "rutina")) continue; const l = byId.get(id); for (const s of l?.subs || []) if (byId.has(s)) add(byId.get(s), { how: "sub", of: l.name }); }
+  return { use, missing: [...miss.values()] };
+}
+const usoList = (id) => { const L = LUSE.get(id) || [], seen = new Set(); return L.map((x) => x.how === "sub" ? `Reemplazo SOS de ${x.of}` : `${x.c} · ${x.r}${x.how === "reemplazo" ? ` (reemplazo de ${x.of})` : ""}`).filter((t) => !seen.has(t) && seen.add(t)); };
+function usoCell(id) {
+  const L = LUSE.get(id); if (!L?.length) return '<span class="muted small">—</span>';
+  const cs = [...new Set(L.filter((x) => x.c).map((x) => x.c))];
+  return `<button class="lnk small" data-a="libUse" data-id="${id}">${cs.length ? `<b>${cs.length}</b> cliente${cs.length > 1 ? "s" : ""}<br><span class="muted">${esc(cs.map((n) => n.split(" ")[0]).join(", "))}</span>` : "Reemplazo SOS"}</button>`;
+}
+act("libUse", (el) => { const e = LIBX.find((x) => x.id === el.dataset.id); sheet(`Dónde se usa ${e?.name || ""}`, `<ul class="small">${usoList(el.dataset.id).map((t) => `<li>${esc(t)}</li>`).join("")}</ul><button class="btn block mt" data-a="closeSheet">Listo</button>`); });
+// Al guardar una rutina: cada ejercicio y cada reemplazo que no esté en la biblioteca (mismo nombre sin tildes ni mayúsculas) se agrega,
+// con su grupo muscular (los reemplazos, el del ejercicio principal). El ejercicio queda enlazado (libId) al de la biblioteca con su nombre.
+async function libSyncRoutine(list) {
+  const items = (await db.get("library/exercises"))?.items || []; if (!items.length) return 0; // sin biblioteca leída no se escribe (no pisarla)
+  const byN = new Map(items.map((l) => [nkEx(l.name), l])); let n = 0;
+  const get = (name, group, tips, video) => { const k = nkEx(name); let l = byN.get(k); if (!l) { l = { id: uid(), name: name.trim(), group: group || guessMuscle(name), video: video || "", alts: [], tips: tips || "" }; items.push(l); byN.set(k, l); n++; } return l; };
+  for (const e of list || []) {
+    const nm = (e.name || "").trim(); if (!nm) continue; const l = get(nm, "", e.notes, e.video); if (e.libId !== l.id) e.libId = l.id;
+    for (const a of e.alts || []) if ((a.name || "").trim()) get(a.name, l.group, a.tips, a.video);
+  }
+  if (n) await libSave("exercises", items); return n;
+}
+// Cambia en las rutinas de TODOS los clientes los ejercicios (por nombre o libId) y reemplazos (por nombre) al ejercicio K.
+// También en la versión anterior guardada (changes.base) y en la rutina abierta, así no le aparece al cliente como modificación.
+async function routinesUse(K, names, oids = new Set()) {
+  const fixL = (L) => { let ch = 0; for (const x of L || []) { if (oids.has(x.libId) || names.has(nkEx(x.name))) { if (x.name !== K.name || x.libId !== K.id) ch++; x.name = K.name; x.libId = K.id; } for (const a of x.alts || []) if (names.has(nkEx(a.name)) && a.name !== K.name) { a.name = K.name; ch++; } } return ch; };
+  let n = 0;
+  for (const c of await db.list("clients")) for (const r of await db.list(`clients/${c.id}/routines`).catch(() => [])) {
+    if (r.own) continue; const k = fixL(r.exercises); if (!k) continue; n += k;
+    const up = { exercises: r.exercises };
+    if (r.changes?.base) { try { const b = JSON.parse(r.changes.base); if (fixL(b)) up.changes = { ...r.changes, base: JSON.stringify(b) }; } catch {} }
+    await db.set(`clients/${c.id}/routines/${r.id}`, up);
+    if (RE?.cid === c.id && RE.r?.id === r.id) { fixL(RE.r.exercises); try { const o = JSON.parse(RE.orig || "[]"); fixL(o); RE.orig = JSON.stringify(o); } catch {} }
+  }
+  return n;
+}
+const dupScore = (x) => (LUSE.get(x.id)?.length || 0) * 10 + (x.video ? 5 : 0) + (x.tips ? 3 : 0) + (x.subs?.length ? 1 : 0);
+function dupSheet() {
+  sheet("Posibles repetidos", DUPS.length ? `<p class="small muted">Nombres casi iguales en la biblioteca (palabras de más o de menos como “en” o “con”, tildes, orden, plurales o una letra distinta). Marca el nombre que quieres dejar y toca <b>Juntar</b>: los otros se borran de la biblioteca, su video, tips y reemplazos pasan al que queda, y en las rutinas de tus clientes se cambia el nombre (no les aparece como modificación).</p>
+  ${DUPS.map((g, gi) => { const best = g.reduce((b, x) => (dupScore(x) > dupScore(b) ? x : b), g[0]);
+    return `<div class="card mt">${g.map((x) => { const u = usoList(x.id); return `<label class="chk dupi"><input type="radio" name="dup${gi}" value="${x.id}" ${x === best ? "checked" : ""}> <span><b>${esc(x.name)}</b> <small class="muted">· ${esc([x.group || "Sin grupo", x.video ? "video ✓" : "", x.tips ? "tips ✓" : ""].filter(Boolean).join(" · "))}</small><br><small class="${u.length ? "" : "muted"}">${u.length ? `En uso: ${esc(u.join("; "))}` : "Sin uso en rutinas"}</small></span></label>`; }).join("")}
+    <div class="row gap mt"><button class="btn primary tiny" data-a="libMerge" data-g="${gi}">Juntar en el marcado</button><button class="btn tiny ghost" data-a="libNotDup" data-g="${gi}">No son el mismo</button></div></div>`; }).join("")}` : "<p>✓ No hay nombres repetidos en la biblioteca.</p>", { wide: true, onClose: () => { if (LIBR) { LIBR = false; refresh(); } } });
+}
+act("libDups", () => dupSheet());
+act("libMerge", async (el) => {
+  const gi = el.dataset.g, g = DUPS[+gi]; if (!g) return;
+  const keep = document.querySelector(`input[name="dup${gi}"]:checked`)?.value, K0 = g.find((x) => x.id === keep); if (!K0) return;
+  const others = g.filter((x) => x.id !== keep);
+  if (!(await confirmBox(`¿Juntar ${others.map((x) => `“${x.name}”`).join(", ")} en “${K0.name}”? En las rutinas de tus clientes queda “${K0.name}”.`, "Juntar"))) return;
+  const items = (await db.get("library/exercises"))?.items || [], K = items.find((x) => x.id === keep); if (!K) return;
+  const oids = new Set(others.map((x) => x.id)), O = items.filter((x) => oids.has(x.id));
+  for (const o of O) {
+    for (const [k, v] of Object.entries(o)) { if (["id", "name", "subs", "notDup"].includes(k)) continue; const cur = K[k]; if (cur == null || cur === "" || (Array.isArray(cur) && !cur.length)) K[k] = v; }
+    K.subs = [...new Set([...(K.subs || []), ...(o.subs || [])])]; K.notDup = [...new Set([...(K.notDup || []), ...(o.notDup || [])])];
+  }
+  K.subs = (K.subs || []).filter((id) => id !== K.id && !oids.has(id)); K.notDup = (K.notDup || []).filter((id) => id !== K.id && !oids.has(id));
+  const rest = items.filter((x) => !oids.has(x.id));
+  rest.forEach((x) => { if (x === K) return; if (x.subs?.some((id) => oids.has(id))) x.subs = [...new Set(x.subs.map((id) => (oids.has(id) ? K.id : id)))].filter((id) => id !== x.id); if (x.notDup?.some((id) => oids.has(id))) x.notDup = x.notDup.filter((id) => !oids.has(id)); });
+  await libSave("exercises", rest);
+  const n = await routinesUse(K, new Set(O.map((x) => nkEx(x.name))), oids);
+  toast(`Juntado en “${K.name}”${n ? ` · corregido en ${n} ejercicio(s) de las rutinas` : ""} ✓`);
+  LIBX = rest; DUPS = dupGroups(rest); LUSE = (await libUsage(rest)).use; LIBR = true; dupSheet();
+});
+act("libNotDup", async (el) => {
+  const g = DUPS[+el.dataset.g]; if (!g) return; const ids = g.map((x) => x.id), items = (await db.get("library/exercises"))?.items || [];
+  items.forEach((x) => { if (ids.includes(x.id)) x.notDup = [...new Set([...(x.notDup || []), ...ids.filter((i) => i !== x.id)])]; });
+  await libSave("exercises", items); toast("Listo: no se volverán a mostrar como repetidos"); LIBX = items; DUPS = dupGroups(items); LIBR = true; dupSheet();
+});
+// Ejercicios escritos en rutinas (o reemplazos) que no están en la biblioteca: agregarlos, o usar uno parecido que ya existe
+function missSheet() {
+  sheet("De las rutinas, sin agregar a la biblioteca", LMISS.length ? `<p class="small muted">Están en rutinas o reemplazos de tus clientes, pero no en la biblioteca. Desde ahora entran solos al guardar la rutina. Si alguno es el mismo que uno que ya tienes, toca <b>Usar</b> y se corrige el nombre en las rutinas.</p>
+  <div class="scroll-x"><table class="tbl small"><tr><th>Ejercicio</th><th>Grupo</th><th>Dónde</th><th></th></tr>${LMISS.map((m, i) => { const sim = LIBX.find((l) => sameEx(l.name, m.name)), wh = [...new Set(m.where.map((w) => `${(w.c || "").split(" ")[0]} · ${w.r}${w.of ? " (reemplazo)" : ""}`))];
+    return `<tr><td><b>${esc(m.name)}</b>${sim ? `<br><small>¿Es el mismo que “${esc(sim.name)}”?</small>` : ""}</td><td>${esc(m.group || "Sin grupo")}</td><td>${esc(wh.join(", "))}</td><td>${sim ? `<button class="btn tiny" data-a="libMissUse" data-i="${i}" data-id="${sim.id}">Usar “${esc(sim.name)}”</button>` : ""}</td></tr>`; }).join("")}</table></div>
+  <button class="btn primary block mt" data-a="libMissAdd">Agregar ${LMISS.length === 1 ? "este ejercicio" : `los ${LMISS.length}`} a la biblioteca</button>` : "<p>✓ Todos los ejercicios de las rutinas están en la biblioteca.</p>", { wide: true, onClose: () => { if (LIBR) { LIBR = false; refresh(); } } });
+}
+act("libMiss", () => missSheet());
+act("libMissUse", async (el) => {
+  const m = LMISS[+el.dataset.i], K = LIBX.find((x) => x.id === el.dataset.id); if (!m || !K) return;
+  const n = await routinesUse(K, new Set([nkEx(m.name)])); LMISS.splice(+el.dataset.i, 1); LIBR = true;
+  toast(`Ahora dice “${K.name}”${n ? ` en ${n} ejercicio(s) de las rutinas` : ""} ✓`); missSheet();
+});
+act("libMissAdd", async () => {
+  const items = (await db.get("library/exercises"))?.items || [], have = new Set(items.map((l) => nkEx(l.name))); let n = 0;
+  for (const m of LMISS) if (!have.has(nkEx(m.name))) { items.push({ id: uid(), name: m.name, group: m.group || "", video: "", alts: [], tips: m.tips || "" }); have.add(nkEx(m.name)); n++; }
+  await libSave("exercises", items); LMISS = []; closeSheet(); toast(`${n} ejercicio(s) agregados a la biblioteca ✓`); refresh();
+});
 // v1.88.0 (Joaquín): reemplazos por ejercicio. Al tocar "Elegir" salen todos los ejercicios del mismo grupo muscular y él marca cuáles sirven
 // de reemplazo (lib item `subs` = [ids]). Es lo único que el cliente puede elegir en "Reemplazo SOS" (ya no escribe nombres).
 let LIBR = false;
