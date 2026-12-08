@@ -1615,8 +1615,9 @@ async function supSave(fn) { const c = await getClient(CW.cid), L = JSON.parse(J
 act("supAdd", () => supSave((L) => L.push({ id: uid(), name: "", dose: "", when: "" })));
 act("supDel", (el) => supSave((L) => L.splice(+el.dataset.k, 1)));
 act("supF", (el) => supSave((L) => { if (L[+el.dataset.k]) L[+el.dataset.k][el.dataset.f] = el.value; }));
-const planDocCard = (c) => `<div class="card"><div class="card-t">PDF e indicaciones del plan</div><div class="grid2"><label>Link al PDF del plan (Drive) · el cliente lo abre desde “Mi plan”<input value="${esc(c.plan?.pdfUrl || "")}" data-a-change="planDoc" data-k="pdfUrl" placeholder="https://drive.google.com/…"></label>
-  <label>Indicaciones del plan (las ve abajo de su plan; vacío = nada)<textarea rows="2" data-a-change="planDoc" data-k="notes">${esc(c.plan?.notes || "")}</textarea></label></div></div>`;
+const planDocCard = (c) => `<div class="card"><div class="card-t">PDF e indicaciones del plan</div><div class="grid2"><label>Link al PDF del plan (Drive) · el cliente lo abre desde “Mi plan”<input value="${esc(c.plan?.pdfUrl || "")}" data-a-change="planDoc" data-k="pdfUrl" placeholder="https://drive.google.com/… o sube el archivo"></label>
+  <label>Indicaciones del plan (las ve abajo de su plan; vacío = nada)<textarea rows="2" data-a-change="planDoc" data-k="notes">${esc(c.plan?.notes || "")}</textarea></label></div>
+  <label class="btn small upfile">⬆ Subir PDF del plan<input type="file" accept="application/pdf,image/*" hidden data-a-change="planPdfFile"></label> <small class="muted">Se guarda en tu Drive (carpeta “IMA · Documentos”) y el link queda puesto solo</small></div>`;
 act("planDoc", async (el) => { const c = await getClient(CW.cid); await db.set("clients/" + CW.cid, { plan: { ...(c.plan || {}), [el.dataset.k]: el.value.trim() } }); resetAlerts(); toast("Guardado"); });
 
 // ---------- Datos y objetivos
@@ -1836,7 +1837,7 @@ async function library() {
     <td class="center">${e.video ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td><td class="center">${e.tips ? '<span class="g">✓</span>' : '<span class="muted">—</span>'}</td>
     <td><textarea rows="1" data-a-change="libEx" data-k="${k}" data-f="tips">${esc(e.tips || "")}</textarea></td><td><button class="icon-btn" data-a="libExDel" data-k="${k}">✕</button></td></tr>`).join("") : ""; }).join("")}</table></div>
   <p class="muted small">Para agregar un ejercicio usa <b>＋ Agregar</b> en el encabezado de su grupo.</p></div>
-  <div class="card"><div class="card-t">Guías para clientes</div><p class="muted small">Guías generales (porciones de intercambio, no pasar hambre…). Elige quién la ve: al subirla le aparece un aviso en su inicio. El plan de cada cliente va en su pestaña "Plan alimentación".</p>${gd.map((g, k) => `<div class="guiderow"><div class="row gap"><input value="${esc(g.title)}" data-a-change="libG" data-k="${k}" data-f="title" placeholder="Título"><input class="grow" value="${esc(g.url)}" data-a-change="libG" data-k="${k}" data-f="url" placeholder="Link (PDF en Drive)"><input class="grow" value="${esc(g.desc || "")}" data-a-change="libG" data-k="${k}" data-f="desc" placeholder="Descripción"><button class="icon-btn" data-a="libGDel" data-k="${k}">✕</button></div>
+  <div class="card"><div class="card-t">Guías para clientes</div><p class="muted small">Guías generales (porciones de intercambio, no pasar hambre…). Elige quién la ve: al subirla le aparece un aviso en su inicio. El plan de cada cliente va en su pestaña "Plan alimentación".</p>${gd.map((g, k) => `<div class="guiderow"><div class="row gap"><input value="${esc(g.title)}" data-a-change="libG" data-k="${k}" data-f="title" placeholder="Título"><input class="grow" value="${esc(g.url)}" data-a-change="libG" data-k="${k}" data-f="url" placeholder="Link (PDF en Drive) o sube el archivo →"><label class="btn tiny upfile" title="Sube el PDF a tu Google Drive y pone el link solo">⬆ Subir PDF<input type="file" accept="application/pdf,image/*" hidden data-a-change="libGFile" data-k="${k}"></label><input class="grow" value="${esc(g.desc || "")}" data-a-change="libG" data-k="${k}" data-f="desc" placeholder="Descripción"><button class="icon-btn" data-a="libGDel" data-k="${k}">✕</button></div>
     <div class="row gap wrap small"><span class="muted">La ven:</span><select data-a-change="libG" data-k="${k}" data-f="who"><option value="">Todos los clientes</option>${Object.entries(SERVICES).map(([v, t]) => `<option value="${v}" ${g.who === v ? "selected" : ""}>Solo ${t}</option>`).join("")}<option value="clientes" ${g.who === "clientes" ? "selected" : ""}>Clientes específicos</option></select>
     ${g.who === "clientes" ? `<span class="row gap wrap">${CLS.map((c) => `<label class="chk"><input type="checkbox" ${(g.ids || []).includes(c.id) ? "checked" : ""} data-a-change="libGId" data-k="${k}" data-id="${c.id}"> ${esc(c.name || "")}</label>`).join("")}</span>` : ""}</div></div>`).join("")}<button class="btn" data-a="libGAdd">＋ Guía</button></div>
   <div class="card"><div class="card-t">Base de alimentos para el registro</div><p class="muted small">El registro usa el <b>aporte real por 100 g</b>: 600 alimentos de la <b>Tabla de Composición de Alimentos INTA 2018</b> (lo que no trae, del USDA), más 5.076 productos envasados chilenos verificados de Open Food Facts y los que escaneen o creen tus clientes. Cada alimento tiene su grupo de intercambio, así igual se descuentan porciones de la pauta.${fd?.items?.length ? ` Además tienes ${fd.items.length} alimentos propios agregados.` : ""}</p>
@@ -2033,6 +2034,23 @@ let CLS = [];
 act("tmCopy", async (el) => { try { await navigator.clipboard.writeText(el.dataset.t); toast("Copiado"); } catch { toast("No se pudo copiar"); } });
 act("libG", async (el) => { const items = (await db.get("library/guides"))?.items || []; const g = items[+el.dataset.k]; g[el.dataset.f] = el.value; if (el.dataset.f === "url" && el.value && !g.at) g.at = Date.now(); await libSave("guides", items); toast("Guardado"); if (el.dataset.f === "who") refresh(); });
 act("libGId", async (el) => { const items = (await db.get("library/guides"))?.items || []; const g = items[+el.dataset.k], ids = new Set(g.ids || []); el.checked ? ids.add(el.dataset.id) : ids.delete(el.dataset.id); g.ids = [...ids]; g.at = Date.now(); await libSave("guides", items); toast("Guardado"); });
+// v1.97 (Joaquín: "no me deja agregar PDFs"): sube el archivo a su Drive (carpeta "IMA · Documentos", visible con el link) y pone el link
+async function docUpload(el, label) {
+  const f = el.files?.[0]; if (!f) return null;
+  if (f.size > 50 * 1048576) { toast("El archivo pesa más de 50 MB"); return null; }
+  const lb = el.closest("label"), t0 = lb?.firstChild?.textContent;
+  try { const link = await uploadToDrive(f, `${label} · ${f.name}`, (q) => { if (lb?.firstChild) lb.firstChild.textContent = `Subiendo… ${Math.round(q * 100)} %`; }, "IMA · Documentos"); toast("PDF subido ✓"); return { link, name: f.name.replace(/\.[^.]+$/, "") }; }
+  catch (e) { toast("No se pudo subir: " + (e.message || e), 6000); if (lb?.firstChild) lb.firstChild.textContent = t0; return null; }
+}
+act("libGFile", async (el) => {
+  const r = await docUpload(el, "Guía"); if (!r) return;
+  const items = (await db.get("library/guides"))?.items || [], g = items[+el.dataset.k]; if (!g) return;
+  g.url = r.link; if (!g.title) g.title = r.name; g.at = Date.now(); await libSave("guides", items); refresh();
+});
+act("planPdfFile", async (el) => {
+  const c = await getClient(CW.cid), r = await docUpload(el, `Plan ${c?.name || ""}`); if (!r) return;
+  await db.set("clients/" + CW.cid, { plan: { ...(c.plan || {}), pdfUrl: r.link } }); resetAlerts(); refresh();
+});
 act("libGAdd", async () => { const items = (await db.get("library/guides"))?.items || []; items.push({ title: "", url: "" }); await libSave("guides", items); refresh(); });
 act("libGDel", async (el) => { const items = (await db.get("library/guides"))?.items || []; items.splice(+el.dataset.k, 1); await libSave("guides", items); refresh(); });
 act("foodCsv", async (el) => {
