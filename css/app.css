@@ -1197,3 +1197,8 @@ details.focuscard > summary { list-style: none; cursor: pointer; display: flex; 
 details.focuscard > summary::-webkit-details-marker { display: none; }
 details.focuscard > summary::after { content: "▸"; margin-left: auto; color: var(--muted); } details.focuscard[open] > summary::after { content: "▾"; }
 details.focuscard .focus { margin-top: 10px; }
+
+/* v1.99.0: "según lo que registraste" dentro del check-in */
+.ci-reg { background: var(--surf2); border-radius: 12px; padding: 8px 10px; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.ci-regrow { display: flex; flex-direction: column; } .ci-regrow > span { font-size: 13px; font-weight: 600; } .ci-regrow small { color: var(--muted); }
+.ci-regrow small .r { color: var(--r); } .ci-regrow small .y { color: var(--y); }

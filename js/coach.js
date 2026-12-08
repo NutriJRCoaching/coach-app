@@ -382,6 +382,7 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
   ${sub("Pesaje", (r) => r.x.weight ? `${r.x.weightFast === false ? '<span class="r">sin ayuno</span>' : '<span class="g">ayunas</span>'}${r.x.weightBath === false ? '<br><span class="y">sin baño</span>' : ""}` : "—")}
   ${sep("Alimentación")}${[["kcal", "Calorías", (r) => r.t.kcal, c.kcal, r0], ["cho", "CHO (g)", (r) => r.t.cho, c.cho, r0], ["fat", "Lípidos (g)", (r) => r.t.fat, c.fat, r0], ["prot", "Proteína (g)", (r) => r.t.prot, c.prot, r0]].map(num).join("")}
   ${sep("Actividad")}${num(["steps", "Pasos", (r) => r.x.steps, c.steps, (v) => r0(v).toLocaleString("es-CL")])}${cardioRow()}
+  ${sep("Digestión")}${sub("Deposiciones", (r) => (r.x.depos == null ? "—" : r.x.depos))}${sub("Molestias", (r) => (r.x.gut ? `<span class="r">${esc(r.x.gut)}</span>` : "—"))}
   ${sep("Hidratación y descanso")}${num(["water", "Agua (ml)", (r) => r.water, c.water, r0])}${num(["sleep", "Sueño (h)", (r) => r.sl, c.sleep, r1])}
   ${sub("Calidad sueño", (r) => r.x.sleep?.quality || "—")}${sub("Cafeína PM (día anterior)", (r) => (r.x.cafPM == null ? "—" : r.x.cafPM ? '<span class="y">Sí</span>' : '<span class="g">No</span>'))}
   </table><div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span><span class="muted">Pasarse en pasos, agua, sueño o proteína no se marca como malo. Peso corregido = si se pesó sin ir al baño, se restan ${STOOL_KG * 1000} g (una deposición promedio).${plan ? " 🏋️ = otro gimnasio." : ""}</span></div>${extra}</div>`;
@@ -1245,7 +1246,7 @@ function ciAnswers(ci, c) {
 function ciKey(ci) {
   if (ci.form === "nut") { const it = [["Meta que más le costó", ci.nMetaCosto, "#ef4444"], ["Lo más difícil con la alimentación", ci.nDificil, "#ef4444"], ["Lo más fácil", ci.nFacil, "#22c55e"], ["Orgullosa/o de", ci.nOrgullo, "#22c55e"], ["Quiere mejorar", ci.nMejorar, "#eab308"], ["Dudas", ci.nDudas, "#3b82f6"], ["Necesita de ti", ci.nNecesita, "#3b82f6"], ["Algo más", ci.nOtro, "#94a3b8"]].filter(([, v]) => v);
     return it.length ? `<div class="cikey">${it.map(([l, v, col]) => `<div class="ck2" style="--kc:${col}"><small>${l}</small><p>${esc(v)}</p></div>`).join("")}</div>` : ""; }
-  const it = [["Seguimiento de su foco", ci.focoRes?.length ? ci.focoRes.map((x) => `${x.t ? x.t + ": " : ""}${x.it} → ${x.r || "sin responder"}`).join("\n") + (ci.accionDet ? `\n· ${ci.accionDet}` : "") : ci.accionFoco ? `${ci.accionFoco} → ${ci.accion || "sin responder"}${ci.accionDet ? ` · ${ci.accionDet}` : ""}` : "", "#eab308"], [ci.w1 ? "Primera semana · más fácil de lo que esperaba" : "Progreso · qué se le hace más fácil", ci.facil, "#22c55e"], ["Barreras", ci.barrera, "#ef4444"], ["De qué está orgulloso", ci.orgullo, "#22c55e"], ["La próxima semana", ci.proxSemana, "#3b82f6"], ["Foco que propone", ci.foco, "#eab308"]].filter(([, v]) => v);
+  const it = [["📞 Pide una llamada", ci.llamada === "Sí" ? ci.llamadaDet || "Sí (no especificó el tema)" : "", "#ef4444"], ["Seguimiento de su foco", ci.focoRes?.length ? ci.focoRes.map((x) => `${x.t ? x.t + ": " : ""}${x.it} → ${x.r || "sin responder"}`).join("\n") + (ci.accionDet ? `\n· ${ci.accionDet}` : "") : ci.accionFoco ? `${ci.accionFoco} → ${ci.accion || "sin responder"}${ci.accionDet ? ` · ${ci.accionDet}` : ""}` : "", "#eab308"], [ci.w1 ? "Primera semana · más fácil de lo que esperaba" : "Progreso · qué se le hace más fácil", ci.facil, "#22c55e"], ["Barreras", ci.barrera, "#ef4444"], ["De qué está orgulloso", ci.orgullo, "#22c55e"], ["La próxima semana", ci.proxSemana, "#3b82f6"], ["Foco que propone", ci.foco, "#eab308"]].filter(([, v]) => v);
   return it.length ? `<div class="cikey">${it.map(([l, v, col]) => `<div class="ck2" style="--kc:${col}"><small>${l}</small><p>${esc(v)}</p></div>`).join("")}</div>` : "";
 }
 async function ciTraining(c, w, sessions, routines) {
@@ -1422,6 +1423,9 @@ async function preanalysis(c0, w) {
     if (ci.consultas) add("resp", "b", `Pregunta: ${esc(ci.consultas)}`);
     if (ci.proxSemana) add("resp", "b", `La próxima semana: ${esc(ci.proxSemana)}`);
     if (ci.sugerencia) add("resp", "b", `Sugerencia: ${esc(ci.sugerencia)}`);
+    if (ci.llamada === "Sí") add("resp", "r", `📞 Pide una llamada rápida esta semana${ci.llamadaDet ? `: ${esc(ci.llamadaDet)}` : ""}`);
+    // v1.99.0: lo que acotó sobre lo registrado (encuesta de sesiones, digestión diaria, sueño)
+    for (const [k, l] of [["entAcotar", "Sobre sus sesiones"], ["digAcotar", "Sobre su digestión"], ["recAcotar", "Sobre su sueño"]]) if (ci[k]) add("resp", "b", `${l}: ${esc(ci[k])}`);
   }
   // v1.76.2 (Joaquín): su propio guion escrito para esa semana, arriba del preanálisis (sale en el guion al grabar, no en el video)
   const note = (await db.get(`clients/${c.id}/prenotes/${w.key}`).catch(() => null))?.text || "";

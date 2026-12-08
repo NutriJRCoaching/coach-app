@@ -1292,6 +1292,26 @@ function sleepBlock(days, w, d0, nDays, q) {
     <p class="small muted">Por esta semana, cuéntame cómo dormiste en general:</p></div>
     ${SLEEP_Q.map(q).join("")}`;
 }
+// v1.99.0 (Joaquín): lo que la app ya registró NO se vuelve a preguntar en el check-in; se le muestra al cliente
+// "según lo que registraste" y abajo un campo para acotar (por si se le pasó anotar algo).
+const SV5 = [["fuerza", "Fuerza"], ["energia", "Energía"], ["doms", "DOMS"], ["general", "General"]];
+function ciEntReg(ses) {
+  if (!ses.length) return `<div class="note small">Esta semana no hay entrenamientos terminados en la app.</div>`;
+  return `<div class="ci-reg"><b class="small">Según lo que anotaste al terminar cada sesión</b>${ses.map((s) => { const sv = s.survey || {}, nums = [sv.intensidad ?? sv.dureza ? `Intensidad ${sv.intensidad ?? sv.dureza}/10` : "", ...SV5.filter(([k]) => sv[k] != null).map(([k, l]) => `${l} ${sv[k]}/5`)].filter(Boolean);
+    const art = sv.articular === "si" ? ` · <span class="r">Molestia articular${sv.articularDet ? ": " + esc(sv.articularDet) : ""}</span>` : sv.articular === "no" ? " · sin molestias articulares" : "";
+    return `<div class="ci-regrow"><span>${fmtDate(s.date)} · ${esc(s.routineName || "Sesión")}${s.otherGym ? " 🏋️" : ""}</span><small>${nums.length ? nums.join(" · ") : '<span class="y">Sin encuesta</span>'}${art}</small></div>`; }).join("")}</div>`;
+}
+function ciDigReg(w, days, d0) {
+  const ds = w.days.filter((d) => d >= d0 && d <= ymd()); if (!ds.length) return "";
+  return `<div class="ci-reg"><b class="small">Según tus registros diarios</b>${ds.map((d) => { const x = days[d] || {};
+    return `<div class="ci-regrow"><span>${fmtDate(d)}</span><small>${x.depos != null ? `${x.depos} deposición${x.depos === 1 ? "" : "es"}` : '<span class="y">Sin registro</span>'}${x.gut ? ` · <span class="r">Molestias: ${esc(x.gut)}</span>` : ""}</small></div>`; }).join("")}</div>`;
+}
+function ciSleepCmp(days, pdays) {
+  const h = (dd) => avg(Object.values(dd || {}).map((d) => sleepHours(d.sleep)).filter((x) => x != null)), a = h(days), b = h(pdays);
+  if (a == null || b == null) return "";
+  const dm = Math.round((a - b) * 60), fh = (x) => `${Math.floor(x)} h ${String(Math.round((x % 1) * 60)).padStart(2, "0")} min`;
+  return `<div class="note small">Semana anterior: ${fh(b)} de promedio → esta semana ${Math.abs(dm) < 10 ? "dormiste más o menos lo mismo" : `dormiste <b>${Math.abs(dm)} min ${dm > 0 ? "más" : "menos"}</b> por noche`}.</div>`;
+}
 let CIFI = null;
 async function checkinView(key) {
   const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
@@ -1302,7 +1322,6 @@ async function checkinView(key) {
   if (!saved.at) { try { const dr = JSON.parse(LS.get(CIK) || "null"); if (dr) Object.assign(CI, dr); } catch {} }
   const days = await getDays(w.first, w.last), REV = saved.at ? [] : ciRevItems(w, days);
   const regDays = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
-  const dep = avg(Object.values(days).map((d) => d.depos).filter((x) => x != null));
   // Seguimiento: el foco que se propuso la semana pasada (o la meta que le dejó el coach)
   const pw = weekInfo(S.client, addDays(w.first, -7)), prevCi = pw.n >= 1 ? await db.get(`${P()}/checkins/${pw.key}`) : null;
   // v1.96: cada meta del foco (por tema) se evalúa por separado; sin metas del coach, el foco que propuso en su check-in anterior
@@ -1310,6 +1329,8 @@ async function checkinView(key) {
   CIFI = FI; const prevFoco = FI.map(goalItemTxt).join(" · "), W1 = ciFirst(S.client, w);
   if (prevFoco && !isNutCi(S.client)) CI.accionFoco = prevFoco;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
+  const wSes = sss.filter((s) => s.date >= w.first && s.date <= w.last && (s.status === "fin" || s.endedAt)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const pdays = pw.n >= 1 && !W1 ? await getDays(pw.first, pw.last).catch(() => ({})) : {};
   const q = ([k, label, type, extra, ph]) => {
     let inp;
     if (type === "text") inp = `<textarea rows="2" data-a-input="ciTxt" data-k="${k}">${esc(CI[k] || "")}</textarea>`;
@@ -1342,9 +1363,10 @@ ${FI.map((x, i) => `${x.t && (i === 0 || FI[i - 1].t !== x.t) ? `<div class="fg-
   ${(() => { hasPlan = has("plan_menus") || has("plan_pdf") || has("plan_pauta"); return ""; })()}${(W1 ? CHECKIN_W1 : CHECKIN).map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}</h3>
     ${sec.open ? `<p class="muted small">Tómate un par de minutos en estas: son las que más me sirven para ajustar tu plan.</p>` : ""}
     ${sec.t === "Entrenamiento" && tp.total ? `<div class="ci-q"><div>Entrenamientos de la semana</div><b>${tp.doneCount} de ${tp.total}</b></div>` : ""}
+    ${sec.t === "Entrenamiento" ? ciEntReg(wSes) : ""}
     ${sec.t === "Nutrición" ? `<div class="ci-q"><div>¿Cuántos días registraste tu alimentación en la app?</div><b>${regDays} de ${nDays}</b></div>` : ""}
-    ${sec.t === "Digestión" && dep != null ? `<div class="note">Según tus registros diarios: ${r1(dep)} deposiciones por día en promedio.</div>` : ""}
-    ${sec.sleep ? sleepBlock(days, w, d0, nDays, q) : ""}
+    ${sec.t === "Digestión" ? ciDigReg(w, days, d0) : ""}
+    ${sec.sleep ? sleepBlock(days, w, d0, nDays, q) + ciSleepCmp(days, pdays) : ""}
     ${sec.q.filter((x) => hasPlan || !PLAN_Q.has(x[0])).map(q).join("")}
     ${sec.t === "Nutrición" && !hasPlan ? `<p class="muted small">Tu asesoría no tiene plan de alimentación: lo que registras en la app se compara con los macros de tu calculadora.</p>` : ""}
     ${sec.t === "Nutrición" && S.client.sex === "F" ? q(["ciclo", "¿Estás en tu ciclo menstrual?", ["Sí", "No"]]) : ""}</div>`).join("")}
