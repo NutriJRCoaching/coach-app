@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.91.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.92.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1005,3 +1005,10 @@ PENDIENTE:
 
 ## v1.91.3 (7-dic)
 - Biblioteca: se quitó la columna "Link del video" (Joaquín subirá videos que se verán directo en la app; el campo `video` de cada ejercicio se conserva y la columna Video ✓ sigue). La columna Ejercicio quedó más ancha (mín. 320 px) para leer el nombre completo.
+
+## v1.92.0 (7-dic) — Deshacer para CUALQUIER acción del panel
+- Joaquín borró un ejercicio sin querer y no pudo volver atrás: el ↶ Deshacer solo existía en los editores de rutina y plan. Ahora hay un **historial general** (undo.js): `ui.js` tiene `beforeActs` (corre antes de cada acción) además de `afterActs`. Durante una acción en `#coach` (rol coach), `db.set`/`db.del` quedan envueltos: antes de escribir un documento se guarda su "foto" (`raw.get`), una vez por documento y por acción. Al terminar la acción, si tocó algo, se apila en `HIST` (máx. 60).
+- ↶ Deshacer (botón flotante y Ctrl+Z) deshace lo **más reciente** entre el editor abierto (entradas `UNDO` con `at`) y el historial general: vuelve a escribir cada documento como estaba (`set` con merge=false) o lo borra si no existía; ↷ Rehacer igual al revés (`HREDO`). Muestra un aviso "Deshecho: eliminar ejercicio" (`LBL`, por defecto "último cambio") y redibuja.
+- Mientras se toma la foto, la escritura espera un momento: `db.get`/`db.list` de ese documento (o su colección) esperan a que quede escrito (`PW`), para que la pantalla no muestre datos viejos.
+- No graba el guardado automático de los editores (no es una acción) ni nada de la app del cliente. Ojo: deshacer una acción vieja reescribe esos documentos tal como estaban; si el cliente los cambió entremedio, eso se pierde.
+- Probado en demo: borrar ejercicio → deshacer/rehacer/Ctrl+Z; quitar etapa → deshacer.
