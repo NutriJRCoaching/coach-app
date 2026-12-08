@@ -7,7 +7,9 @@
 //   save(ctx)    → guarda en Firestore sin re-dibujar la pantalla
 // Después de cada acción del panel se compara con la foto anterior: si cambió, se apila para deshacer y se guarda solo
 // a los 1,2 s. Si se cambia de rutina/etapa/cliente o se cierra la pestaña antes, se guarda en ese momento.
-import { toast } from "./ui.js";
+import { toast, beforeActs, afterActs } from "./ui.js";
+import { db } from "./db.js";
+import { S, refresh } from "./state.js";
 const SRC = {}, BASE = {}, UNDO = [], REDO = [], PEND = new Map();
 let timer = null, saving = 0, lastErr = false;
 // Foto comparable: claves ordenadas (Firestore devuelve los mapas en otro orden) y sin la marca interna "changed" que pone el guardado
@@ -28,7 +30,7 @@ export function track() {
     // Se fue de esa rutina/etapa/cliente (o se recargó desde el servidor): guardar ya lo pendiente
     if (b && PEND.has(name) && (!c || c.key !== b.key || c.ctx !== b.ctx)) doSave(name, PEND.get(name));
     // Solo cuenta como cambio si es el MISMO objeto en edición (una recarga desde el servidor no es un cambio tuyo)
-    if (b && c && c.key === b.key && c.ctx === b.ctx && c.json !== b.json) { UNDO.push({ name, key: b.key, json: b.json }); REDO.length = 0; if (UNDO.length > 80) UNDO.shift(); PEND.set(name, c.ctx); schedule(); }
+    if (b && c && c.key === b.key && c.ctx === b.ctx && c.json !== b.json) { UNDO.push({ name, key: b.key, json: b.json, at: Date.now() }); REDO.length = 0; if (UNDO.length > 80) UNDO.shift(); PEND.set(name, c.ctx); schedule(); }
     BASE[name] = c;
   }
   bar();
@@ -47,20 +49,67 @@ async function doSave(name, ctx) {
 function step(from, to) {
   for (let i = from.length - 1; i >= 0; i--) {
     const e = from[i], c = current(e.name); if (!c || c.key !== e.key) continue;
-    from.splice(i, 1); to.push({ name: e.name, key: e.key, json: c.json });
+    from.splice(i, 1); to.push({ name: e.name, key: e.key, json: c.json, at: e.at });
     SRC[e.name].apply(c.ctx, JSON.parse(e.json));
     BASE[e.name] = { ...c, json: e.json }; PEND.set(e.name, c.ctx); schedule(); return true;
   }
   return false;
 }
-export function undo() { if (!step(UNDO, REDO)) toast("No hay nada que deshacer aquí"); }
-export function redo() { if (!step(REDO, UNDO)) toast("No hay nada que rehacer"); }
+// ---------- v1.92.0: historial general del panel (Joaquín: "un botón de reversa a cualquier acción que haga")
+// Cada acción del panel (botones, cambios de campos, eliminar…) guarda cómo estaban los documentos que tocó, ANTES de
+// cambiarlos. Deshacer los deja exactamente como estaban (o los vuelve a crear si se borraron); Rehacer vuelve a aplicar.
+// Se graban solo las escrituras hechas durante una acción en #coach (no el guardado automático de los editores, que ya
+// tiene su propio Deshacer arriba, ni lo que escribe la app del cliente).
+const HIST = [], HREDO = [];
+let grp = null, depth = 0, raw = null;
+const LBL = { libExDel: "eliminar ejercicio", libExAdd: "agregar ejercicio", libEx: "cambio en la biblioteca", stAdd: "agregar etapa", stDate: "cambio de fechas de etapa", stDel: "quitar etapa", rDel: "eliminar rutina", rDup: "duplicar rutina" };
+const onCoach = () => location.hash.startsWith("#coach") && S.role === "coach";
+const PW = new Map(); // escrituras esperando su "foto": las lecturas de ese documento (o su colección) esperan a que quede escrito
+const par = (p) => p.split("/").slice(0, -1).join("/");
+function hook() {
+  if (raw) return; raw = { set: db.set.bind(db), del: db.del.bind(db), get: db.get.bind(db), list: db.list.bind(db) };
+  const keep = (path, write) => {
+    const g = grp; g.docs.set(path, null);
+    const p = raw.get(path).catch(() => null).then((v) => { g.docs.set(path, v ? JSON.parse(JSON.stringify(v)) : null); return write(); }).finally(() => { if (PW.get(path) === p) PW.delete(path); });
+    PW.set(path, p); return p;
+  };
+  const wait = (path) => PW.has(path) ? PW.get(path).catch(() => {}) : null;
+  db.set = (path, data, merge = true) => { const w = wait(path); if (grp && !grp.docs.has(path)) return keep(path, () => raw.set(path, data, merge)); return w ? w.then(() => raw.set(path, data, merge)) : raw.set(path, data, merge); };
+  db.del = (path) => { const w = wait(path); if (grp && !grp.docs.has(path)) return keep(path, () => raw.del(path)); return w ? w.then(() => raw.del(path)) : raw.del(path); };
+  db.get = (path) => { const w = wait(path); return w ? w.then(() => raw.get(path)) : raw.get(path); };
+  db.list = (col) => { const ws = [...PW.keys()].filter((k) => par(k) === col).map(wait); return ws.length ? Promise.all(ws).then(() => raw.list(col)) : raw.list(col); };
+}
+beforeActs.push((name) => { if (!onCoach()) return; hook(); if (!depth++ || !grp) grp = { name, at: Date.now(), docs: new Map() }; });
+afterActs.unshift(() => {
+  if (!grp || depth <= 0) return; if (--depth) return;
+  const g = grp; grp = null; if (!g.docs.size) return;
+  HIST.push(g); if (HIST.length > 60) HIST.shift(); HREDO.length = 0; bar();
+});
+async function swap(from, to, verb) {
+  const g = from.pop(); if (!g) return false;
+  const back = { name: g.name, at: g.at, docs: new Map() };
+  for (const path of g.docs.keys()) { let v = null; try { v = await db.get(path); } catch {} back.docs.set(path, v ? JSON.parse(JSON.stringify(v)) : null); }
+  for (const [path, v] of g.docs) v == null ? await raw.del(path) : await raw.set(path, v, false);
+  to.push(back); toast(`${verb}: ${LBL[g.name] || "último cambio"}`); refresh(); bar(); return true;
+}
+// El botón deshace lo más reciente: el cambio del editor abierto (rutina / plan) o la última acción del panel
+const lastEd = (list) => { for (let i = list.length - 1; i >= 0; i--) if (current(list[i].name)?.key === list[i].key) return list[i]; return null; };
+export async function undo() {
+  const e = lastEd(UNDO), h = HIST[HIST.length - 1];
+  if (e && (!h || (e.at || 0) >= h.at)) { step(UNDO, REDO); return; }
+  if (!(await swap(HIST, HREDO, "Deshecho"))) toast("No hay nada que deshacer");
+}
+export async function redo() {
+  const e = lastEd(REDO), h = HREDO[HREDO.length - 1];
+  if (e && (!h || (e.at || 0) >= h.at)) { step(REDO, UNDO); return; }
+  if (!(await swap(HREDO, HIST, "Rehecho"))) toast("No hay nada que rehacer");
+}
 const canStep = (list) => list.some((e) => current(e.name)?.key === e.key);
 
 // Barra flotante: Deshacer · Rehacer · estado del guardado
 function bar() {
   let el = document.getElementById("undobar");
-  const active = Object.keys(SRC).some((n) => current(n));
+  const active = Object.keys(SRC).some((n) => current(n)) || (onCoach() && (HIST.length || HREDO.length));
   if (!active) { if (el) el.hidden = true; return; }
   if (!el) {
     el = document.createElement("div"); el.id = "undobar";
@@ -69,8 +118,8 @@ function bar() {
     document.body.appendChild(el);
   }
   el.hidden = false;
-  el.querySelector('[data-u="undo"]').disabled = !canStep(UNDO);
-  el.querySelector('[data-u="redo"]').disabled = !canStep(REDO);
+  el.querySelector('[data-u="undo"]').disabled = !canStep(UNDO) && !HIST.length;
+  el.querySelector('[data-u="redo"]').disabled = !canStep(REDO) && !HREDO.length;
   el.querySelector(".ust").textContent = saving || PEND.size ? "Guardando…" : lastErr ? "⚠ Sin guardar" : "Guardado ✓";
   el.querySelector(".ust").className = "ust " + (saving || PEND.size ? "busy" : lastErr ? "err" : "ok");
 }
