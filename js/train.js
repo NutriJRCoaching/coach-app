@@ -624,8 +624,18 @@ act("audioRec", async () => {
   const mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: /mp4/.test(type) ? 64000 : 48000 }), chunks = [];
   const t0 = Date.now(), btn = () => $('[data-a="audioRec"]');
   mr.ondataavailable = (e) => chunks.push(e.data);
+  // v1.98.2: en Android, si se apaga/bloquea la pantalla o el cliente cambia de app, el micrófono queda MUDO pero la grabación
+  // sigue → el audio se escuchaba ~1 min (lo que tarda en apagarse la pantalla) y el resto era silencio. Ahora: pantalla
+  // encendida mientras graba, y si igual sale de la app (o el micrófono se silencia) la grabación se detiene ahí mismo.
+  let cut = "";
+  const onHide = () => { if (document.hidden && mr.state === "recording") { cut = "hidden"; mr.stop(); } };
+  document.addEventListener("visibilitychange", onHide);
+  stream.getAudioTracks().forEach((t) => (t.onmute = () => { if (mr.state === "recording") { cut = "mute"; mr.stop(); } }));
+  keepAwake(true);
   mr.onstop = async () => {
     clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); REC = null;
+    document.removeEventListener("visibilitychange", onHide); if (!S.rest) keepAwake(false);
+    if (cut) setTimeout(() => toast("La grabación se detuvo porque se apagó la pantalla o saliste de la app. Quedó guardado hasta ahí: puedes grabar de nuevo.", 6000), 800);
     let blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" }), secs = Math.round((Date.now() - t0) / 1000);
     // v1.78.0: a MP3 para que WhatsApp (y el panel) muestren la duración y se pueda adelantar. Si falla, queda el original.
     const b0 = btn(); if (b0) b0.textContent = "Preparando el audio…";

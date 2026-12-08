@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.98.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.98.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1064,3 +1064,9 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Demo: el foco del cliente demo ahora va por tema (para que el pantallazo muestre el formato nuevo).
 - Textos del manual al día: inicio (racha, foco de la semana, macros), entreno (Ver con tempo y tips plegados, ajustes del coach en rojo), progreso (Ver y calificar, timeline), check-in (aparece el día de su check-in, marcar cada meta del foco, borrador guardado).
 - Martín Contreras: inicio de asesoría 2-dic (semanas mié→mar), acceso a la app desde el 8-dic y check-in los lunes por comodidad → con la regla de v1.98.0 su primer check-in se le pide el lun 14 (cubre la semana 2, 9–15 dic) con las preguntas de partida.
+
+## v1.98.2 (8-dic) — Audio del cliente que se escuchaba menos de 1 min y después silencio
+- Causa: en Android, cuando la pantalla se apaga/bloquea (tiempo de espera típico 30 s–1 min) o el cliente cambia de app mientras graba el audio de retro, el sistema deja **mudo el micrófono** de la web pero MediaRecorder sigue grabando → el archivo dura lo que marcó el contador, pero después del apagado es silencio. No era el MP3 ni el guardado en partes.
+- Arreglo (js/train.js, `audioRec`): `keepAwake(true)` (Wake Lock de pantalla) mientras graba y se suelta al terminar (salvo que haya descanso activo). Si igual la app queda oculta (`visibilitychange`) o la pista del micrófono se silencia (`onmute`), la grabación se **detiene ahí mismo** y se guarda hasta ese punto, con aviso: "La grabación se detuvo porque se apagó la pantalla o saliste de la app…".
+- Los audios ya grabados con silencio no se pueden recuperar (el micrófono no captó nada). Decirle al cliente que no bloquee el celular ni cambie de app mientras graba.
+
