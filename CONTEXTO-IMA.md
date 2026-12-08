@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.92.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.93.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1012,3 +1012,8 @@ PENDIENTE:
 - Mientras se toma la foto, la escritura espera un momento: `db.get`/`db.list` de ese documento (o su colección) esperan a que quede escrito (`PW`), para que la pantalla no muestre datos viejos.
 - No graba el guardado automático de los editores (no es una acción) ni nada de la app del cliente. Ojo: deshacer una acción vieja reescribe esos documentos tal como estaban; si el cliente los cambió entremedio, eso se pierde.
 - Probado en demo: borrar ejercicio → deshacer/rehacer/Ctrl+Z; quitar etapa → deshacer.
+
+## v1.93.0 (8-dic) — Revisar cambios de nombre en las rutinas
+- Renombrar en la Biblioteca corrige el nombre en las rutinas de TODOS los clientes (`libRename`, por `libId` o por el nombre anterior), y Joaquín cambió ejercicios de clientes sin darse cuenta. Nuevo botón en Biblioteca **"🔍 Revisar cambios de nombre en rutinas"** (`renRev` → `renScan`/`renShow`): para cada ejercicio de cada rutina busca la última sesión de ESA rutina que lo tenga (`exId`, sin extras; si fue reemplazo SOS usa `replacedFrom`) y, si el nombre de entonces no calza con el actual, lo lista por cliente: rutina · antes (fecha en que se entrenó) → ahora.
+- **↩ Volver a "…"** (`renBack`) deja ese ejercicio de esa rutina con el nombre anterior y le quita el `libId` (vuelve a tomar los datos del ejercicio de la biblioteca con ese nombre, si existe). Se puede deshacer con ↶.
+- Límite: si el ejercicio nunca se ha entrenado en esa rutina, no hay cómo saber cómo se llamaba antes y no aparece.
