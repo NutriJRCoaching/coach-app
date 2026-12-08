@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.96.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.96.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1043,3 +1043,6 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - **Check-in de la semana 1** (`CHECKIN_W1`, se usa cuando `w.n === 1`; al enviar guarda `ci.w1 = true` y el panel usa `ciFormFor(c, ci)`): aviso "Este es tu primer check-in…"; sección abierta "Tu primera semana" (más fácil de lo que esperaba / qué le costó o le generó dudas / orgulloso de esta primera semana); sin Top 3, "el que más te costó" ni fuerza y rendimiento; textos de partida (primeros entrenamientos, ejercicios cómodos vs inseguros, empezar con el plan, sueño vs antes de empezar); nuevas: `noPudo` (ejercicio que no pudo hacer / no encontró en su gimnasio), `planClaro` (si entendió cómo usar el plan), `expInicio` (cómo se sintió la primera semana) y `expClaro` (claridad de la reunión de inicio y la app) en vez de progreso y retroalimentación. Mismas claves que el normal donde el sentido es igual. En el preanálisis las respuestas de partida que piden explicar algo van a "Responder". `gtxt` agrega perdido/cómodo en femenino.
 - Check-in normal: "¿Qué tan útil te fue mi retroalimentación durante esta semana?".
 - Probado en demo (cliente en semana 1 con el foco de Martín): Progreso, Timeline, check-in semana 1 enviado y leído en el panel (resumen y preanálisis), editor de temas; sin errores de consola. También revisada la v1.95 (Ver rutina) sin errores.
+
+## v1.96.1 (8-dic)
+- Check-in de la semana 1: vuelven el **Top 3 de la semana**, **"el ejercicio o la serie que más te costó"** y **fuerza y rendimiento** (Joaquín: sirven como punto de comparación para las semanas siguientes). `W1_DROP` queda vacío.

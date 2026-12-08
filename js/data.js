@@ -780,7 +780,7 @@ const W1_TXT = {
   nutMejorar: "¿Qué crees que te ayudaría a seguirlo mejor la próxima semana?",
   suenoVs: "¿Cómo describirías tu sueño comparado con antes de empezar la asesoría?"
 };
-const W1_DROP = new Set(["top", "peor", "fuerza"]);
+const W1_DROP = new Set(); // v1.96.1: Joaquín quiere top 3, "el que más te costó" y fuerza también en la semana 1 (sirven de punto de comparación)
 const W1_ADD = {
   Entrenamiento: [["noPudo", "¿Hubo algún ejercicio que no pudiste hacer, que no encontraste en tu gimnasio o que no supiste cómo hacer?", ["No", "Sí"], why(["Sí"], "¿Cuál y qué pasó?")]],
   "Nutrición": [["planClaro", "¿Te quedó claro cómo usar tu plan de alimentación (opciones, reemplazos y registro en la app)?", ["Sí", "Más o menos", "No"], why(["Más o menos", "No"], "¿Qué parte no te quedó clara?")]]
