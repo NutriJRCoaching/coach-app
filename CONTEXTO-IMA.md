@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.95.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.96.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1032,3 +1032,14 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `exModMap`: ya no muestra "Reemplaza a " vacío cuando el nombre anterior está en blanco.
 - **Ver rutina**: los tips de ejecución van en un desplegable "Tips de ejecución ▸" (`details.rvtips`, cerrado por defecto) en vez de la lista completa; el **tempo** queda a la vista junto a las series ("Tempo 3-3-0", con `title` bajada-pausa-subida). `tempoTxt` limpia el tempo guardado por el editor ("3-3-0-" → "3-3-0"; tramo vacío al medio = 0); la sesión también lo usa.
 - Sin probar en el navegador (cambio simple); revisar con la vista previa de Martín.
+
+## v1.96.0 (8-dic) — Foco por tema, agua en el Timeline, fechas solo para el coach y check-in de la semana 1 (pedidos de Joaquín con Martín Contreras)
+- **Foco de la semana por tema** (data.js `GOAL_THEMES`, `themeIcon`, `goalGroups`, `goalLines`, `goalItems`, `goalItemTxt`): se sigue guardando en `client.weeklyGoals` como líneas, ahora "Tema:" y debajo "- meta". `goalGroups` también entiende lo escrito a mano (título con o sin ":" seguido de líneas con guion; líneas sueltas = metas sin tema).
+  - Panel (Check-in → Publicar tu retro): editor por bloques (`GE`, `geHtml`, acciones `geT`/`geI`/`geAdd`/`geDel`): tema con sugerencias (datalist) + ícono, metas una por línea, ＋ Tema / ✕. Escribe en el `#fbG` oculto que lee `fbSave`.
+  - Cliente (Progreso): `focusHtml` → ícono + tema en negrita y sus metas en viñetas (antes salía todo como viñetas con "- " al lado).
+  - Check-in: "Tu foco de esta semana" pregunta **cada meta** (Lo logré / A medias / No lo logré, claves `fr_i`) + "¿Qué te ayudó o qué te lo impidió?". Al enviar guarda `focoRes` [{t, it, r}] y `accion` resumen (todas logradas / ninguna / a medias); `accionFoco` = metas unidas. Si el check-in ya tenía `focoRes`, se reabre con esas metas. Panel: `ciKey` y preanálisis muestran meta por meta (verde lograda, rojo no/a medias, gris sin responder).
+- **Timeline**: nueva columna **Agua** en Métricas diarias (promedio de los días con agua anotada, color contra la meta `t.water`), en el cliente y en el panel (misma `weeksTable`).
+- **Fechas de interés**: ya no las ve el cliente (se quitó la tarjeta del Timeline). En el panel salen al final del Timeline ("solo tú las ves", las pasadas en gris) y en Datos dice que el cliente no las ve.
+- **Check-in de la semana 1** (`CHECKIN_W1`, se usa cuando `w.n === 1`; al enviar guarda `ci.w1 = true` y el panel usa `ciFormFor(c, ci)`): aviso "Este es tu primer check-in…"; sección abierta "Tu primera semana" (más fácil de lo que esperaba / qué le costó o le generó dudas / orgulloso de esta primera semana); sin Top 3, "el que más te costó" ni fuerza y rendimiento; textos de partida (primeros entrenamientos, ejercicios cómodos vs inseguros, empezar con el plan, sueño vs antes de empezar); nuevas: `noPudo` (ejercicio que no pudo hacer / no encontró en su gimnasio), `planClaro` (si entendió cómo usar el plan), `expInicio` (cómo se sintió la primera semana) y `expClaro` (claridad de la reunión de inicio y la app) en vez de progreso y retroalimentación. Mismas claves que el normal donde el sentido es igual. En el preanálisis las respuestas de partida que piden explicar algo van a "Responder". `gtxt` agrega perdido/cómodo en femenino.
+- Check-in normal: "¿Qué tan útil te fue mi retroalimentación durante esta semana?".
+- Probado en demo (cliente en semana 1 con el foco de Martín): Progreso, Timeline, check-in semana 1 enviado y leído en el panel (resumen y preanálisis), editor de temas; sin errores de consola. También revisada la v1.95 (Ver rutina) sin errores.

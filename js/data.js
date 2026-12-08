@@ -672,7 +672,7 @@ export const CHECKIN = [
   ] },
   { t: "Experiencia con la asesoría", q: [
     ["expProg", "¿Cómo te sientes con el progreso que hemos tenido?", ["No he visto progreso", "Podría ser mejor", "Satisfecho", "Muy satisfecho", "Increíble"]],
-    ["expRetro", "¿Qué tan útil fue mi retroalimentación para esta semana?", ["No la vi", "No me sirvió", "No la apliqué", "Útil", "Muy útil"]],
+    ["expRetro", "¿Qué tan útil te fue mi retroalimentación durante esta semana?", ["No la vi", "No me sirvió", "No la apliqué", "Útil", "Muy útil"]],
     ["sugerencia", "¿Tienes alguna sugerencia sobre qué podría hacer yo para facilitar tu proceso?", "text"]
   ] },
   { t: "Consultas / dudas", q: [
@@ -766,7 +766,53 @@ export const CHECKIN_NUT = [
     ["nOtro", "¿Hay algo más que quieras comentarme?", "text"]
   ] }
 ];
-export const ciFormFor = (c) => (isNutCi(c) ? CHECKIN_NUT : CHECKIN);
+// v1.96 (Joaquín): el check-in de la SEMANA 1 no puede preguntar como si llevara meses ("hace un mes", "progreso que hemos
+// tenido", "mi retroalimentación", top 3 de la semana). Mismas secciones, mismas claves donde el sentido es el mismo (así el panel
+// y el preanálisis las leen igual) y preguntas propias de partida: qué no entendió, ejercicios que no pudo hacer, claridad del inicio.
+const W1_TXT = {
+  facil: "¿Qué te resultó más fácil de lo que esperabas en esta primera semana?",
+  barrera: "¿Qué te costó más o te generó dudas? (registrar, entender tu plan, los ejercicios, el gimnasio…)",
+  orgullo: "¿De qué te sientes orgulloso de esta primera semana?",
+  entGeneral: "¿Cómo te sentiste en tus primeros entrenamientos?",
+  confianza: "¿Con qué ejercicios te sentiste cómodo? ¿En cuáles no te sentiste seguro con la técnica?",
+  nutDificil: "¿Qué fue lo que más te costó al empezar con el plan de alimentación?",
+  nutFacil: "¿Qué fue lo más fácil de incorporar?",
+  nutMejorar: "¿Qué crees que te ayudaría a seguirlo mejor la próxima semana?",
+  suenoVs: "¿Cómo describirías tu sueño comparado con antes de empezar la asesoría?"
+};
+const W1_DROP = new Set(["top", "peor", "fuerza"]);
+const W1_ADD = {
+  Entrenamiento: [["noPudo", "¿Hubo algún ejercicio que no pudiste hacer, que no encontraste en tu gimnasio o que no supiste cómo hacer?", ["No", "Sí"], why(["Sí"], "¿Cuál y qué pasó?")]],
+  "Nutrición": [["planClaro", "¿Te quedó claro cómo usar tu plan de alimentación (opciones, reemplazos y registro en la app)?", ["Sí", "Más o menos", "No"], why(["Más o menos", "No"], "¿Qué parte no te quedó clara?")]]
+};
+const W1_REPLACE = {
+  expProg: ["expInicio", "¿Cómo te sentiste en esta primera semana de asesoría?", ["Perdido", "Me costó un poco", "Bien", "Muy bien", "Increíble"], why(["Perdido", "Me costó un poco"], "¿Qué te haría sentir más cómodo?")],
+  expRetro: ["expClaro", "¿Te quedaron claras las indicaciones de la reunión de inicio y cómo usar la app?", ["No me quedaron claras", "Más o menos", "Sí, claras", "Muy claras"], why(["No me quedaron claras", "Más o menos"], "¿Qué te gustaría que te explique de nuevo?")]
+};
+export const CHECKIN_W1 = CHECKIN.map((sec) => ({ ...sec, ...(sec.open ? { t: "Tu primera semana" } : {}), q: (sec.freq ? sec.q : [...sec.q.filter((x) => !W1_DROP.has(x[0])).map((x) => W1_REPLACE[x[0]] || (W1_TXT[x[0]] ? [x[0], W1_TXT[x[0]], ...x.slice(2)] : x)), ...(W1_ADD[sec.t] || [])]) }));
+export const W1_LABELS = { noPudo: "Ejercicio que no pudo hacer", planClaro: "¿Le quedó claro cómo usar el plan?", expInicio: "Cómo se sintió la primera semana", expClaro: "Claridad de la reunión de inicio y la app" };
+// ci (o la semana del check-in) decide: ci.w1 = true se guarda al enviar el check-in de la semana 1
+export const ciFormFor = (c, ci) => (isNutCi(c) ? CHECKIN_NUT : ci?.w1 ? CHECKIN_W1 : CHECKIN);
+
+// ---------- v1.96: foco de la semana ordenado por tema (Sueño, Alimentación, Entrenamiento…). Se guarda igual que antes
+// (client.weeklyGoals = líneas): "Tema:" y debajo "- meta". Se leen también los textos libres ("Sueño:" / "- …" / línea sin guion).
+export const GOAL_THEMES = [["Alimentación", "🍽️"], ["Sueño", "😴"], ["Entrenamiento", "🏋️"], ["Hidratación", "💧"], ["Pasos y actividad", "🚶"], ["Hábitos", "✅"], ["Estrés y descanso", "🧘"]];
+export const themeIcon = (t) => { const k = String(t || "").toLowerCase(); const m = GOAL_THEMES.find(([n]) => k && (n.toLowerCase().startsWith(k.slice(0, 5)) || k.startsWith(n.toLowerCase().slice(0, 5)))) || (/nutri|comida|alimen/.test(k) ? GOAL_THEMES[0] : /agua|hidrat/.test(k) ? GOAL_THEMES[3] : /paso|activ|cardio/.test(k) ? GOAL_THEMES[4] : /entren|gim/.test(k) ? GOAL_THEMES[2] : null); return m ? m[1] : "🎯"; };
+const isItemLine = (l) => /^\s*[-•*–]\s*/.test(l);
+export function goalGroups(lines) {
+  const L = (lines || []).map((x) => String(x).trim()).filter(Boolean), out = [];
+  L.forEach((l, i) => {
+    if (isItemLine(l)) { const it = l.replace(/^\s*[-•*–]\s*/, "").trim(); if (!out.length) out.push({ t: "", items: [] }); if (it) out[out.length - 1].items.push(it); return; }
+    const header = /:$/.test(l) || (L[i + 1] && isItemLine(L[i + 1]));
+    if (header) out.push({ t: l.replace(/:\s*$/, "").trim(), items: [] });
+    else { const last = out[out.length - 1]; if (last && !last.t) last.items.push(l); else out.push({ t: "", items: [l] }); }
+  });
+  return out.filter((g) => g.t || g.items.length);
+}
+export const goalLines = (groups) => groups.filter((g) => g.items.some((x) => x.trim()) || g.t.trim()).flatMap((g) => (g.t.trim() ? [g.t.trim() + ":", ...g.items.filter((x) => x.trim()).map((x) => "- " + x.trim())] : g.items.filter((x) => x.trim())));
+export const goalItems = (lines) => goalGroups(lines).flatMap((g) => g.items.map((it) => ({ t: g.t, it })));
+export const goalItemTxt = (x) => (x.t ? `${x.t}: ${x.it}` : x.it);
+
 
 // ---------- Calendario del mes con las etapas (lu–do), como un calendario normal
 const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -836,7 +882,7 @@ export function payMsg(c, pay, late = false) {
 }
 
 // ---------- Textos en femenino si la clienta es mujer (c.sex === "F"). Las respuestas se guardan igual (en masculino) para no romper comparaciones; solo cambia lo que se muestra.
-const FEM = { cansado: "cansada", descansado: "descansada", lleno: "llena", orgulloso: "orgullosa", adolorido: "adolorida", seguro: "segura", hambriento: "hambrienta", satisfecho: "satisfecha", recuperado: "recuperada", relajado: "relajada", despierto: "despierta" };
+const FEM = { cansado: "cansada", descansado: "descansada", lleno: "llena", orgulloso: "orgullosa", adolorido: "adolorida", seguro: "segura", hambriento: "hambrienta", satisfecho: "satisfecha", recuperado: "recuperada", relajado: "relajada", despierto: "despierta", perdido: "perdida", "cómodo": "cómoda" };
 export const isFem = (c = S.client) => c?.sex === "F";
 // v1.83.0 (Joaquín): si registró el sueño menos de la mitad de las noches, el check-in le explica por qué importa y le pregunta por su sueño de la semana
 export const SLEEP_Q = [
@@ -850,7 +896,7 @@ export const SLEEP_Q = [
 ];
 export function gtxt(s, c = S.client) {
   if (!isFem(c) || !s) return s;
-  return String(s).replace(/\b(lleno|orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto|cansado|descansado)\b/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
+  return String(s).replace(/\b(lleno|orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto|cansado|descansado|perdido|cómodo)(?![\wáéíóúñ])/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
 }
 
 // ---------- Check-in: a qué semana corresponde
