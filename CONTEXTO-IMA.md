@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.94.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.95.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1026,3 +1026,9 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - **"＋ N de las rutinas sin agregar"** (`missSheet`): ejercicios de rutinas anteriores a este cambio que no están en la biblioteca, con dónde aparecen; si se parece a uno existente (`sameEx`) ofrece **"Usar X"** (corrige el nombre en las rutinas); "Agregar los N" los suma.
 - **"🔁 Posibles repetidos"** (`dupSheet`, `dupGroups` en js/exnames.js): mismas palabras en otro orden, palabras de relleno (de, en, con…), tildes, plurales, pegadas ("Hipthrust") o una letra distinta en una palabra de 4+ letras. NO junta "inclinado/declinado" (2 letras) ni "Curl femoral" con "Curl femoral sentado" (palabra extra con contenido). Por grupo: radio con uso, video y tips (viene marcado el más usado/completo) → **"Juntar en el marcado"** (`libMerge`): el que queda hereda video, tips, grupo, reemplazos (`subs` de otros ejercicios se redirigen) y se borran los otros; `routinesUse` cambia nombre y `libId` en las rutinas de TODOS los clientes, en sus reemplazos, en `changes.base` y en la rutina abierta (`RE.orig`), así **no aparece como modificación** para el cliente. **"No son el mismo"** guarda `notDup` y ese grupo no vuelve a salir.
 - Probado en demo: agregar desde rutinas, filtro En uso, juntar (los dos sentidos, base y subs), sin errores de consola.
+
+## v1.95.0 (8-dic) — Rutina que el cliente ve por primera vez: sin "ajustes" y tips plegados (pedido de Joaquín con Martín Contreras, que parte)
+- **Sin rojo la primera vez** (data.js `firstTimeRoutine` + `clientMods`): si el cliente nunca ha terminado una sesión de esa rutina, no se le muestran ajustes: ni la franja "Tu coach ajustó…", ni la etiqueta **Ajustada**, ni "modificada" en Todas tus rutinas, ni **Modificado** / "Ajuste de esta semana" en Ver ni en la sesión (`newSession` también usa `clientMods`). Vale para un cliente nuevo y para una rutina nueva de un cliente antiguo. El panel del coach sigue usando `routineMods` tal cual (historial y revisión semanal).
+- `exModMap`: ya no muestra "Reemplaza a " vacío cuando el nombre anterior está en blanco.
+- **Ver rutina**: los tips de ejecución van en un desplegable "Tips de ejecución ▸" (`details.rvtips`, cerrado por defecto) en vez de la lista completa; el **tempo** queda a la vista junto a las series ("Tempo 3-3-0", con `title` bajada-pausa-subida). `tempoTxt` limpia el tempo guardado por el editor ("3-3-0-" → "3-3-0"; tramo vacío al medio = 0); la sesión también lo usa.
+- Sin probar en el navegador (cambio simple); revisar con la vista previa de Martín.

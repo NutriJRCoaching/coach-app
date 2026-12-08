@@ -361,6 +361,13 @@ export function routineMods(r, weekKey, sessions) {
   return { list: [...new Set([...pre, ...m.list])], ids: m.ids };
 }
 
+// v1.95 (Joaquín, cliente nuevo): si el cliente nunca ha terminado una sesión de esta rutina, es la primera vez que la ve:
+// no hay "ajustes" que mostrarle (nada de Ajustada / Modificado / Ajuste de esta semana). Solo para la vista del cliente.
+export const firstTimeRoutine = (r, sessions) => Array.isArray(sessions) && !sessions.some((s) => s.routineId === r?.id && s.status === "fin");
+export const clientMods = (r, weekKey, sessions) => (firstTimeRoutine(r, sessions) ? { list: [], ids: new Set() } : routineMods(r, weekKey, sessions));
+// Tempo para mostrar: "3-3-0-" → "3-3-0" (sin los tramos vacíos del final; un tramo vacío en medio cuenta como 0)
+export const tempoTxt = (t) => { const a = String(t || "").split("-").map((x) => x.trim()); while (a.length && a[a.length - 1] === "") a.pop(); return a.length > 1 || (a[0] && /\D/.test(a[0])) ? a.map((x) => x || "0").join("-") : (a[0] || ""); };
+
 // v1.63: los cambios de la semana separados por ejercicio (el cliente los ve en cada ejercicio al tocar Ver o Empezar,
 // no en una lista larga en la pantalla de la semana). Devuelve { [exId]: ["Serie 1: 8-10 → 6-8 reps", …] } y los quitados.
 export function exModMap(r, mods) {
@@ -370,7 +377,7 @@ export function exModMap(r, mods) {
     for (const t of mods.list) {
       if (t.startsWith(e.name + ": ")) out.push(cap(t.slice(e.name.length + 2)));
       else if (t === "Nuevo ejercicio: " + e.name) out.push("Ejercicio nuevo en tu rutina");
-      else if (t.endsWith(" → " + e.name) && !t.includes(": ")) out.push("Reemplaza a " + t.slice(0, -(e.name.length + 3)));
+      else if (t.endsWith(" → " + e.name) && !t.includes(": ") && t.slice(0, -(e.name.length + 3)).trim()) out.push("Reemplaza a " + t.slice(0, -(e.name.length + 3)));
     }
     if (out.length) map[e.id] = out;
   }
@@ -384,7 +391,7 @@ export const setLabel = (ex, j) => (ex.sides ? `Serie ${Math.floor(j / 2) + 1} $
 const blankSet = () => ({ w: "", r: "", rir: "", note: "", done: false });
 export function newSession(client, routine0, date = ymd(), sessions = null) {
   const wk = weekInfo(client, date).key, routine = routineFor(routine0, wk, sessions);
-  const mods = routineMods(routine, wk, sessions), mx = exModMap(routine, mods).map;
+  const mods = clientMods(routine, wk, sessions), mx = exModMap(routine, mods).map;
   const staleW = routine === routine0 && !!routine0.wWeek && routine0.wWeek !== wk;
   return {
     id: uid(), routineId: routine.id, routineName: routine.name, date, weekKey: weekInfo(client, date).key,
