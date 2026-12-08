@@ -1304,9 +1304,15 @@ function ciEntReg(ses) {
     return `<div class="ci-regrow"><span>${fmtDate(s.date)} · ${esc(s.routineName || "Sesión")}${s.otherGym ? " 🏋️" : ""}</span><small>${nums.length ? nums.join(" · ") : '<span class="y">Sin encuesta</span>'}${art}</small></div>`; }).join("")}</div>`;
 }
 function ciDigReg(w, days, d0) {
-  const ds = w.days.filter((d) => d >= d0 && d <= ymd()); if (!ds.length) return "";
-  return `<div class="ci-reg"><b class="small">Según tus registros diarios</b>${ds.map((d) => { const x = days[d] || {};
-    return `<div class="ci-regrow"><span>${fmtDate(d)}</span><small>${x.depos != null ? `${x.depos} deposición${x.depos === 1 ? "" : "es"}` : '<span class="y">Sin registro</span>'}${x.gut ? ` · <span class="r">Molestias: ${esc(x.gut)}</span>` : ""}</small></div>`; }).join("")}</div>`;
+  // v1.99.2 (Joaquín): en horizontal — fila de días, abajo deposiciones y abajo si hubo molestias (y cuáles, debajo de la tabla)
+  const t = ymd(), ds = w.days.filter((d) => d >= d0); if (!ds.length) return "";
+  const cell = (d, f) => `<td class="${d > t ? "fut" : ""}">${d > t ? "" : f(days[d] || {})}</td>`;
+  const mol = ds.filter((d) => d <= t && days[d]?.gut);
+  return `<div class="ci-reg"><b class="small">Según tus registros diarios</b><div class="scroll-x"><table class="ci-dig"><tr><th></th>${ds.map((d) => { const [a, b] = fmtDate(d).split(" "); return `<th>${a}<small>${b}</small></th>`; }).join("")}</tr>
+    <tr><td class="lbl">Deposiciones</td>${ds.map((d) => cell(d, (x) => (x.depos != null ? `<b>${x.depos}</b>` : '<span class="y">—</span>'))).join("")}</tr>
+    <tr><td class="lbl">Molestias</td>${ds.map((d) => cell(d, (x) => (x.gut ? '<span class="r">Sí</span>' : x.depos != null ? '<span class="muted">No</span>' : '<span class="y">—</span>'))).join("")}</tr></table></div>
+    ${mol.length ? `<div class="ci-mol">${mol.map((d) => `<div><b>${fmtDate(d)}:</b> ${esc(days[d].gut)}</div>`).join("")}</div>` : ""}
+    <small class="muted">— = sin registro ese día</small></div>`;
 }
 function ciSleepCmp(days, pdays) {
   const h = (dd) => avg(Object.values(dd || {}).map((d) => sleepHours(d.sleep)).filter((x) => x != null)), a = h(days), b = h(pdays);
