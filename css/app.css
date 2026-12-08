@@ -1171,3 +1171,9 @@ input.filled { background: rgba(255, 210, 0, .12); }
 @media (max-width: 700px) { .ayer .ayerrow { flex-wrap: wrap; } .ayer .cmeta { width: 100%; justify-content: flex-start; margin-left: 0; } }
 .libt .libmr td:first-child select { display: block; margin-top: 4px; width: 100%; }
 .libt tr.libmr td:first-child { min-width: 320px; } .libt tr.libmr td:first-child input { width: 100%; }
+/* v1.94.0 Biblioteca: filtros, uso y posibles repetidos */
+.libf { margin: 8px 0 4px; }
+.btn.warnb { border-color: var(--y); color: var(--y); font-weight: 700; }
+.dupi { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dupi:last-of-type { border-bottom: 0; }
+.dupi input { margin-top: 3px; }
