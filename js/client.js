@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promp
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
-import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
+import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, CHECKIN_W1, goalGroups, goalItems, goalItemTxt, themeIcon, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
@@ -899,6 +899,8 @@ function thumbUrl(u) {
 }
 // La última retroalimentación del coach se muestra durante 9 días desde que la publica
 export const freshFb = (c) => (c.feedback && (c.feedback.points?.length || c.feedback.text || c.feedback.videoUrl) && Date.now() - (c.feedback.at || 0) < 9 * 864e5 ? c.feedback : null);
+// v1.96: foco de la semana por tema (Sueño, Alimentación…): título con ícono y sus metas debajo
+export const focusHtml = (lines) => `<div class="focus">${goalGroups(lines).map((g) => `<div class="fg">${g.t ? `<div class="fg-t"><span>${themeIcon(g.t)}</span>${esc(g.t)}</div>` : ""}<ul>${g.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul></div>`).join("")}</div>`;
 // ================================================================ PROGRESO
 async function progress() {
   const c = S.client, w = weekInfo(c, ymd());
@@ -911,7 +913,7 @@ async function progress() {
     ${fb.videoUrl ? `<button class="fbthumb" data-a="openFeedback">${thumbUrl(fb.videoUrl) ? `<img src="${thumbUrl(fb.videoUrl)}" alt="" onerror="this.remove()">` : ""}<span>${I.play}</span></button>` : ""}
     ${fb.text ? `<p class="fbmsg">${esc(fb.text)}</p>` : ""}
     ${!fb.videoUrl ? `<button class="btn small" data-a="openFeedback">Ver y calificar</button>` : ""}` : ""}
-    ${(c.weeklyGoals || []).length ? `<div class="goals-t">Tu foco esta semana</div><ul>${c.weeklyGoals.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}</div>` : ""}
+    ${(c.weeklyGoals || []).length ? `<div class="goals-t">Tu foco esta semana</div>${focusHtml(c.weeklyGoals)}` : ""}</div>` : ""}
   <a class="card" href="#peso"><div class="card-t">${I.scale}Peso corporal</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: trend(wv), color: "var(--acc)", area: true, noLine: true }, { vals: wv, color: "var(--dim)", dots: true, noLine: true, r: 2.5 }, { vals: trend(wv), color: "var(--acc)", w: 3 }], { h: 130 })}</a>
   <div class="list">${has("prog_timeline") ? `<a href="#timeline"><span>Timeline<small>Un resumen de tus estadísticas semana a semana</small></span>${I.chev}</a>` : ""}
   <a href="#sueno"><span>Sueño<small>Registro y estadísticas</small></span>${I.chev}</a>
@@ -1282,6 +1284,7 @@ function sleepBlock(days, w, d0, nDays, q) {
     <p class="small muted">Por esta semana, cuéntame cómo dormiste en general:</p></div>
     ${SLEEP_Q.map(q).join("")}`;
 }
+let CIFI = null;
 async function checkinView(key) {
   const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
   CIW = w; const saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
@@ -1294,8 +1297,10 @@ async function checkinView(key) {
   const dep = avg(Object.values(days).map((d) => d.depos).filter((x) => x != null));
   // Seguimiento: el foco que se propuso la semana pasada (o la meta que le dejó el coach)
   const pw = weekInfo(S.client, addDays(w.first, -7)), prevCi = pw.n >= 1 ? await db.get(`${P()}/checkins/${pw.key}`) : null;
-  const prevFoco = (S.client.weeklyGoals || [])[0] || prevCi?.foco || "";
-  if (prevFoco && !CI.accionFoco && !isNutCi(S.client)) CI.accionFoco = prevFoco;
+  // v1.96: cada meta del foco (por tema) se evalúa por separado; sin metas del coach, el foco que propuso en su check-in anterior
+  const FI = saved.focoRes?.length ? saved.focoRes.map(({ t, it }) => ({ t, it })) : (S.client.weeklyGoals || []).length ? goalItems(S.client.weeklyGoals) : prevCi?.foco ? [{ t: "", it: prevCi.foco }] : [];
+  CIFI = FI; const prevFoco = FI.map(goalItemTxt).join(" · "), W1 = w.n === 1;
+  if (prevFoco && !isNutCi(S.client)) CI.accionFoco = prevFoco;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   const q = ([k, label, type, extra, ph]) => {
     let inp;
@@ -1322,9 +1327,11 @@ async function checkinView(key) {
   ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   ${ciRevHtml(REV)}
-  ${prevFoco ? `<div class="ci-sec ci-open"><h3>Tu foco de la semana pasada</h3><div class="note"><b>${esc(prevFoco)}</b></div>
-    ${q(["accion", "¿Cómo te fue?", ["Lo logré", "A medias", "No lo logré"]])}${q(["accionDet", "¿Qué te ayudó o qué te lo impidió?", "text"])}</div>` : ""}
-  ${(() => { hasPlan = has("plan_menus") || has("plan_pdf") || has("plan_pauta"); return ""; })()}${CHECKIN.map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}</h3>
+  ${W1 ? `<div class="ci-sec"><p class="small">Este es tu <b>primer check-in</b>. No hay respuestas buenas ni malas: me sirve para saber cómo partiste, qué te costó y qué tengo que explicarte mejor.</p></div>` : ""}
+  ${FI.length ? `<div class="ci-sec ci-open"><h3>Tu foco de esta semana</h3><p class="muted small">¿Cómo te fue con cada meta?</p>
+${FI.map((x, i) => `${x.t && (i === 0 || FI[i - 1].t !== x.t) ? `<div class="fg-t mt"><span>${themeIcon(x.t)}</span>${esc(x.t)}</div>` : ""}${q(["fr_" + i, x.it, ["Lo logré", "A medias", "No lo logré"]])}`).join("")}
+    ${q(["accionDet", "¿Qué te ayudó o qué te lo impidió?", "text"])}</div>` : ""}
+  ${(() => { hasPlan = has("plan_menus") || has("plan_pdf") || has("plan_pauta"); return ""; })()}${(W1 ? CHECKIN_W1 : CHECKIN).map((sec) => `<div class="ci-sec ${sec.open ? "ci-open" : ""}"><h3>${esc(sec.t)}</h3>
     ${sec.open ? `<p class="muted small">Tómate un par de minutos en estas: son las que más me sirven para ajustar tu plan.</p>` : ""}
     ${sec.t === "Entrenamiento" && tp.total ? `<div class="ci-q"><div>Entrenamientos de la semana</div><b>${tp.doneCount} de ${tp.total}</b></div>` : ""}
     ${sec.t === "Nutrición" ? `<div class="ci-q"><div>¿Cuántos días registraste tu alimentación en la app?</div><b>${regDays} de ${nDays}</b></div>` : ""}
@@ -1366,6 +1373,11 @@ act("ciSave", async (el) => {
   CI.diasRegistrados = Object.values(days).filter((d) => Object.values(d.meals || {}).some((m) => m.length)).length;
   const [rts, sss] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), tp = weekPlan(S.client, rts, sss, w.first);
   CI.entrenos = `${tp.doneCount}/${tp.total}`;
+  if (!isNutCi(S.client)) {
+    if (w.n === 1) CI.w1 = true;
+    const FI = CIFI || [];
+    if (FI.length) { CI.focoRes = FI.map((x, i) => ({ t: x.t, it: x.it, r: CI["fr_" + i] || "" })); const R = CI.focoRes.map((x) => x.r).filter(Boolean); CI.accion = !R.length ? "" : R.every((r) => r === "Lo logré") ? "Lo logré" : R.every((r) => r === "No lo logré") ? "No lo logré" : "A medias"; }
+  }
   { const r = sleepReg(days, w, [w.first, appStart(S.client) || w.first].sort().pop()); CI.slReg = `${r.n}/${r.of}`; }
   if (isNutCi(S.client)) { CI.metasDef = ciGoalsFor(S.client, w.key); CI.form = "nut"; const wts = Object.values(days).map((d) => d.weight).filter(Boolean); if (wts.length) CI.pesoApp = Math.round(avg(wts) * 10) / 10; }
   const doc = { ...CI, at: Date.now(), date: ymd() }, OUT = `ima-ci-out-${S.cid}-${w.key}`;
@@ -1755,16 +1767,16 @@ export function weeksTable(raw, days, routines, sessions, today = ymd()) {
     const plan = weekPlan(raw, routines, sessions, w.first);
     const wAvg = A((d) => weightCorr(d));
     const rq = regSoFar(raw, w, Object.fromEntries(w.days.map((d) => [d, days[d] || {}])), hasFood, today);
-    rows.push({ n, w, t, reg: rq.n ? `${rq.k}/${rq.n}` : "—", kcal: T("kcal"), cho: T("cho"), fat: T("fat"), prot: T("prot"), ses: `${plan.doneCount}/${plan.total}`, steps: A((d) => d.steps), cardio: sum(D.flatMap((d) => d.cardio || []), (x) => x.min), weight: wAvg, dW: wAvg && prevAvg ? wAvg - prevAvg : null, sleep: A((d) => sleepHours(d.sleep)), cur: n === cur.n });
+    rows.push({ n, w, t, reg: rq.n ? `${rq.k}/${rq.n}` : "—", kcal: T("kcal"), cho: T("cho"), fat: T("fat"), prot: T("prot"), ses: `${plan.doneCount}/${plan.total}`, steps: A((d) => d.steps), water: A((d) => sum(d.water || [], (x) => x.ml)), cardio: sum(D.flatMap((d) => d.cardio || []), (x) => x.min), weight: wAvg, dW: wAvg && prevAvg ? wAvg - prevAvg : null, sleep: A((d) => sleepHours(d.sleep)), cur: n === cur.n });
     if (wAvg) prevAvg = wAvg;
   }
   let curPh = "";
   const cell = (v, goal, f = r0, k = "") => v == null || v === 0 ? `<td class="dim">—</td>` : `<td class="${judge(k, v, goal, curPh)}">${f(v)}</td>`;
   return `<div class="scroll-x wk-scroll"><table class="xl"><thead>
-    <tr><th></th><th colspan="2">Coaching</th><th colspan="5">Nutrición (registro)</th><th colspan="5">Métricas diarias</th><th colspan="6">Metas</th></tr>
-    <tr><th>Sem.</th><th>Fecha</th><th>${noPh ? "Objetivo" : "Etapa"}</th><th>Días reg.</th><th>Kcal</th><th>CHO</th><th>Lip</th><th>Prot</th><th>Sesiones</th><th>Pasos</th><th>Cardio</th><th>Peso prom.</th><th>Sueño</th><th>Kcal</th><th>CHO</th><th>Lip</th><th>Prot</th><th>Agua</th><th>Pasos</th></tr></thead>
+    <tr><th></th><th colspan="2">Coaching</th><th colspan="5">Nutrición (registro)</th><th colspan="6">Métricas diarias</th><th colspan="6">Metas</th></tr>
+    <tr><th>Sem.</th><th>Fecha</th><th>${noPh ? "Objetivo" : "Etapa"}</th><th>Días reg.</th><th>Kcal</th><th>CHO</th><th>Lip</th><th>Prot</th><th>Sesiones</th><th>Pasos</th><th>Cardio</th><th>Agua</th><th>Peso prom.</th><th>Sueño</th><th>Kcal</th><th>CHO</th><th>Lip</th><th>Prot</th><th>Agua</th><th>Pasos</th></tr></thead>
     <tbody>${rows.map((r) => { curPh = r.t.phase || ""; return `<tr class="${r.cur ? "cur" : ""}"><td>${r.n}</td><td>${fmtDate(r.w.first)}</td><td>${noPh ? `<span class="muted small">${esc(r.t.selfGoal || "—")}</span>` : `<span class="ph" style="background:${phaseColor(r.t.phase)}">${esc(r.t.phase || "—")}</span>`}</td>
-      <td>${r.reg}</td>${cell(r.kcal, r.t.kcal, r0, "kcal")}${cell(r.cho, r.t.cho, r0, "cho")}${cell(r.fat, r.t.fat, r0, "fat")}${cell(r.prot, r.t.prot, r0, "prot")}<td>${r.ses}</td>${cell(r.steps, r.t.steps, (v) => r0(v).toLocaleString("es-CL"), "steps")}<td>${r.cardio ? r.cardio + " min" : "—"}</td>
+      <td>${r.reg}</td>${cell(r.kcal, r.t.kcal, r0, "kcal")}${cell(r.cho, r.t.cho, r0, "cho")}${cell(r.fat, r.t.fat, r0, "fat")}${cell(r.prot, r.t.prot, r0, "prot")}<td>${r.ses}</td>${cell(r.steps, r.t.steps, (v) => r0(v).toLocaleString("es-CL"), "steps")}<td>${r.cardio ? r.cardio + " min" : "—"}</td>${cell(r.water, r.t.water, (v) => r1(v / 1000) + " L", "water")}
       <td>${r.weight ? r1(r.weight) + (r.dW != null ? ` <small class="muted">(${r.dW > 0 ? "+" : ""}${r1(r.dW)})</small>` : "") : "—"}</td><td style="color:${sleepColor(r.sleep)}">${r.sleep ? r1(r.sleep) + " h" : "—"}</td>
       <td class="muted">${r.t.kcal || "—"}</td><td class="muted">${r.t.cho || "—"}</td><td class="muted">${r.t.fat || "—"}</td><td class="muted">${r.t.prot || "—"}</td><td class="muted">${r.t.water ? r1(r.t.water / 1000) + " L" : "—"}</td><td class="muted">${(r.t.steps || 0).toLocaleString("es-CL")}</td></tr>`; }).join("")}</tbody></table></div>
     <div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span></div>`;
@@ -1777,12 +1789,11 @@ async function timelineView() {
   const [days, routines, sessions] = await Promise.all([getDays(raw.startDate || addDays(today, -90), today), getRoutines(S.cid), getSessions(S.cid)]);
   const st = [...(raw.stages || [])].sort((a, b) => a.from - b.from);
   const next = st.find((s) => +s.from > cur.n), curStage = stageAt(raw, today);
-  const dates = (raw.dates || []).filter((d) => d.date >= today);
   return `${head("Timeline", "progreso")}
   ${has("macro_guide") ? (() => { const sc = raw.selfCalc; return `<a class="card" href="#calc"><div class="card-t">Tu objetivo</div>${sc?.kcal ? `<b>${esc(sc.goalName || "")}</b> · ${(+sc.kcal).toLocaleString("es-CL")} kcal · P ${sc.prot} · G ${sc.fat} · C ${sc.cho} g<div class="muted small">Lo eliges tú en tu calculadora de macros · toca para ajustarlo</div>` : `<span class="muted small">Aún no calculas tus macros: toca para hacerlo.</span>`}</a>`; })()
   : `<div class="card"><div class="card-t">Calendario nutricional</div>${monthCal(raw, { month: TLM.m || today.slice(0, 7), nav: "tlMonth" })}
   ${curStage ? `<div class="note"><b style="color:${phaseColor(curStage.phase)}">${esc(curStage.phase)}</b> · semanas ${curStage.from} a ${curStage.to}${curStage.note ? ` · ${esc(curStage.note)}` : ""}</div>` : ""}
   ${next ? `<div class="small muted">Próxima etapa: <b style="color:${phaseColor(next.phase)}">${esc(next.phase)}</b> desde la semana ${next.from}</div>` : ""}</div>`}
   <div class="card" style="padding:8px">${weeksTable(raw, days, routines, sessions, today)}</div>
-  ${dates.length ? `<div class="card"><div class="card-t">Fechas de interés</div>${dates.map((d) => `<div class="li"><b>${fmtDate(d.date)}</b> · ${esc(d.label)}</div>`).join("")}</div>` : ""}`;
+`;
 }

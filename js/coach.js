@@ -17,7 +17,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
+import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -413,7 +413,8 @@ async function tlView(c0, w) {
   ${dualChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), { vals: wv, trend: ma7(wv), color: "var(--txt)", unit: "kg" }, { vals: mv, trend: ma7(mv), color: mm[2], unit: mm[3], goal: goalOf })}
   <div class="legend small"><span><i style="background:var(--txt)"></i>Peso (kg, eje izquierdo)</span><span><i style="background:${mm[2]}"></i>${mm[1]} (eje derecho)</span><span>- - - meta</span></div></div>
   <p class="small muted pad-x">El día a día de cada semana está en <a href="#coach/c/${c0.id}/checkins"><b>Check-in</b></a>; aquí va semana a semana.</p>
-  <div class="card"><div class="card-t">Timeline por semanas</div>${weeksTable(c0, await getDays(c0.startDate || addDays(ymd(), -120), ymd(), c0.id), routines, sessions)}</div>`;
+  <div class="card"><div class="card-t">Timeline por semanas</div>${weeksTable(c0, await getDays(c0.startDate || addDays(ymd(), -120), ymd(), c0.id), routines, sessions)}</div>
+  ${(() => { const td = ymd(), ds = [...(c0.dates || [])].sort((a, b) => a.date.localeCompare(b.date)); return ds.length ? `<div class="card"><div class="card-t">Fechas de interés <small class="muted">(solo tú las ves · se editan en Datos)</small></div>${ds.map((d) => `<div class="li ${d.date < td ? "muted" : ""}"><b>${fmtDate(d.date)}</b> · ${esc(d.label)}</div>`).join("")}</div>` : ""; })()}`;
 }
 act("tlMetric", (el) => { TLM.m = el.dataset.k; refresh(); });
 act("tlMonth", (el) => { TLM.month = el.dataset.m; refresh(); });
@@ -1200,7 +1201,7 @@ const SEC_COL = { "Tus metas de la semana": "#eab308", "Peso y medidas": "#94a3b
 // Opción(es) ideales de cada escala: la elegida va en verde si es ideal, amarillo si está a un paso y rojo si está más lejos.
 // v1.66.2 (Joaquín): fuerza como la disposición; DOMS sin dolor/molestias leves verde, adolorido amarillo, muy adolorido e incapacitante rojo;
 // articular nada verde, leve amarillo; sueño vs semana anterior NEUTRO (depende de cómo fue la anterior). Sin ideal = azul neutro.
-const IDEAL = { entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [2, 3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4],
+const IDEAL = { expInicio: [2, 3, 4], expClaro: [2, 3], planClaro: [0], noPudo: [0], entGeneral: [3, 4], motivEnt: [2, 3, 4], fuerza: [2, 3, 4], doms: [0, 1], articular: [0], adhPlan: [3], hambre: [2], saciedad: [1, 2], antojos: [0, 1], depos: [1, 2], bristol: [1], digest: [3, 4], enerSes: [2, 3, 4], enerFuera: [2, 3, 4], recup: [0], salud: [3, 4, 5], resfrio: [0], estEmo: [0, 1, 2], estFis: [0, 1, 2], estLab: [0, 1, 2], estGen: [0, 1, 2], animo: [3, 4], expProg: [2, 3, 4], expRetro: [3, 4],
   // v1.75.0 check-in de solo nutrición (escalas 1..n: índice 0 = 1)
   nEnergia: [3, 4], nAdh: [7, 8, 9], nFuera: [0, 1], nHambre: [3, 4, 5], nSaciedad: [4, 5, 6], nOrina: [0, 1, 2], nRend: [2, 3, 4], nHoras: [3, 4], nCalSueno: [3, 4], nAnimo: [3, 4], nEstres: [0, 1], nDepos: [2], nBristol: [2, 3], nProg: [3, 4] };
 const FOOD_COL = { "Frutas": "#f43f5e", "Verduras": "#22c55e", "Lácteos": "#e2e8f0", "Carne/Pollo/Cerdo": "#b45309", "Pescado/Mariscos": "#0ea5e9", "Legumbres": "#a16207", "Huevo": "#facc15", "Frutos secos": "#d97706", "Semillas": "#84cc16", "Ultraprocesados": "#a855f7", "Mayo/Mantequilla/Margarina": "#fde68a", "Azúcar de mesa": "#f9a8d4", "Embutidos": "#ef4444", "Alcohol": "#8b5cf6", "Carnes rojas": "#b45309", "Carnes blancas": "#fdba74", "Pescados y mariscos": "#0ea5e9", "Huevos": "#facc15", "Azúcar": "#f9a8d4", "Miel": "#f59e0b", "Bebidas y jugos azucarados": "#c084fc", "Comidas fuera de casa o delivery": "#fb923c" };
@@ -1215,7 +1216,7 @@ function ciAnswers(ci, c) {
   const scale = (k, label, opts, disp = opts) => { const i = opts.indexOf(ci[k]), id = IDEAL[k], dist = id && i >= 0 ? Math.min(...id.map((x) => Math.abs(x - i))) : null, col = dist == null ? "a" : dist === 0 ? "g" : dist === 1 ? "y" : "r";
     return `<div class="qs"><div class="ql">${esc(label)}</div><div class="scale">${opts.map((o, j) => `<span class="${j === i ? "on " + col : id?.includes(j) ? "id" : ""}">${esc(disp[j])}</span>`).join("")}${i < 0 ? `<span class="on a">${esc(ci[k])}</span>` : ""}</div>${det(k)}</div>`; };
   const text = (k, label) => `<div class="qt"><div class="ql">${esc(label)}</div><div class="qa2">${esc(Array.isArray(ci[k]) ? ci[k].join(", ") : ci[k])}</div>${det(k)}</div>`;
-  const FORM = ciFormFor(c), NUT = isNutCi(c);
+  const FORM = ciFormFor(c, ci), NUT = isNutCi(c);
   // v1.75.0: las metas de la semana (las que definió el coach) con lo que respondió, en verde/amarillo/rojo según el objetivo
   const metas = NUT && (ci.metasDef || []).length ? `<div class="cisec" style="--sc:#eab308"><h4>Metas de la semana</h4><div class="mtab">${ci.metasDef.map((g) => { const v = ci["m_" + g.id], col = goalColor(g, v);
     return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Meta: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? (v === "1" ? " día" : " días") : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
@@ -1244,7 +1245,7 @@ function ciAnswers(ci, c) {
 function ciKey(ci) {
   if (ci.form === "nut") { const it = [["Meta que más le costó", ci.nMetaCosto, "#ef4444"], ["Lo más difícil con la alimentación", ci.nDificil, "#ef4444"], ["Lo más fácil", ci.nFacil, "#22c55e"], ["Orgullosa/o de", ci.nOrgullo, "#22c55e"], ["Quiere mejorar", ci.nMejorar, "#eab308"], ["Dudas", ci.nDudas, "#3b82f6"], ["Necesita de ti", ci.nNecesita, "#3b82f6"], ["Algo más", ci.nOtro, "#94a3b8"]].filter(([, v]) => v);
     return it.length ? `<div class="cikey">${it.map(([l, v, col]) => `<div class="ck2" style="--kc:${col}"><small>${l}</small><p>${esc(v)}</p></div>`).join("")}</div>` : ""; }
-  const it = [["Seguimiento de su foco", ci.accionFoco ? `${ci.accionFoco} → ${ci.accion || "sin responder"}${ci.accionDet ? ` · ${ci.accionDet}` : ""}` : "", "#eab308"], ["Progreso · qué se le hace más fácil", ci.facil, "#22c55e"], ["Barreras", ci.barrera, "#ef4444"], ["De qué está orgulloso", ci.orgullo, "#22c55e"], ["La próxima semana", ci.proxSemana, "#3b82f6"], ["Foco que propone", ci.foco, "#eab308"]].filter(([, v]) => v);
+  const it = [["Seguimiento de su foco", ci.focoRes?.length ? ci.focoRes.map((x) => `${x.t ? x.t + ": " : ""}${x.it} → ${x.r || "sin responder"}`).join("\n") + (ci.accionDet ? `\n· ${ci.accionDet}` : "") : ci.accionFoco ? `${ci.accionFoco} → ${ci.accion || "sin responder"}${ci.accionDet ? ` · ${ci.accionDet}` : ""}` : "", "#eab308"], [ci.w1 ? "Primera semana · más fácil de lo que esperaba" : "Progreso · qué se le hace más fácil", ci.facil, "#22c55e"], ["Barreras", ci.barrera, "#ef4444"], ["De qué está orgulloso", ci.orgullo, "#22c55e"], ["La próxima semana", ci.proxSemana, "#3b82f6"], ["Foco que propone", ci.foco, "#eab308"]].filter(([, v]) => v);
   return it.length ? `<div class="cikey">${it.map(([l, v, col]) => `<div class="ck2" style="--kc:${col}"><small>${l}</small><p>${esc(v)}</p></div>`).join("")}</div>` : "";
 }
 async function ciTraining(c, w, sessions, routines) {
@@ -1405,9 +1406,11 @@ async function preanalysis(c0, w) {
       if (ci.nNecesita) add("resp", "b", `Necesita de ti: ${esc(ci.nNecesita)}`);
       if (ci.nAjustes) add("resp", "b", `Ajustes que hizo por su cuenta: ${esc(ci.nAjustes)}`);
     }
-    if (ci.accionFoco) add("ci", ci.accion === "Lo logré" ? "g" : "r", `Su foco “${esc(ci.accionFoco)}”: <b>${esc(ci.accion || "sin responder")}</b>${ci.accionDet ? ` · ${esc(ci.accionDet)}` : ""}`);
+    if (ci.focoRes?.length) { for (const x of ci.focoRes) add("ci", x.r === "Lo logré" ? "g" : x.r ? "r" : "m", `Foco${x.t ? " · " + esc(x.t) : ""} “${esc(x.it)}”: <b>${esc(x.r || "sin responder")}</b>`); if (ci.accionDet) add("ci", "m", `Sobre su foco: ${esc(ci.accionDet)}`); }
+    else if (ci.accionFoco) add("ci", ci.accion === "Lo logré" ? "g" : "r", `Su foco “${esc(ci.accionFoco)}”: <b>${esc(ci.accion || "sin responder")}</b>${ci.accionDet ? ` · ${esc(ci.accionDet)}` : ""}`);
+    if (ci.w1) { if (ci.noPudo === "Sí") add("resp", "b", `Ejercicio que no pudo hacer: ${esc(ci.noPudoDet || "sí")}`); if (ci.planClaro && ci.planClaro !== "Sí") add("resp", "b", `El plan no le quedó claro (${esc(ci.planClaro)})${ci.planClaroDet ? ": " + esc(ci.planClaroDet) : ""}`); if (ci.expClaro && /No|Más/.test(ci.expClaro)) add("resp", "b", `Indicaciones del inicio: ${esc(ci.expClaro)}${ci.expClaroDet ? " · " + esc(ci.expClaroDet) : ""}`); if (ci.expInicio && /Perdido|Me costó/.test(ci.expInicio)) add("ci", "r", `Primera semana: ${esc(ci.expInicio)}${ci.expInicioDet ? " · " + esc(ci.expInicioDet) : ""}`); }
     if (ci.orgullo) add("ci", "g", `Está orgulloso de: ${esc(ci.orgullo)}`);
-    if (ci.facil) add("ci", "g", `Más fácil que hace un mes: ${esc(ci.facil)}`);
+    if (ci.facil) add("ci", "g", `${ci.w1 ? "Más fácil de lo que esperaba" : "Más fácil que hace un mes"}: ${esc(ci.facil)}`);
     if (ci.barrera) add("ci", "r", `Barreras: ${esc(ci.barrera)}`);
     if (ci.nutDificil) add("ci", "r", `Lo que más le costó del plan: ${esc(ci.nutDificil)}`);
     if (/Alto|Muy alto/.test(ci.estGen || "") || /Alto|Muy alto/.test(ci.estLab || "")) add("ci", "r", `Estrés ${/Alto|Muy alto/.test(ci.estGen || "") ? "general " + esc(ci.estGen).toLowerCase() : "laboral " + esc(ci.estLab).toLowerCase()}${ci.comEst ? `: ${esc(ci.comEst)}` : ""}`);
@@ -1458,9 +1461,22 @@ async function fbBlock(c, w) {
   <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(chaptersTxt(fb, L))}</textarea></label>
   <label>Mensaje tuyo (opcional · aparece arriba en su Progreso)<textarea id="fbT" rows="4">${esc(fb.text || "")}</textarea></label>
   ${ciW?.foco ? `<p class="small">Foco que propuso en su check-in: <b>${esc(ciW.foco)}</b></p>` : ""}
-  <label>Foco de la semana (la primera línea es la acción que le preguntamos en el próximo check-in)<textarea id="fbG" rows="3">${esc(goals.join("\n"))}</textarea></label>
+  ${(GE = goalGroups(goals).map((g) => ({ t: g.t, items: g.items.join("\n") })), "")}<div class="ge"><div class="small"><b>Foco de la semana por tema</b> <span class="muted">· una meta por línea · en el próximo check-in le preguntamos por cada una</span></div><div id="geBox">${geHtml()}</div><textarea id="fbG" hidden>${esc(goals.join("\n"))}</textarea></div>
   <button class="btn primary" data-a="fbSave" data-w="${w.key}">Publicar al cliente</button></div>`;
 }
+// v1.96: editor del foco por tema (Sueño, Alimentación…). Se guarda como líneas "Tema:" / "- meta" en #fbG (lo lee fbSave)
+let GE = [];
+function geHtml() {
+  if (!GE.length) GE = [{ t: "", items: "" }];
+  return `<datalist id="gthemes">${GOAL_THEMES.map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>${GE.map((g, k) => `<div class="ge-b"><div class="row gap"><span class="ge-ic">${themeIcon(g.t)}</span><input class="grow" list="gthemes" value="${esc(g.t)}" placeholder="Tema (Sueño, Alimentación…)" data-a-input="geT" data-k="${k}"><button class="icon-btn" data-a="geDel" data-k="${k}" title="Quitar tema">✕</button></div>
+    <textarea rows="${Math.max(2, String(g.items).split("\n").length)}" placeholder="Una meta por línea" data-a-input="geI" data-k="${k}">${esc(g.items)}</textarea></div>`).join("")}
+  <button class="btn tiny ghost" data-a="geAdd">＋ Tema</button>`;
+}
+const geSync = () => { const t = $("#fbG"); if (t) t.value = goalLines(GE.map((g) => ({ t: g.t, items: String(g.items).split("\n").map((x) => x.replace(/^\s*[-•*–]\s*/, "")) }))).join("\n"); };
+act("geT", (el) => { GE[+el.dataset.k].t = el.value; const ic = el.parentElement.querySelector(".ge-ic"); if (ic) ic.textContent = themeIcon(el.value); geSync(); });
+act("geI", (el) => { GE[+el.dataset.k].items = el.value; el.rows = Math.max(2, el.value.split("\n").length); geSync(); });
+act("geAdd", () => { GE.push({ t: "", items: "" }); $("#geBox").innerHTML = geHtml(); geSync(); });
+act("geDel", (el) => { GE.splice(+el.dataset.k, 1); $("#geBox").innerHTML = geHtml(); geSync(); });
 let FBREC = null;
 act("fbDictate", async () => {
   const { listen, speechSupported } = await import("./voice.js");
@@ -1650,7 +1666,7 @@ async function dataView(c) {
   <div class="grid3">${[["prot", "Proteína"], ["fat", "Grasas"]].map(([k, l]) => { const v = c.ranges?.[k] || DEFAULT_RANGES[k]; return `<label>${l} (g/kg)<span class="row gap"><input type="number" step="0.1" data-rng="${k}" data-i="0" value="${v[0]}"><span>a</span><input type="number" step="0.1" data-rng="${k}" data-i="1" value="${v[1]}"></span></label>`; }).join("")}</div>` : ""}
   ${c.service === "entrenamiento" || byPlan ? "" : `<details><summary class="card-t">Pauta por porciones (la ve el cliente en su plan · día normal / día con legumbres)</summary><p class="muted small">Si llenas la del día con legumbres, el cliente la ve en “Mi plan” como “Día con legumbres” (o la usa la opción del plan marcada como día con legumbres).</p>
   <table class="tbl"><tr><th>Grupo</th><th>Día normal</th><th>Día con legumbres</th></tr>${Object.entries(GROUPS).filter(([, g]) => g[4]).map(([g]) => `<tr><td>${g}</td><td><input type="number" step="0.25" data-pauta="${esc(g)}" value="${c.pauta?.[g] ?? ""}" style="width:90px"></td><td><input type="number" step="0.25" data-pauta-leg="${esc(g)}" value="${c.pautaLeg?.[g] ?? ""}" style="width:90px"></td></tr>`).join("")}</table></details>`}
-  <div class="card-t mt">Fechas de interés (una por línea: AAAA-MM-DD Texto)</div><textarea name="dates" rows="3">${esc((c.dates || []).map((d) => d.date + " " + d.label).join("\n"))}</textarea>
+  <div class="card-t mt">Fechas de interés · solo para ti, el cliente no las ve (una por línea: AAAA-MM-DD Texto)</div><textarea name="dates" rows="3">${esc((c.dates || []).map((d) => d.date + " " + d.label).join("\n"))}</textarea>
   <div class="row gap mt"><button type="button" class="btn primary" data-a="dataSave">Guardar</button>${c.archived ? `<button type="button" class="btn" data-a="unarchive">Reactivar cliente</button>` : `<button type="button" class="btn danger ghost" data-a="archive">Archivar cliente</button>`}</div></form>
   <div class="card"><div class="card-t">Empezar de cero</div><p class="small muted">Para que empiece a usar la app desde una fecha con todo limpio: borra sus registros diarios, entrenamientos, check-ins, retroalimentaciones, fotos, medidas y audios, y deja la semana 1 desde la fecha que elijas. Se mantienen su ficha, sus rutinas, sus planes de alimentación y su acceso.</p>
   <button type="button" class="btn danger" data-a="resetOpen">Empezar de cero…</button></div>`;
