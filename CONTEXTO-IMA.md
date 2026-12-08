@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.99.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.99.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1077,4 +1077,10 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `fueraPlan` ahora pregunta solo el contexto (las comidas fuera de plan ya las ve el coach en Alimentación).
 - **Llamada**: en Experiencia con la asesoría, `llamada` (No/Sí → "¿Sobre qué?" en `llamadaDet`). Si pide llamada: tarjeta roja "📞 Pide una llamada" arriba en el check-in del panel, punto rojo en "Responder" del preanálisis y pendiente rojo en la campana mientras el check-in esté sin responder.
 - Panel → tabla de la semana (Timeline y Check-in): nueva sección **Digestión** con deposiciones y molestias de cada día, para cruzarlas con lo que comió.
+
+## v1.99.1 (8-dic) — Check-in atrasado: hasta 3 días después de su día de check-in
+- Joaquín no podía responder un check-in atrasado desde la vista cliente: "Más → Check-in semanal" abría la semana EN CURSO (y lo que respondiera se habría guardado en la semana equivocada).
+- `CI_LATE_DAYS = 3`, `ciDue(c, w)` (día de check-in de esa semana: si es al inicio de la semana, cae en la siguiente; con día a mitad de semana, ese día; sin día, el último de la semana) y `ciDeadline` en data.js. `ciTarget` (client.js) ya no deja el atrasado abierto hasta que se abra el siguiente: solo hasta `ciDeadline`.
+- `checkinView` sin semana: si hay uno atrasado sin enviar y dentro del plazo, abre ese. El aviso "Check-in atrasado" dice hasta qué día tiene plazo.
+- Probado en modo demo: lunes con semanas lun–dom (cubre la anterior) → plazo jueves; sábado → plazo martes.
 

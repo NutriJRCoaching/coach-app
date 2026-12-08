@@ -924,6 +924,11 @@ function ciWeek0(c, date) {
   if (k === 6) return { w, open: true }; // último día: ya puede mandar el de esta semana
   return { w: weekInfo(c, addDays(w.first, -7)), open: k <= off + 1 };
 }
+// v1.99.1 (Joaquín): un check-in atrasado se puede responder hasta CI_LATE_DAYS días después de su día de check-in
+// (sin día de check-in definido: desde el último día de la semana). Pasado ese plazo ya no se pide.
+export const CI_LATE_DAYS = 3;
+export const ciDue = (c, w) => { const o = ciOff(c); return o == null ? w.last : ciLate(c) ? addDays(w.last, o + 1) : addDays(w.first, o); };
+export const ciDeadline = (c, w) => addDays(ciDue(c, w), CI_LATE_DAYS);
 // Semana cuyo check-in ya debió llegar (para avisarle al coach). Sin día de check-in: la semana pasada.
 export function ciOverdue(c, date = ymd()) {
   const w = weekInfo(c, date), prev = weekInfo(c, addDays(w.first, -7));
