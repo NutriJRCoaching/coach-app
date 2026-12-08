@@ -62,7 +62,7 @@ function step(from, to) {
 // tiene su propio Deshacer arriba, ni lo que escribe la app del cliente).
 const HIST = [], HREDO = [];
 let grp = null, depth = 0, raw = null;
-const LBL = { libExDel: "eliminar ejercicio", libExAdd: "agregar ejercicio", libEx: "cambio en la biblioteca", stAdd: "agregar etapa", stDate: "cambio de fechas de etapa", stDel: "quitar etapa", rDel: "eliminar rutina", rDup: "duplicar rutina" };
+const LBL = { libExDel: "eliminar ejercicio", libExAdd: "agregar ejercicio", libEx: "cambio en la biblioteca", stAdd: "agregar etapa", stDate: "cambio de fechas de etapa", stDel: "quitar etapa", rDel: "eliminar rutina", rDup: "duplicar rutina", renBack: "volver al nombre anterior" };
 const onCoach = () => location.hash.startsWith("#coach") && S.role === "coach";
 const PW = new Map(); // escrituras esperando su "foto": las lecturas de ese documento (o su colección) esperan a que quede escrito
 const par = (p) => p.split("/").slice(0, -1).join("/");

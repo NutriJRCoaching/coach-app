@@ -1804,7 +1804,7 @@ async function library() {
   <label>Link al manual de uso (opcional)<input id="obM" value="${esc(ob.manualUrl || "")}"></label>
   <div class="row gap"><button class="btn primary" data-a="obSave">Guardar</button><button class="btn" data-a="obOpen">Ver cómo se ve</button></div></div>`;
   return `<h1>Biblioteca</h1>${obCard}${payCard}${svcTable}
-  <div class="card"><div class="row between"><div class="card-t">Base de ejercicios (${ex.length}) · ${ex.filter((e) => e.video).length} con video · ${ex.filter((e) => e.tips).length} con tips</div><button class="btn tiny" data-a="libGuess">Asignar grupo muscular automáticamente</button></div>
+  <div class="card"><div class="row between"><div class="card-t">Base de ejercicios (${ex.length}) · ${ex.filter((e) => e.video).length} con video · ${ex.filter((e) => e.tips).length} con tips</div><button class="btn tiny" data-a="renRev" title="Compara el nombre de cada ejercicio en las rutinas con el que tenía la última vez que el cliente lo entrenó">🔍 Revisar cambios de nombre en rutinas</button> <button class="btn tiny" data-a="libGuess">Asignar grupo muscular automáticamente</button></div>
   <p class="muted small">Al escribir un ejercicio en una rutina se completan solos su video, sus tips y sus reemplazos. Las variantes (agarre en V, recto, sentado…) pueden copiar los tips de la principal.</p>
   <div class="scroll-x"><table class="tbl libt"><tr><th>Ejercicio</th><th>Reemplazos</th><th>Video</th><th>Tips</th><th>Tips de ejecución (uno por línea)</th><th></th></tr>
   ${[...MUSCLES, ""].map((g) => { const items = ex.map((e, k) => ({ e, k })).filter(({ e }) => (e.group || "") === g); return items.length || g ? `<tr class="svg mgh" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td colspan="6"><span class="row between"><span><span class="mdot"></span>${g || "Sin grupo"} (${items.length})</span>${g ? `<button class="btn tiny mgadd" data-a="libExAdd" data-g="${esc(g)}" title="Agregar un ejercicio a ${esc(g)}">＋ Agregar</button>` : ""}</span></td></tr>` + items.sort((a, b) => a.e.name.localeCompare(b.e.name, "es")).map(({ e, k }) => `<tr class="libmr" style="--mc:${MUSCLE_COLORS[g] || "#6b7280"}"><td><input value="${esc(e.name)}" data-a-change="libEx" data-k="${k}" data-f="name">${g ? "" : `<select data-a-change="libEx" data-k="${k}" data-f="group" title="Asignar grupo muscular"><option value="">Asignar grupo…</option>${MUSCLES.map((m) => `<option>${m}</option>`).join("")}</select>`}</td>
@@ -1858,6 +1858,36 @@ act("libEx", async (el) => {
   await libSave("exercises", items);
   if (f === "name") { const n = await libRename(e, old); toast(n ? `Guardado · corregido en ${n} ejercicio(s) de las rutinas` : "Guardado"); } else toast("Guardado");
   if (f === "group") refresh();
+});
+// v1.93.0 (Joaquín): al renombrar en la biblioteca se corrigen las rutinas de todos los clientes (libRename) y cambió ejercicios
+// sin darse cuenta. Las sesiones guardan el nombre que tenía cada ejercicio el día que se entrenó (exId + name; si fue reemplazo
+// SOS, replacedFrom), así que se compara la ÚLTIMA sesión de esa rutina con el nombre actual: "antes → ahora", con botón para volver.
+let RREV = [];
+async function renScan() {
+  const nk = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase(), out = [];
+  for (const c of (await db.list("clients")).sort((a, b) => (a.name || "").localeCompare(b.name || "", "es"))) {
+    const [rr, ss] = await Promise.all([db.list(`clients/${c.id}/routines`).catch(() => []), db.list(`clients/${c.id}/sessions`).catch(() => [])]);
+    ss.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+    for (const r of rr) (r.exercises || []).forEach((e, k) => {
+      for (const x of ss) { if (x.routineId !== r.id) continue; const y = (x.exercises || []).find((z) => z.exId === e.id && !z.extra); if (!y) continue;
+        const was = y.replaced ? y.replacedFrom || y.orig?.name : y.name;
+        if (was && nk(was) !== nk(e.name)) out.push({ cid: c.id, cname: c.name || "", rid: r.id, rname: r.name || "", exId: e.id, k, was, now: e.name, date: x.date });
+        break; }
+    });
+  }
+  return out;
+}
+async function renShow() {
+  RREV = await renScan();
+  const by = {}; RREV.forEach((x, i) => (by[x.cname] = by[x.cname] || []).push([x, i]));
+  sheet("Cambios de nombre en las rutinas", `<p class="small muted">Se compara cada ejercicio de las rutinas con el nombre que tenía la <b>última vez que el cliente lo entrenó</b> en esa rutina. Si no lo ha entrenado nunca, no aparece (no hay cómo saber cómo estaba).</p>
+  ${RREV.length ? Object.entries(by).map(([n, L]) => `<div class="card-t mt">${esc(n)}</div><table class="tbl small"><tr><th>Rutina</th><th>Antes</th><th></th><th>Ahora</th><th></th></tr>${L.map(([x, i]) => `<tr><td>${esc(x.rname)}</td><td><b>${esc(x.was)}</b><br><span class="muted">entrenado ${fmtDate(x.date)}</span></td><td>→</td><td>${esc(x.now)}</td><td><button class="btn tiny" data-a="renBack" data-i="${i}">↩ Volver a "${esc(x.was)}"</button></td></tr>`).join("")}</table>`).join("") : `<p>✓ Ningún ejercicio cambió de nombre respecto a la última vez que se entrenó.</p>`}`, { wide: true });
+}
+act("renRev", async () => { toast("Revisando las rutinas de todos los clientes…"); await renShow(); });
+act("renBack", async (el) => {
+  const x = RREV[+el.dataset.i]; if (!x) return; const r = await db.get(`clients/${x.cid}/routines/${x.rid}`), e = (r?.exercises || []).find((z) => z.id === x.exId); if (!e) return toast("Ya no está en la rutina");
+  e.name = x.was; delete e.libId; // sin libId: el ejercicio vuelve a tomar los datos del de la biblioteca con ese nombre (si existe)
+  await db.set(`clients/${x.cid}/routines/${x.rid}`, { exercises: r.exercises }); toast(`${x.cname.split(" ")[0]} · ${x.rname}: vuelve a "${x.was}" ✓`); await renShow();
 });
 act("libGuess", async () => { const items = (await db.get("library/exercises"))?.items || []; let n = 0; items.forEach((e) => { if (!e.group) { const g = guessMuscle(e.name); if (g) { e.group = g; n++; } } }); await libSave("exercises", items); toast(`${n} ejercicios con grupo asignado (revísalos)`); refresh(); });
 // v1.91.0 (Joaquín): se agrega dentro de su grupo muscular (pide el nombre y avisa si ya existe con ese nombre)
