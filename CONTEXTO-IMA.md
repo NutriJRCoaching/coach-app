@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.96.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.97.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1046,3 +1046,8 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 
 ## v1.96.1 (8-dic)
 - Check-in de la semana 1: vuelven el **Top 3 de la semana**, **"el ejercicio o la serie que más te costó"** y **fuerza y rendimiento** (Joaquín: sirven como punto de comparación para las semanas siguientes). `W1_DROP` queda vacío.
+
+## v1.97.0 (8-dic) — Subir PDF de guías y del plan desde el panel (Joaquín: "no me deja agregar PDFs")
+- Antes solo había un campo de link. Ahora **⬆ Subir PDF** en cada guía (Biblioteca → Guías para clientes, `libGFile`) y **⬆ Subir PDF del plan** (Plan alimentación → PDF e indicaciones, `planPdfFile`). `docUpload` sube el archivo (PDF o imagen, máx. 50 MB) a su Google Drive con el mismo acceso que las retros (`uploadToDrive`, permiso drive.file, visible para quien tenga el link), en la carpeta **"IMA · Documentos"** (`folderId(name)`, id guardado en LS `driveFolder:<nombre>`; la de retros sigue en `driveFolder`), y deja el link puesto. En la guía, si no tiene título usa el nombre del archivo y marca `at` (aviso de guía nueva al cliente).
+- Fila de guía ordenada: título · link · Subir PDF · descripción · ✕.
+- Probado en demo que se ve y sin errores; la subida real a Drive no se puede probar en demo.

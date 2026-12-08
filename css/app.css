@@ -1189,3 +1189,6 @@ details.rvtips .tiplist { margin-top: 4px; }
 .fg-t { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13.5px; } .fg-t span { font-size: 15px; }
 .ge { display: grid; gap: 8px; margin: 8px 0; } .ge-b { border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: grid; gap: 6px; } .ge-ic { font-size: 18px; width: 24px; text-align: center; }
 .ck2 p { white-space: pre-line; }
+/* v1.97: fila de guía ordenada (título · link · Subir PDF · descripción · ✕) */
+.guiderow > .row { flex-wrap: wrap; } .guiderow > .row > input { width: auto; flex: 1 1 180px; min-width: 140px; }
+.guiderow .upfile { flex: none; white-space: nowrap; }

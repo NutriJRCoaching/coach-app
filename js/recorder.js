@@ -303,15 +303,17 @@ async function getToken() {
   });
 }
 const api = async (url, opts = {}) => { const r = await fetch(url, { ...opts, headers: { Authorization: "Bearer " + (await getToken()), ...(opts.headers || {}) } }); if (!r.ok) throw new Error((await r.text()).slice(0, 200)); return r; };
-async function folderId() {
-  const k = LS.get("driveFolder"); if (k) return k;
-  const f = await (await api("https://www.googleapis.com/drive/v3/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "IMA · Retroalimentaciones", mimeType: "application/vnd.google-apps.folder" }) })).json();
-  LS.set("driveFolder", f.id); return f.id;
+// v1.97: además de la carpeta de las retros, otra para los documentos (guías y planes en PDF)
+async function folderId(name = "IMA · Retroalimentaciones") {
+  const key = name === "IMA · Retroalimentaciones" ? "driveFolder" : "driveFolder:" + name;
+  const k = LS.get(key); if (k) return k;
+  const f = await (await api("https://www.googleapis.com/drive/v3/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }) })).json();
+  LS.set(key, f.id); return f.id;
 }
 // Sube el video (subida reanudable), lo deja visible para quien tenga el link y devuelve el link
-export async function uploadToDrive(blob, name, onProgress) {
+export async function uploadToDrive(blob, name, onProgress, folder) {
   if (!CONFIG.googleClientId) throw new Error("Falta configurar el acceso a Google Drive");
-  const parent = await folderId();
+  const parent = await folderId(folder);
   const init = await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": blob.type || "video/webm", "X-Upload-Content-Length": blob.size }, body: JSON.stringify({ name, parents: [parent] }) });
   const url = init.headers.get("Location");
   const file = await new Promise((res, rej) => {
