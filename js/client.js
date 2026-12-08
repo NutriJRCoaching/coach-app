@@ -6,6 +6,7 @@ import { act, toast, sheet, closeSheet, bar, lineChart, chips, confirmBox, promp
 import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
+import { ciDeadline } from "./data.js";
 import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, CHECKIN_W1, ciSkip, ciFirst, goalGroups, goalItems, goalItemTxt, themeIcon, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
@@ -1225,10 +1226,11 @@ function sleepSum(days) {
 let CIW = null;
 const weekByKey = (c, key) => { const n = +String(key || "").replace(/\D/g, ""); if (!n || !c.startDate) return null; const w = weekInfo(c, addDays(c.startDate, (n - 1) * 7)); return w.key === key ? w : null; };
 // v1.81.4: el check-in que corresponde pedir hoy: el abierto; si no hay uno abierto, el último cuya ventana ya pasó (pendiente hasta que se abra el siguiente)
-function ciTarget(c, cw = ciWeek(c)) {
+// v1.99.1: el atrasado se puede responder hasta 3 días después de su día de check-in (ciDeadline); después ya no se pide.
+function ciTarget(c, cw = ciWeek(c), t = ymd()) {
   if (cw.open) return cw.w.n >= 1 ? { w: cw.w, late: false } : null;
-  const t = ymd(), w = cw.w.last < t ? cw.w : weekInfo(c, addDays(cw.w.first, -7)), from = appStart(c);
-  if (w.n < 1 || (from && w.last < from) || ciSkip(c, w)) return null;
+  const w = cw.w.last < t ? cw.w : weekInfo(c, addDays(cw.w.first, -7)), from = appStart(c);
+  if (w.n < 1 || (from && w.last < from) || ciSkip(c, w) || t > ciDeadline(c, w)) return null;
   return { w, late: true };
 }
 // ¿Hay un borrador con al menos una respuesta para esa semana?
@@ -1314,6 +1316,8 @@ function ciSleepCmp(days, pdays) {
 }
 let CIFI = null;
 async function checkinView(key) {
+  // v1.99.1: entrando sin semana (desde Más), si tiene uno atrasado sin enviar dentro del plazo, se abre ese
+  if (!key) { const t = ciTarget(S.client); if (t?.late && !(await db.get(`${P()}/checkins/${t.w.key}`))) key = t.w.key; }
   const cur = ciWeek(S.client).w, late = key && key !== cur.key ? weekByKey(S.client, key) : null, w = late && late.first < cur.first ? late : cur;
   CIW = w; const saved = (await db.get(`${P()}/checkins/${w.key}`)) || {};
   CI = { ...saved }; CIK = `ima-ci-draft-${S.cid}-${w.key}`;
@@ -1353,7 +1357,7 @@ async function checkinView(key) {
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
   ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
-  ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
+  ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana. Tienes plazo hasta el ${fmtDate(ciDeadline(S.client, w))}.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   ${ciRevHtml(REV)}
   ${W1 ? `<div class="ci-sec"><p class="small">Este es tu <b>primer check-in</b>. No hay respuestas buenas ni malas: me sirve para saber cómo partiste, qué te costó y qué tengo que explicarte mejor.</p></div>` : ""}
@@ -1380,7 +1384,7 @@ function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = [], REV = 
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
   ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
-  ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana.</div>` : ""}
+  ${w.key !== ciWeek(S.client).w.key ? `<div class="note warnbox"><b>Check-in atrasado de la semana ${w.n}.</b> Respóndelo pensando en esa semana. Tienes plazo hasta el ${fmtDate(ciDeadline(S.client, w))}.</div>` : ""}
   ${miss.map((m) => `<a class="card row between ci-late" href="#checkin/${m.key}"><span><b>Te faltó el check-in de la semana ${m.n}</b><small class="muted">${fmtDate(m.first)} – ${fmtDate(m.last)}${LS.get(`ima-ci-draft-${S.cid}-${m.key}`) ? " · lo tienes a medio llenar" : ""}</small></span><span class="btn tiny">Llenarlo ›</span></a>`).join("")}
   ${ciRevHtml(REV)}
   <div class="ci-sec"><p class="small">Llénalo una vez a la semana, idealmente el mismo día. Tus respuestas me permiten revisar cómo te ha ido y ajustar tu plan semana a semana, así que mientras más completas y honestas sean, mejor.</p></div>
