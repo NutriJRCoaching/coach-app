@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.91.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 7-dic-2026, versión **1.91.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1002,3 +1002,6 @@ PENDIENTE:
 
 ## v1.91.2 (7-dic)
 - Biblioteca: se quitó la columna "Grupo muscular" (el grupo ya lo dice el encabezado). Solo los ejercicios de "Sin grupo" muestran, bajo el nombre, un selector "Asignar grupo…".
+
+## v1.91.3 (7-dic)
+- Biblioteca: se quitó la columna "Link del video" (Joaquín subirá videos que se verán directo en la app; el campo `video` de cada ejercicio se conserva y la columna Video ✓ sigue). La columna Ejercicio quedó más ancha (mín. 320 px) para leer el nombre completo.

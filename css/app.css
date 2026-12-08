@@ -1170,3 +1170,4 @@ input.filled { background: rgba(255, 210, 0, .12); }
 .stdates input[type="date"] { width: 140px; } .stdates .row { margin-bottom: 2px; }
 @media (max-width: 700px) { .ayer .ayerrow { flex-wrap: wrap; } .ayer .cmeta { width: 100%; justify-content: flex-start; margin-left: 0; } }
 .libt .libmr td:first-child select { display: block; margin-top: 4px; width: 100%; }
+.libt tr.libmr td:first-child { min-width: 320px; } .libt tr.libmr td:first-child input { width: 100%; }
