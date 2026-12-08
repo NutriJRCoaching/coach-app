@@ -168,7 +168,7 @@ export function alertsFor(c, x) {
     const answered = (key) => x.feedbacks.some((f) => f.id === key && (f.at || f.answered));
     const ci = Object.fromEntries(x.checkins.map((k) => [k.id, k]));
     const prev = weekInfo(c, addDays(w.first, -7));
-    for (const k of [w.key, prev.n >= 1 ? prev.key : null]) if (k && ci[k] && !answered(k)) add("r", `Check-in de la semana ${+k.slice(1)} sin responder`, "checkins");
+    for (const k of [w.key, prev.n >= 1 ? prev.key : null]) if (k && ci[k] && !answered(k)) { add("r", `Check-in de la semana ${+k.slice(1)} sin responder`, "checkins"); if (ci[k].llamada === "Sí") add("r", `📞 Pide una llamada rápida${ci[k].llamadaDet ? ": " + ci[k].llamadaDet : ""}`, "checkins"); }
     const due = ciOverdue(c, today); // si su check-in es al inicio de la semana, cubre la anterior: se avisa recién pasado ese día
     if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key]) add("y", `No ha enviado el check-in de la semana ${due.n}`, "checkins");
     if (c.checkinForm && c.checkinDay != null && new Date().getDay() === +c.checkinDay) add("i", "Hoy le toca el check-in por formulario", "checkins");

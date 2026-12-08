@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.98.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.99.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1069,4 +1069,12 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Causa: en Android, cuando la pantalla se apaga/bloquea (tiempo de espera típico 30 s–1 min) o el cliente cambia de app mientras graba el audio de retro, el sistema deja **mudo el micrófono** de la web pero MediaRecorder sigue grabando → el archivo dura lo que marcó el contador, pero después del apagado es silencio. No era el MP3 ni el guardado en partes.
 - Arreglo (js/train.js, `audioRec`): `keepAwake(true)` (Wake Lock de pantalla) mientras graba y se suelta al terminar (salvo que haya descanso activo). Si igual la app queda oculta (`visibilitychange`) o la pista del micrófono se silencia (`onmute`), la grabación se **detiene ahí mismo** y se guarda hasta ese punto, con aviso: "La grabación se detuvo porque se apagó la pantalla o saliste de la app…".
 - Los audios ya grabados con silencio no se pueden recuperar (el micrófono no captó nada). Decirle al cliente que no bloquee el celular ni cambie de app mientras graba.
+
+## v1.99.0 (8-dic) — Check-in sin preguntas redundantes + pedir llamada (decisiones de Joaquín)
+- **Ya no se preguntan** (la app las registra): `entGeneral`, `fuerza`, `doms`, `articular` (encuesta de cada sesión), `enerSes` (energía de la encuesta de sesión), `suenoVs` (sueño diario), `depos` (contador diario) y `comDig` (molestias diarias en Digestión). Siguen en `CHECKIN_OLD` para mostrar check-ins antiguos.
+- En su lugar el cliente ve **"según lo que registraste"** (client.js): `ciEntReg` (cada sesión terminada de la semana: intensidad, fuerza, energía, DOMS, general /5 y molestia articular; "Sin encuesta" si no la llenó), `ciDigReg` (cada día: deposiciones o "Sin registro" + molestias del día) y `ciSleepCmp` (horas promedio vs semana anterior; no en la semana 1). Debajo, un campo para acotar por si se le pasó anotar algo: `entAcotar`, `digAcotar`, `recAcotar` → salen en "Responder" del preanálisis.
+- Se mantienen: otro deporte, escala de deposiciones (`bristol`), digestión en general, toda la Sintomatología y la encuesta de tendencia de consumo **manual** (no se puede deducir 100 % del registro: 288 de 1058 alimentos de la base no tienen grupo de intercambio, los productos de Open Food Facts y los propios tampoco, y los grupos no separan pescado de carne, embutidos, frutos secos de semillas, ultraprocesados ni alcohol).
+- `fueraPlan` ahora pregunta solo el contexto (las comidas fuera de plan ya las ve el coach en Alimentación).
+- **Llamada**: en Experiencia con la asesoría, `llamada` (No/Sí → "¿Sobre qué?" en `llamadaDet`). Si pide llamada: tarjeta roja "📞 Pide una llamada" arriba en el check-in del panel, punto rojo en "Responder" del preanálisis y pendiente rojo en la campana mientras el check-in esté sin responder.
+- Panel → tabla de la semana (Timeline y Check-in): nueva sección **Digestión** con deposiciones y molestias de cada día, para cruzarlas con lo que comió.
 

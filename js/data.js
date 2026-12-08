@@ -628,11 +628,8 @@ export const CHECKIN = [
   ] },
   { t: "Entrenamiento", q: [
     ["otroDeporte", "¿Hiciste otro deporte o actividad física aparte de lo planificado?", ["No", "Sí"], why(["Sí"], "¿Cuál y cuánto?")],
-    ["entGeneral", "¿Cómo estuvieron los entrenamientos en general?", ["Muy malos", "Malos", "Regulares", "Buenos", "Muy buenos"], why(["Muy malos", "Malos", "Regulares"])],
     ["motivEnt", "Disposición a entrenar / motivación", ["Muy baja", "Baja", "Normal", "Alta", "Muy alta"], why(["Muy baja", "Baja"])],
-    ["fuerza", "Fuerza y rendimiento", ["Muy baja", "Baja", "Normal", "Alta", "Muy alta"], why(["Muy baja", "Baja"], "¿A qué lo asocias?")],
-    ["doms", "DOMS / dolor muscular post entrenamiento", ["Sin dolor", "Molestias leves", "Adolorido", "Muy adolorido", "Dolor incapacitante"]],
-    ["articular", "¿Hubo dolor articular durante los entrenamientos?", ["Nada", "Leve", "Moderado", "Alto"], why(["Leve", "Moderado", "Alto"], "¿Dónde y en qué ejercicio?")],
+    ["entAcotar", "Arriba está lo que anotaste al terminar cada sesión (fuerza, energía, DOMS, molestias). ¿Algún comentario o algo que acotar? Si se te pasó anotar algo, cuéntamelo aquí", "text"],
     ["confianza", "¿Qué ejercicio sientes que ya dominas y harías bien sin mí? ¿Y en cuál todavía no te sientes seguro?", "text"],
     ["top", "Top 3 series o ejercicios de la semana", "list3"],
     ["peor", "El ejercicio o la serie que más te costó", "line", null, "Ej: sentadilla hack, la segunda serie"]
@@ -645,22 +642,20 @@ export const CHECKIN = [
     ["hambre", "Hambre durante la semana", ["Sin hambre", "Poca hambre", "Lo normal", "Hambriento", "Muy hambriento"]],
     ["saciedad", "Saciedad después de comer", ["Poca", "Satisfecho", "Muy satisfecho", "Incómodamente satisfecho"]],
     ["antojos", "Antojos durante la semana", ["No tuve", "Pocos", "Varios", "Muchos"]],
-    ["fueraPlan", "Si tuviste comidas fuera de plan, ¿cuántas fueron y en qué contexto?", "text"]
+    ["fueraPlan", "Si tuviste comidas fuera de plan, ¿en qué contexto fueron? (cumpleaños, viaje, salida, ansiedad…)", "text"]
   ] },
   { t: "Encuesta de tendencia de consumo", freq: true, q: ["Frutas", "Verduras", "Lácteos", "Carne/Pollo/Cerdo", "Pescado/Mariscos", "Legumbres", "Huevo", "Frutos secos", "Semillas", "Ultraprocesados", "Mayo/Mantequilla/Margarina", "Azúcar de mesa", "Embutidos", "Alcohol"].map((f) => ["f_" + f, f, FREQ]) },
   { t: "Digestión", q: [
-    ["depos", "Deposiciones por día (promedio de la semana)", ["0", "1", "2", "3 o más"]],
     ["bristol", "¿Cómo fueron tus deposiciones?", ["Duras", "Normales", "Blandas", "Pastosas (entre blandas y líquidas)", "Líquidas"]],
     ["digest", "Digestión en general", ["Muy mala", "Mala", "Regular", "Buena", "Muy buena"]],
-    ["comDig", "Si hubo, describe tus molestias o síntomas intestinales", "text"]
+    ["digAcotar", "Arriba están tus deposiciones y molestias de cada día. ¿Algo que acotar? (un día que no anotaste, una molestia que no registraste…)", "text"]
   ] },
   { t: "Recuperación, rendimiento y energía", sleep: true, q: [
-    ["suenoVs", "¿Cómo describirías tu sueño comparado con la semana anterior?", ["Peor", "Igual", "Mejor"], why(["Peor"])],
-    ["enerSes", "Energía durante las sesiones", ["Muy baja", "Baja", "Normal", "Alta", "Muy alta"]],
     ["enerFuera", "Energía fuera de las sesiones", ["Muy baja", "Baja", "Normal", "Alta", "Muy alta"]],
     ["recup", "¿Te sientes lo suficientemente recuperado de una sesión a otra?", ["Sí", "Más o menos", "No"]],
     ["salud", "¿Cómo te sentiste de salud en general?", ["Terrible", "Mal", "Regular", "Bien", "Muy bien", "Excelente"]],
-    ["resfrio", "¿Hubo algún signo de resfrío o enfermedad esta semana?", ["Todo bien", "Síntomas leves", "Me enfermé"]]
+    ["resfrio", "¿Hubo algún signo de resfrío o enfermedad esta semana?", ["Todo bien", "Síntomas leves", "Me enfermé"]],
+    ["recAcotar", "Arriba está tu sueño registrado y cómo se compara con la semana anterior. ¿Algún comentario o algo que no alcanzaste a anotar?", "text"]
   ] },
   { t: "Estrés y ánimo", q: [
     ["estEmo", "Estrés emocional", L5], ["estFis", "Estrés físico", L5], ["estLab", "Estrés laboral/profesional", L5], ["estGen", "Estrés en general", L5],
@@ -673,16 +668,20 @@ export const CHECKIN = [
   { t: "Experiencia con la asesoría", q: [
     ["expProg", "¿Cómo te sientes con el progreso que hemos tenido?", ["No he visto progreso", "Podría ser mejor", "Satisfecho", "Muy satisfecho", "Increíble"]],
     ["expRetro", "¿Qué tan útil te fue mi retroalimentación durante esta semana?", ["No la vi", "No me sirvió", "No la apliqué", "Útil", "Muy útil"]],
-    ["sugerencia", "¿Tienes alguna sugerencia sobre qué podría hacer yo para facilitar tu proceso?", "text"]
+    ["sugerencia", "¿Tienes alguna sugerencia sobre qué podría hacer yo para facilitar tu proceso?", "text"],
+    ["llamada", "¿Sientes que necesitas agendar una llamada rápida durante la semana para ponernos al día con algo en específico?", ["No", "Sí"], why(["Sí"], "¿Sobre qué?")]
   ] },
   { t: "Consultas / dudas", q: [
     ["consultas", "¿Necesitas algo en particular de mí esta semana? ¿Tienes dudas o consultas sobre tu plan de entrenamiento o de alimentación?", "text"]
   ] }
 ];
+// v1.99.0 (Joaquín): ya no se preguntan en el check-in porque la app las registra (encuesta de cada sesión, sueño diario,
+// deposiciones y molestias diarias): entGeneral, fuerza, doms, articular, enerSes, suenoVs, depos, comDig. En su lugar el cliente
+// ve "según lo que registraste" y un campo para acotar. Los check-ins antiguos que las tienen se siguen mostrando (CHECKIN_OLD).
 // Preguntas de versiones anteriores: se siguen mostrando en el panel si un check-in antiguo las tiene
 // Preguntas que solo tienen sentido con un plan de alimentación (solo entrenamiento no tiene plan: registra y compara con sus macros)
 export const PLAN_Q = new Set(["adhPlan", "nutDificil", "nutFacil", "nutMejorar", "fueraPlan"]);
-export const CHECKIN_OLD = { cintura: "Circunferencia de cintura (cm)", momentoDificil: "¿Qué comida o momento del día te costó más?", todos: "¿Hiciste todos los entrenamientos?", progCarga: "¿Hubo progreso de carga/repeticiones?", progTec: "¿Hubo progreso de técnica?", comEnt: "Comentarios de entrenamiento", motivNut: "Motivación para tomar buenas decisiones alimentarias", contribuyen: "¿Las decisiones que tomaste contribuyen a tus objetivos?", comNut: "Comentarios de nutrición", comFreq: "Comentarios de consumo", comRec: "Comentarios de recuperación", dificil: "¿Algo que se te haya dificultado más?", mejorar: "¿Algo que desees mejorar para la semana que viene?", expResp: "Tiempo de respuesta", expServ: "Servicio en general" };
+export const CHECKIN_OLD = { entGeneral: "¿Cómo estuvieron los entrenamientos en general?", fuerza: "Fuerza y rendimiento", doms: "DOMS / dolor muscular post entrenamiento", articular: "¿Hubo dolor articular durante los entrenamientos?", enerSes: "Energía durante las sesiones", suenoVs: "Sueño comparado con la semana anterior", depos: "Deposiciones por día (promedio de la semana)", comDig: "Molestias o síntomas intestinales", cintura: "Circunferencia de cintura (cm)", momentoDificil: "¿Qué comida o momento del día te costó más?", todos: "¿Hiciste todos los entrenamientos?", progCarga: "¿Hubo progreso de carga/repeticiones?", progTec: "¿Hubo progreso de técnica?", comEnt: "Comentarios de entrenamiento", motivNut: "Motivación para tomar buenas decisiones alimentarias", contribuyen: "¿Las decisiones que tomaste contribuyen a tus objetivos?", comNut: "Comentarios de nutrición", comFreq: "Comentarios de consumo", comRec: "Comentarios de recuperación", dificil: "¿Algo que se te haya dificultado más?", mejorar: "¿Algo que desees mejorar para la semana que viene?", expResp: "Tiempo de respuesta", expServ: "Servicio en general" };
 
 
 // ---------- v1.75.0 (Joaquín): check-in de los clientes de SOLO NUTRICIÓN = su formulario de Google (el de Déborah),
@@ -773,12 +772,11 @@ const W1_TXT = {
   facil: "¿Qué te resultó más fácil de lo que esperabas en esta primera semana?",
   barrera: "¿Qué te costó más o te generó dudas? (registrar, entender tu plan, los ejercicios, el gimnasio…)",
   orgullo: "¿De qué te sientes orgulloso de esta primera semana?",
-  entGeneral: "¿Cómo te sentiste en tus primeros entrenamientos?",
   confianza: "¿Con qué ejercicios te sentiste cómodo? ¿En cuáles no te sentiste seguro con la técnica?",
   nutDificil: "¿Qué fue lo que más te costó al empezar con el plan de alimentación?",
   nutFacil: "¿Qué fue lo más fácil de incorporar?",
   nutMejorar: "¿Qué crees que te ayudaría a seguirlo mejor la próxima semana?",
-  suenoVs: "¿Cómo describirías tu sueño comparado con antes de empezar la asesoría?"
+  recAcotar: "Arriba está tu sueño registrado. ¿Algún comentario o algo que no alcanzaste a anotar?"
 };
 const W1_DROP = new Set(); // v1.96.1: Joaquín quiere top 3, "el que más te costó" y fuerza también en la semana 1 (sirven de punto de comparación)
 const W1_ADD = {
