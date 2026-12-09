@@ -61,11 +61,14 @@ let foodCache = null;
 export async function getFoodBase() {
   if (foodCache) return foodCache;
   // Registro con aporte REAL por 100 g (USDA en español) + alimentos que agregue el coach
-  const lib = await db.get("library/foods");
+  // v1.99.3: si la lista del coach no llega en 4 s (señal lenta), se usa la base sola y se reintenta en la próxima búsqueda
+  let late = false;
+  const lib = await Promise.race([db.get("library/foods").catch(() => null), new Promise((r) => setTimeout(() => { late = true; r(null); }, 4000))]);
   const extra = (lib?.items || []).map((f, i) => ({ ...f, id: f.id || "l" + i, src: "base" }));
   // Si el coach sube un alimento con el mismo nombre que uno de la base, su versión reemplaza a la de la base
   const key = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(), mine = new Set(extra.map((f) => key(f.name)));
-  return (foodCache = [...extra, ...REAL_FOODS.map(realToFood).filter((f) => !mine.has(key(f.name)))]);
+  const all = [...extra, ...REAL_FOODS.map(realToFood).filter((f) => !mine.has(key(f.name)))];
+  return late ? all : (foodCache = all);
 }
 export const resetFoodCache = () => (foodCache = null);
 // Productos envasados de Chile (Open Food Facts): se cargan recién al buscar o escanear
