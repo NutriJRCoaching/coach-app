@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.99.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.99.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -20,7 +20,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 - Acciones por delegación: `data-a="nombre"` para clic, y `data-a-change` / `data-a-input`, más el registro `act("nombre", fn)` (en ui.js).
 - Firebase v10.12.2 desde gstatic, con `persistentLocalCache` (offline). Las escrituras **no se esperan**.
 - Modo demo: si `apiKey` está vacío usa IndexedDB local. La copia de pruebas está en /tmp/demoapp con `apiKey: ""`.
-- `sw.js`: red primero y caché de respaldo. **Cada versión: subir `VERSION` en sw.js y `appVersion` en js/config.js.** El aviso "Nueva versión disponible" sale cuando cambia sw.js.
+- `sw.js`: desde v1.99.4 **caché primero** para todo lo de SHELL (la versión nueva lo baja todo al instalarse); lo demás, red con plazo de 4 s. **Todo archivo JS nuevo debe agregarse a SHELL** (si falta, la app puede no abrir sin señal). **Cada versión: subir `VERSION` en sw.js y `appVersion` en js/config.js.** El aviso "Nueva versión disponible" sale cuando cambia sw.js.
 - Íconos con `?v=ima2` para romper el caché.
 
 ## Archivos
@@ -1094,3 +1094,11 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Ahora `showResults` (client.js) dibuja **al instante** lo que está en el celular (base INTA/USDA + alimentos propios) con el aviso "Buscando también en productos envasados…", y después suma escaneados y envasados (`within()`: plazo de 8 s y 20 s; si no llegan, se queda con lo local). `SR_SEQ` evita que una búsqueda vieja que termina tarde pise a la nueva o a los resultados de Open Food Facts.
 - `getFoodBase` (data.js): si `library/foods` no llega en 4 s, entrega la base sola sin guardarla en caché (reintenta en la próxima búsqueda).
 - `sw.js`: `js/offchile.js` y `js/realfoods.js` salen de lo guardado (caché primero). Solo cambian con una versión nueva, que las vuelve a bajar al instalarse.
+
+## v1.99.4 (9-dic) — La app se quedaba cargando con señal mala (Felipe "se pone lento", Deborah "no le carga")
+- **Causa 1 (sw.js):** la app pedía a internet sus ~45 archivos en cada apertura ("red primero") aunque los tuviera guardados; con señal que no responde (ni falla) la página ni siquiera empezaba a cargar. Reproducido en modo demo: con la versión anterior la página no abría en 30 s; con la nueva abre en 0,1 s, igual que sin conexión.
+- **Causa 2:** `js/manual.js` (lo importa client.js al iniciar) y `js/micros.js` NO estaban en `SHELL`: después de una actualización, sin señal la app podía no iniciar. Agregados.
+- **Causa 3 (index.html):** la hoja de la fuente Inter de Google frenaba toda la página hasta que Google respondiera. Ahora carga sin bloquear (`media="print" onload`); mientras, se ve la fuente del sistema.
+- `sw.js` nuevo: lo de SHELL y las navegaciones salen del caché (la versión nueva vuelve a bajar todo al instalarse y aparece "Nueva versión disponible", porque el navegador revisa sw.js aparte); el resto de lo propio, red con plazo de 4 s y si no, lo guardado; Firebase (gstatic, versión fija) y las fuentes, del caché si ya están.
+- `db.js` → `read`: si el servidor no responde en 6 s y el celular tiene copia, muestra la copia y actualiza la pantalla cuando llegue la respuesta (`stale`). Sin copia, sigue esperando al servidor (nunca muestra vacío algo que existe; la protección `failed` se mantiene igual).
+- Ojo: quien tiene la versión anterior igual necesita UNA apertura con señal para recibir esta (la anterior sigue siendo "red primero").

@@ -119,8 +119,27 @@ const fire = {
         return v;
       } catch {}
     }
-    try { const v = map(await server()); this.mark(key, v); this.failed.delete(key); return v; }
-    catch { try { const v = map(await cache()); this.failed.delete(key); return v; } catch { this.failed.set(key, Date.now()); return empty; } }
+    // v1.99.4: si el servidor no responde en 6 s (señal mala) y el celular tiene una copia, se muestra esa y la respuesta del
+    // servidor actualiza la pantalla cuando llegue. Sin copia, se sigue esperando al servidor (nunca muestra vacío algo que existe).
+    const srv = server();
+    try {
+      const r = await Promise.race([srv, new Promise((_, rej) => setTimeout(() => rej("lento"), 6000))]);
+      const v = map(r); this.mark(key, v); this.failed.delete(key); return v;
+    } catch (e) {
+      if (e === "lento") {
+        try {
+          const v = map(await cache());
+          if (!(Array.isArray(v) && !v.length)) {
+            this.snap.set(key, JSON.stringify(v)); this.failed.delete(key);
+            srv.then((r) => { if ((this.forgotAt.get(key) || 0) >= t0) return; const nv = map(r), nj = JSON.stringify(nv); this.mark(key, nv);
+              if (nj !== JSON.stringify(v)) { this.memo.set(key, { at: Date.now(), p: Promise.resolve(nv) }); this.stale(key); } }).catch(() => {});
+            return v;
+          }
+        } catch {}
+        try { const v = map(await srv); this.mark(key, v); this.failed.delete(key); return v; } catch {}
+      }
+      try { const v = map(await cache()); this.failed.delete(key); return v; } catch { this.failed.set(key, Date.now()); return empty; }
+    }
   },
   // v1.78.4 — PROTECCIÓN DE DATOS: si un documento importante NO se pudo leer (sin señal y sin copia en el celular), la app recibe
   // null/[] como si estuviera vacío. Escribir encima en ese estado puede borrar lo que hay en el servidor (pasó el 4-dic con la ficha

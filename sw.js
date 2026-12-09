@@ -1,9 +1,9 @@
 // Service worker: guarda la app en el celular para que abra sin conexión.
 // Cada vez que publiques cambios, sube el número de versión.
-const VERSION = "v1993";
+const VERSION = "v1994";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "css/app.css", "icons/icon-192.png?v=ima2", "icons/icon-512.png?v=ima2", "icons/logo.png?v=ima2", "icons/badge-96.png?v=ima2", "js/seed-jr.js", "js/seed-plan.js",
   "js/app.js", "js/config.js", "js/db.js", "js/util.js", "js/ui.js", "js/state.js", "js/data.js", "js/foods.js", "js/realfoods.js", "js/icons.js",
-  "js/client.js", "js/train.js", "js/coach.js", "js/demo.js", "js/voice.js", "js/push.js", "js/offchile.js", "js/menus.js", "js/alerts.js", "js/features.js", "js/onboarding.js", "js/intercambio.js", "js/recorder.js", "js/player.js", "js/audiostore.js", "js/undo.js", "js/vendor/morphdom.js", "js/vendor/fix-webm-duration.js", "js/vendor/lame.min.js", "js/mp3.js", "js/backup.js", "js/transcribe.js", "js/templates.js", "js/silhouettes.js", "js/sil-paths.js", "js/ownroutine.js", "js/sessinfo.js", "js/label-ocr.js", "js/exnames.js"];
+  "js/client.js", "js/train.js", "js/coach.js", "js/demo.js", "js/voice.js", "js/push.js", "js/offchile.js", "js/menus.js", "js/alerts.js", "js/features.js", "js/onboarding.js", "js/intercambio.js", "js/recorder.js", "js/player.js", "js/audiostore.js", "js/undo.js", "js/vendor/morphdom.js", "js/vendor/fix-webm-duration.js", "js/vendor/lame.min.js", "js/mp3.js", "js/backup.js", "js/transcribe.js", "js/templates.js", "js/silhouettes.js", "js/sil-paths.js", "js/ownroutine.js", "js/sessinfo.js", "js/label-ocr.js", "js/exnames.js", "js/manual.js", "js/micros.js"];
 
 // cache: "reload" = baja cada archivo del servidor (no del caché del navegador, que GitHub guarda hasta 10 min)
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))))); });
@@ -18,15 +18,23 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const own = u.origin === location.origin, sdk = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"].includes(u.hostname);
   if (!own && !sdk) return; // Firestore, Open Food Facts, etc. van directo a la red
-  // v1.99.3: las bases de alimentos (pesadas, ~1 MB) salen de lo guardado: cambian solo con una versión nueva, que las vuelve a bajar al instalarse.
-  // Antes se pedían a internet en cada búsqueda y con señal lenta el buscador quedaba en blanco.
-  if (own && /\/js\/(offchile|realfoods)\.js$/.test(u.pathname)) {
-    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((n) => { const copy = n.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return n; })));
+  // v1.99.4: la app abre desde lo GUARDADO en el celular (caché primero). Antes pedía sus ~45 archivos a internet en cada apertura
+  // y con señal mala se quedaba cargando (Felipe "se pone lento", Deborah "no carga"). No se pierden actualizaciones: el navegador
+  // revisa sw.js aparte; si cambió, la versión nueva baja TODO de nuevo al instalarse y aparece "Nueva versión disponible".
+  // Lo que no está en SHELL (o si algo faltara en el caché): red con plazo de 4 s y, si no responde, lo guardado.
+  if (own) {
+    const isShell = SHELL.some((f) => new URL(f, self.registration.scope).pathname === u.pathname) || e.request.mode === "navigate";
+    const net = () => fetch(new Request(e.request, { cache: "no-cache" })).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); } return r; });
+    const saved = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (e.request.mode === "navigate" ? caches.match("index.html") : null));
+    if (isShell) { e.respondWith(saved().then((r) => r || net())); return; }
+    e.respondWith(new Promise((res, rej) => {
+      let done = false; const t = setTimeout(() => saved().then((r) => { if (r && !done) { done = true; res(r); } }), 4000);
+      net().then((r) => { clearTimeout(t); if (!done) { done = true; res(r); } }).catch(() => saved().then((r) => { if (done) return; done = true; r ? res(r) : rej(new Error("sin conexión")); }));
+    }));
     return;
   }
-  // Red primero (para recibir actualizaciones), y si no hay señal, lo guardado
-  e.respondWith(fetch(own ? new Request(e.request, { cache: "no-cache" }) : e.request).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html"))));
+  // Firebase (versión fija 10.12.2 en gstatic) y fuentes: no cambian, así que también salen de lo guardado; la primera vez, de internet
+  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((n) => { if (n.ok || n.type === "opaque") { const copy = n.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); } return n; })));
 });
 // Avisos que llegan con la app cerrada (Firebase Cloud Messaging)
 self.addEventListener("push", (e) => {
