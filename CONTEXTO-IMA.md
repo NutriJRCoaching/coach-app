@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 8-dic-2026, versión **1.99.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.99.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1087,3 +1087,10 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 ## v1.99.2 (8-dic) — Digestión del check-in en horizontal
 - `ciDigReg` (client.js) ahora es una tabla `.ci-dig`: fila de días de la semana, abajo deposiciones y abajo Molestias Sí (rojo) / No / "—" sin registro; días futuros atenuados. Debajo, la lista de molestias con su día ("lun 30 nov: …").
 
+
+## v1.99.3 (9-dic) — El buscador de alimentos quedaba en blanco con señal lenta (reporte de Felipe con video)
+- Felipe buscaba "Aceite de canola", "pollo cocido" o "arroz" y no salía nada (solo lo de Open Food Facts al tocar "¿No aparece?"), aunque esos alimentos sí estaban en la base: los encontraba en Frecuentes. Reiniciar la app no lo arreglaba.
+- Causa: `showResults` esperaba TODO antes de mostrar algo: la base, los escaneados compartidos (`db.list("barcodes")`, que va al servidor) y los 8.392 envasados chilenos (`js/offchile.js`, 872 KB), que el service worker pedía de nuevo a internet en cada apertura (red primero). Con 4G lento eso no terminaba y la lista quedaba vacía. Reproducido en modo demo retrasando offchile.js.
+- Ahora `showResults` (client.js) dibuja **al instante** lo que está en el celular (base INTA/USDA + alimentos propios) con el aviso "Buscando también en productos envasados…", y después suma escaneados y envasados (`within()`: plazo de 8 s y 20 s; si no llegan, se queda con lo local). `SR_SEQ` evita que una búsqueda vieja que termina tarde pise a la nueva o a los resultados de Open Food Facts.
+- `getFoodBase` (data.js): si `library/foods` no llega en 4 s, entrega la base sola sin guardarla en caché (reintenta en la próxima búsqueda).
+- `sw.js`: `js/offchile.js` y `js/realfoods.js` salen de lo guardado (caché primero). Solo cambian con una versión nueva, que las vuelve a bajar al instalarse.
