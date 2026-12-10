@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1131,3 +1131,8 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `offSearch`: suma los de Open Food Facts DEBAJO de los de la base (sin repetir código), plazo 15 s; si falla: "No se pudo buscar en internet (revisa tu señal). Los de arriba son de tu base."
 - Probado en demo con `library/foods` retrasado 10 s, offchile.js 25 s e internet caído: "Choclo" de la base aparece mientras escribe.
 - v1.102.3 (Joaquín): la comparación de metas semana a semana es SOLO para el panel del coach (tabla del Check-in, que muestra en la retro). En la app del cliente se quitó la lista "🎯 metas de la semana N" del inicio y la comparación bajo "Tu meta" en su check-in; en el inicio queda solo "Tu foco de esta semana" (`weeklyGoals`).
+
+## v1.102.4 (9-dic) — La causa real del buscador de Felipe: un alimento propio SIN NOMBRE
+- Con v1.102.2 instalada, a Felipe le seguía igual. Causa: `norm(f.name)` dentro de `score` (showResults) caía con un alimento sin `name` en `clients/{id}/foods` → excepción en cada letra → la lista nunca se dibujaba (en v1.101.1 quedaba en blanco; en v1.102.2, pegada en "Buscando…"). Solo le pasaba a él (sus datos); Frecuentes y Open Food Facts no usan `score`, por eso funcionaban. Reproducido en demo creando `clients/{cid}/foods/zz` sin nombre.
+- `norm` ahora acepta cualquier valor (`String(s ?? "")`) y `showResults` ignora alimentos sin nombre (`named`). Un escaneado compartido sin nombre (`barcodes`) también tiraba errores; mismo arreglo.
+- Pendiente de saber: de dónde salió el alimento sin nombre de Felipe (no se pudo ver Firestore desde aquí). Si vuelve a pasar con otro cliente, revisar cómo se creó.

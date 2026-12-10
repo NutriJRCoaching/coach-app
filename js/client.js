@@ -422,7 +422,8 @@ async function renderFoodTab() {
   }
 }
 const resRow = (f) => `<div class="fi" data-a="selFood" data-id="${esc(f.id)}"><span>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ""}<small>${r0(f.kcal)} kcal · P ${r1(f.prot)} g por 100 g${f.cat ? " · " + esc(f.cat) : ""}</small></span><span class="add">＋</span></div>`;
-function norm(s) { return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+// v1.102.3: acepta cualquier cosa (un alimento sin nombre botaba el buscador entero: le pasó a Felipe)
+function norm(s) { return String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
 // v1.99.3: el buscador muestra AL INSTANTE lo que ya está en el celular (base INTA/USDA + alimentos propios) y después suma
 // lo lento (escaneados compartidos desde Firebase y los 8.392 envasados chilenos). Antes esperaba todo junto: con señal lenta
 // la lista quedaba en blanco y ni "Aceite de canola" aparecía (lo reportó Felipe el 8-dic). `SR_SEQ` evita que una búsqueda
@@ -434,14 +435,15 @@ async function showResults(custom) {
   if (!fres.innerHTML.trim()) fres.innerHTML = `<p class="muted small pad">Buscando…</p>`;
   const q = norm(FS.q.trim()), words = q.split(/\s+/).filter(Boolean);
   const [base0, mine0] = await Promise.all([within(getFoodBase(), 2000, []), custom || within(db.list(P() + "/foods"), 1500, [])]);
-  const mineList = (mine0 || []).filter((f) => f.type !== "receta"), codes = new Set(mineList.map((f) => f.code).filter(Boolean));
+  const named = (f) => f && String(f.name ?? "").trim();
+  const mineList = (mine0 || []).filter((f) => named(f) && f.type !== "receta"), codes = new Set(mineList.map((f) => f.code).filter(Boolean));
   // Orden: primero lo que empieza con lo buscado, y los alimentos genéricos antes que las marcas
   const score = (f) => { const n = norm(f.name), b = norm(f.brand || ""), all = n + " " + b; if (!words.every((w) => all.includes(w))) return -1; return ({ custom: 0, base: 0, bc: 1, offcl: 2 }[f.src] ?? 1) * 3 + (n.startsWith(q) ? 0 : n.split(/[\s(/]+/).some((w) => w.startsWith(words[0])) ? 1 : 2); };
   const draw = (shared, off, pending, base2) => {
     const box = $("#fres"); if (!box || seq !== SR_SEQ) return;
     const base = base2 || base0;
     const seen = new Set([...codes, ...shared.map((f) => f.code)]);
-    const pool = [...mineList, ...shared.filter((f) => !codes.has(f.code)), ...base, ...off.filter((f) => !seen.has(f.code))];
+    const pool = [...mineList, ...shared.filter((f) => !codes.has(f.code)), ...base, ...off.filter((f) => !seen.has(f.code))].filter(named);
     FS.results = q ? pool.map((f) => [score(f), f]).filter(([s]) => s >= 0).sort((a, b) => a[0] - b[0]).slice(0, 50).map(([, f]) => f) : pool.filter((f) => f.src !== "base").slice(0, 15);
     box.innerHTML = FS.results.map(resRow).join("") + (pending && q ? `<p class="muted small pad">Buscando también en productos envasados…</p>` : "")
       || (q ? `<p class="muted small pad">Sin resultados en tu base. Prueba “Añadir rápido” o Open Food Facts.</p>` : `<p class="muted small pad">Escribe para buscar en tu base de alimentos.</p>`);
