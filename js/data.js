@@ -714,12 +714,12 @@ export const goalColor = (g, v) => { const t = goalTarget(g), n = goalVal(g, v);
 export const wkPrev = (wkey) => "S" + String(+String(wkey).slice(1) - 1).padStart(2, "0");
 const gNorm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 export const goalPrev = (g, prevGoals = []) => prevGoals.find((p) => g.from && p.id === g.from) || prevGoals.find((p) => gNorm(p.q) && gNorm(p.q) === gNorm(g.q)) || null;
-const gUnit = (g, n) => (g.type === "veces" ? (n === 1 ? "vez" : "veces") : /noche/.test(String(g.obj || g.q || "").toLowerCase()) ? (n === 1 ? "noche" : "noches") : n === 1 ? "día" : "días");
+const gUnit = (g, n) => (g.type === "veces" || /\b(vez|veces)\b/.test(String(g.obj || "").toLowerCase()) ? (n === 1 ? "vez" : "veces") : /noche/.test(String(g.obj || g.q || "").toLowerCase()) ? (n === 1 ? "noche" : "noches") : n === 1 ? "día" : "días");
 const gNum = (g) => { const m = String(g?.obj || "").match(/\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?/); return m ? +m[0].replace(/\./g, "").replace(",", ".") : null; };
 // Meta en corto ("4 de 7 días", "1 vez", "7.000 pasos"); si no tiene número, la meta completa
 export const goalShort = (g) => {
   const t = goalTarget(g);
-  if (t != null) return g.type === "veces" ? `${t} ${gUnit(g, t)}` : t === 7 ? (/noche/.test(String(g.obj || "").toLowerCase()) ? "todas las noches" : "todos los días") : `${t} de 7 ${gUnit(g, 7)}`;
+  if (t != null) return g.type === "veces" || gUnit(g, 2) === "veces" ? `${t} ${gUnit(g, t)}` : t === 7 ? (/noche/.test(String(g.obj || "").toLowerCase()) ? "todas las noches" : "todos los días") : `${t} de 7 ${gUnit(g, 7)}`;
   if (g.type === "num") { const m = String(g.obj || "").match(/(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*([a-záéíóúñ]+)?/i); if (m) return m[1] + (m[2] ? " " + m[2] : ""); }
   return g.obj || g.q || "";
 };
