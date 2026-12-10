@@ -1212,3 +1212,7 @@ details.focuscard .focus { margin-top: 10px; }
 .gtr { font-style: normal; font-weight: 700; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: var(--b-s); color: var(--b); }
 .gtr.up { background: var(--g-s); color: var(--g); } .gtr.eq { background: var(--b-s); color: var(--b); } .gtr.down, .gtr.ch { background: var(--y-s); color: var(--y); } .gtr.new { background: var(--y-s); color: var(--y); }
 .mrow .gcmp { color: var(--muted); }
+/* v1.101.0: tabla de metas del check-in (Meta · Semana N · Logrado · Semana N+1) y nombre corto en el editor */
+.mtt th small { text-transform: none; letter-spacing: 0; font-weight: 500; } .mtt td { vertical-align: middle; } .mtt td:first-child { min-width: 180px; }
+.mtadj { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .mtn { width: 56px; text-align: center; } .mtn.wide { width: 84px; } .mtx { min-width: 220px; }
+.mgr .mglab { grid-column: 1 / -1; font-weight: 700; }
