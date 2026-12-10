@@ -368,6 +368,7 @@ const ftabs = () => (planMenus() ? [FTABS[0], ["plan", "Mi plan"], ...FTABS.slic
 async function openFoodSheet() {
   sheet(FS.meal, `<div class="fs-top"><div class="row gap"><div class="fsearch grow">${I.search}<input id="fq" type="search" placeholder="Buscar alimento o marca…" value="${esc(FS.q)}" data-a-input="foodSearch" autocomplete="off" enterkeyhint="search"></div><button class="btn scanbtn" data-a="scan" title="Escanear el código de barras del envase">${BARCODE}<span>Escanear</span></button></div>
     <div class="seg scroll" id="ftabs">${ftabsHtml()}</div></div><div id="fsb"></div>`, { full: true });
+  getFoodBase().catch(() => {}); // v1.102.2: la base se prepara mientras mira Frecuentes, para que al escribir salga al tiro
   await renderFoodTab();
 }
 const ftabsHtml = () => ftabs().map(([k, l]) => `<button class="${FS.tab === k ? "on" : ""} ${k === "plan" ? "plantab" : ""}" data-a="foodTab" data-t="${k}">${l}</button>`).join("");
@@ -375,12 +376,14 @@ act("foodTab", (el) => { FS.tab = el.dataset.t; FS.sel = null; FS.q = ""; FS.pla
 async function renderFoodTab() {
   const box = $("#fsb"); if (!box) return;
   if (FS.sel) return (box.innerHTML = foodDetail(FS.sel), syncFood());
+  // v1.102.2: el buscador se dibuja al tiro, sin esperar a Firebase (showResults trae los alimentos propios con plazo)
+  if (FS.tab === "buscar") {
+    box.innerHTML = `${FS.planG ? `<p class="note small">Elige el alimento que vas a comer: queda con los <b>${r0(FS.planG)} g</b> de tu plan.</p>` : ""}<div id="fres"></div><button class="btn ghost small block" data-a="offSearch">¿No aparece? Buscar en internet (Open Food Facts)</button>`;
+    return showResults();
+  }
   const custom = await db.list(P() + "/foods");
   if (FS.tab === "voz") {
     box.innerHTML = voiceTab(); if (FS.vitems?.length) drawVoice();
-  } else if (FS.tab === "buscar") {
-    box.innerHTML = `${FS.planG ? `<p class="note small">Elige el alimento que vas a comer: queda con los <b>${r0(FS.planG)} g</b> de tu plan.</p>` : ""}<div id="fres"></div><button class="btn ghost small block" data-a="offSearch">¿No aparece? Buscar en internet (Open Food Facts)</button>`;
-    showResults(custom);
   } else if (FS.tab === "plan") {
     box.innerHTML = planTab();
   } else if (FS.tab === "frec") {
@@ -429,14 +432,16 @@ function norm(s) { return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "
 let SR_SEQ = 0;
 const within = (p, ms, dflt) => Promise.race([Promise.resolve(p).catch(() => dflt), new Promise((r) => setTimeout(() => r(dflt), ms))]);
 async function showResults(custom) {
-  const seq = ++SR_SEQ; if (!$("#fres")) return;
+  const seq = ++SR_SEQ, fres = $("#fres"); if (!fres) return;
+  if (!fres.innerHTML.trim()) fres.innerHTML = `<p class="muted small pad">Buscando…</p>`;
   const q = norm(FS.q.trim()), words = q.split(/\s+/).filter(Boolean);
-  const [base, mine0] = await Promise.all([within(getFoodBase(), 5000, []), custom || within(db.list(P() + "/foods"), 3000, [])]);
+  const [base0, mine0] = await Promise.all([within(getFoodBase(), 2000, []), custom || within(db.list(P() + "/foods"), 1500, [])]);
   const mineList = (mine0 || []).filter((f) => f.type !== "receta"), codes = new Set(mineList.map((f) => f.code).filter(Boolean));
   // Orden: primero lo que empieza con lo buscado, y los alimentos genéricos antes que las marcas
   const score = (f) => { const n = norm(f.name), b = norm(f.brand || ""), all = n + " " + b; if (!words.every((w) => all.includes(w))) return -1; return ({ custom: 0, base: 0, bc: 1, offcl: 2 }[f.src] ?? 1) * 3 + (n.startsWith(q) ? 0 : n.split(/[\s(/]+/).some((w) => w.startsWith(words[0])) ? 1 : 2); };
-  const draw = (shared, off, pending) => {
+  const draw = (shared, off, pending, base2) => {
     const box = $("#fres"); if (!box || seq !== SR_SEQ) return;
+    const base = base2 || base0;
     const seen = new Set([...codes, ...shared.map((f) => f.code)]);
     const pool = [...mineList, ...shared.filter((f) => !codes.has(f.code)), ...base, ...off.filter((f) => !seen.has(f.code))];
     FS.results = q ? pool.map((f) => [score(f), f]).filter(([s]) => s >= 0).sort((a, b) => a[0] - b[0]).slice(0, 50).map(([, f]) => f) : pool.filter((f) => f.src !== "base").slice(0, 15);
@@ -446,7 +451,7 @@ async function showResults(custom) {
   draw([], [], true);
   const [sharedRaw, off] = await Promise.all([within(db.list("barcodes"), 8000, []), q ? within(getOffCL(), 20000, []) : []]);
   const shared = (sharedRaw || []).filter((f) => !foodEmpty(f)).map((f) => ({ ...f, id: "bc-" + f.id, src: "bc" }));
-  draw(shared, off || [], false);
+  draw(shared, off || [], false, await within(getFoodBase(), 300, null)); // por si entretanto llegaron los alimentos del coach
 }
 act("foodSearch", (el) => {
   FS.q = el.value; FS.sel = null;
@@ -899,14 +904,21 @@ function offToFood(p, code) {
 act("offSearch", async () => {
   if (!navigator.onLine) return toast("Necesitas conexión");
   const q = $("#fq")?.value.trim(); if (!q) return toast("Escribe qué buscar");
-  SR_SEQ++; // que una búsqueda local que termina tarde no tape estos resultados
-  $("#fres").innerHTML = `<p class="muted small pad">Buscando…</p>`;
+  // v1.102.2: buscar en internet SUMA resultados debajo de los de tu base (antes los borraba y, si fallaba, quedaba solo "No se pudo buscar")
+  const seq = ++SR_SEQ, local = (FS.results || []).slice();
+  const paint = (extra, msg) => { const b = $("#fres"); if (!b || seq !== SR_SEQ) return; b.innerHTML = [...local, ...extra].map(resRow).join("") + (msg ? `<p class="muted small pad">${msg}</p>` : ""); };
+  paint([], "Buscando en internet…");
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&json=1&page_size=25&fields=code,product_name,brands,nutriments,serving_quantity&countries_tags_es=chile`).then((r) => r.json());
-    FS.results = (r.products || []).filter((p) => p.product_name).map((p) => offToFood(p, p.code)).filter((f) => !f.incomplete); // sin tabla nutricional no se muestran
-    $("#fres").innerHTML = FS.results.map(resRow).join("") || `<p class="muted small pad">Sin resultados.</p>`;
-  } catch { $("#fres").innerHTML = `<p class="muted small pad">No se pudo buscar.</p>`; }
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&json=1&page_size=25&fields=code,product_name,brands,nutriments,serving_quantity&countries_tags_es=chile`, { signal: ctl.signal }).then((r) => r.json());
+    clearTimeout(t);
+    const codes = new Set(local.map((f) => f.code).filter(Boolean));
+    const extra = (r.products || []).filter((p) => p.product_name).map((p) => offToFood(p, p.code)).filter((f) => !f.incomplete && !codes.has(f.code)); // sin tabla nutricional no se muestran
+    if (seq === SR_SEQ) FS.results = [...local, ...extra];
+    paint(extra, extra.length ? "" : local.length ? "En internet no apareció nada más." : "Sin resultados.");
+  } catch { paint([], `No se pudo buscar en internet (revisa tu señal).${local.length ? " Los de arriba son de tu base." : ""}`); }
 });
+
 
 
 // Miniatura del video (Drive o YouTube); si no carga, queda el botón de play
