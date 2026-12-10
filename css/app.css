@@ -1216,3 +1216,6 @@ details.focuscard .focus { margin-top: 10px; }
 .mtt th small { text-transform: none; letter-spacing: 0; font-weight: 500; } .mtt td { vertical-align: middle; } .mtt td:first-child { min-width: 180px; }
 .mtadj { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .mtn { width: 56px; text-align: center; } .mtn.wide { width: 84px; } .mtx { min-width: 220px; }
 .mgr .mglab { grid-column: 1 / -1; font-weight: 700; }
+/* v1.102.0: la tabla de metas se ve en la retro grabada (la clienta ve sus metas); grabando, sin casilleros: solo el número */
+body.rec-on .mtt .mtn, body.rec-on .mtt .mtx { border-color: transparent; background: transparent; pointer-events: none; -moz-appearance: textfield; }
+body.rec-on .mtt .mtn::-webkit-inner-spin-button, body.rec-on .mtt .mtn::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
