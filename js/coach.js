@@ -17,7 +17,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget } from "./data.js";
+import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -1220,7 +1220,8 @@ function ciAnswers(ci, c) {
   const FORM = ciFormFor(c, ci), NUT = isNutCi(c);
   // v1.75.0: las metas de la semana (las que definió el coach) con lo que respondió, en verde/amarillo/rojo según el objetivo
   const metas = NUT && (ci.metasDef || []).length ? `<div class="cisec" style="--sc:#eab308"><h4>Metas de la semana</h4><div class="mtab">${ci.metasDef.map((g) => { const v = ci["m_" + g.id], col = goalColor(g, v);
-    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Meta: " + esc(g.obj) : ""}</small></span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? (v === "1" ? " día" : " días") : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
+    const wk = CW?.ciW?.key, pci = wk ? CW.cis?.[wkPrev(wk)] : null, pg = pci?.metasDef?.length ? pci.metasDef : wk ? ciGoalsFor(c, wkPrev(wk)) : [];
+    return `<div class="mrow"><span>${esc(g.q)}<small class="muted">${g.obj ? "Meta: " + esc(g.obj) : ""}</small>${wk ? goalCmpHtml(g, +wk.slice(1), pg, pci, "Hizo") : ""}</span><b class="mv ${col || "a"}">${show(v) ? esc(v) + (g.type === "dias" ? (v === "1" ? " día" : " días") : g.type === "veces" ? (v === "1" ? " vez" : " veces") : "") : "—"}</b></div>`; }).join("")}</div></div>` : "";
   const secs = (NUT ? FORM.filter((sec) => !sec.body) : FORM.filter((sec) => !sec.open)).map((sec) => {
     const col = SEC_COL[sec.t] || "var(--acc)";
     if (sec.freq) { const qs = sec.q.filter(([k]) => show(ci[k])); if (!qs.length) return "";
@@ -1282,6 +1283,8 @@ async function checkinsView(c0, w) {
   CW.ciW = w;
   const c = applyStage(c0, w.first), prevW = weekInfo(c, addDays(w.first, -7)), cid = c.id;
   const [ci, fbs, days, pdays, allDays, sessions, routines, photosAll] = await Promise.all([db.get(`clients/${cid}/checkins/${w.key}`), db.list(`clients/${cid}/feedbacks`), getDays(w.first, w.last, cid), getDays(prevW.first, prevW.last, cid), getDays(addDays(ymd(), -120), ymd(), cid), getSessions(cid), getRoutines(cid), db.list(`clients/${cid}/photos`).catch(() => [])]);
+  // v1.100.0: check-ins por semana, para comparar cada meta con la semana anterior
+  if (isNutCi(c)) { CW.cis = {}; for (const x of await db.list(`clients/${cid}/checkins`).catch(() => [])) CW.cis[x.id] = x; }
   const done = fbs.find((f) => f.id === w.key && (f.at || f.answered));
   const regDays = w.days.filter((d) => Object.values(days[d]?.meals || {}).some((m) => m.length));
   const foodPh = photosAll.filter((p) => p.kind === "comida" && p.week === w.key);
@@ -1318,7 +1321,7 @@ act("ciMark", async (el) => { await db.set(`clients/${CW.cid}/feedbacks/${el.dat
 let MGW = null; // semana que se está editando
 function mgHtml(c, w, nextW) {
   const wk = MGW && [w.key, nextW.key].includes(MGW) ? MGW : nextW.key, W = wk === w.key ? w : nextW, G = ciGoalsFor(c, wk);
-  const prevKey = "S" + String(W.n - 1).padStart(2, "0"), prevG = ciGoalsFor(c, prevKey);
+  const prevKey = "S" + String(W.n - 1).padStart(2, "0"), prevG = ciGoalsFor(c, prevKey), pci = CW?.cis?.[prevKey], PG = pci?.metasDef?.length ? pci.metasDef : prevG;
   return `<div class="row between"><div class="card-t">🎯 Metas semanales <small class="muted">· las ve en su inicio y en su check-in</small></div>
     <div class="seg small"><button class="${wk === w.key ? "on" : ""}" data-a="mgWeek" data-w="${w.key}">Semana ${w.n}</button><button class="${wk === nextW.key ? "on" : ""}" data-a="mgWeek" data-w="${nextW.key}">Semana ${nextW.n}</button></div></div>
   <p class="small muted">Cada meta tiene la <b>pregunta</b> que responde en el check-in y la <b>meta redactada</b> como la ve en su inicio. ${wk === w.key ? "Metas de la semana que estás revisando (las que respondió o va a responder en este check-in)." : "Metas para la próxima semana: defínelas al dar la retro."} Se guardan solas.</p>
@@ -1326,6 +1329,7 @@ function mgHtml(c, w, nextW) {
     <input value="${esc(g.obj || "")}" placeholder="Meta como la ve: Comer al menos 2 frutas 5 días a la semana" data-a-change="mgSet" data-i="${i}" data-f="obj">
     <select data-a-change="mgSet" data-i="${i}" data-f="type">${GOAL_TYPES.map(([v, l]) => `<option value="${v}" ${g.type === v ? "selected" : ""}>${l}</option>`).join("")}</select>
     <span class="row"><button class="icon-btn" data-a="mgMove" data-i="${i}" data-n="-1" ${i ? "" : "disabled"}>▲</button><button class="icon-btn" data-a="mgMove" data-i="${i}" data-n="1" ${i < G.length - 1 ? "" : "disabled"}>▼</button><button class="icon-btn" data-a="mgDel" data-i="${i}">✕</button></span>
+    ${goalCmpHtml(g, W.n, PG, pci, "Hizo")}
     ${["dias", "veces"].includes(g.type) && g.obj && goalTarget(g) == null ? `<small class="y">No encuentro el número de días/veces en la meta: incluye por ejemplo "4 días", "5 de 7" o "al menos una vez" para que se pinte el resultado.</small>` : ""}</div>`).join("") || `<p class="muted small">Sin metas para esta semana.</p>`}</div>
   <div class="row gap wrap"><button class="btn small" data-a="mgAdd">＋ Agregar meta</button>${prevG.length && !G.length ? `<button class="btn small ghost" data-a="mgCopy" data-from="${prevKey}">Copiar las de la semana ${W.n - 1}</button>` : ""}</div>`;
 }
@@ -1339,7 +1343,7 @@ act("mgAdd", async () => { const [wk, G] = await mgCur(); G.push({ id: uid().sli
 act("mgSet", async (el) => { const [wk, G] = await mgCur(), g = G[+el.dataset.i]; if (!g) return; g[el.dataset.f] = el.value.trim(); MGW = wk; mgSave(wk, G); });
 act("mgDel", async (el) => { const [wk, G] = await mgCur(); G.splice(+el.dataset.i, 1); MGW = wk; mgSave(wk, G); });
 act("mgMove", async (el) => { const [wk, G] = await mgCur(), i = +el.dataset.i, j = i + +el.dataset.n; if (j < 0 || j >= G.length) return; [G[i], G[j]] = [G[j], G[i]]; MGW = wk; mgSave(wk, G); });
-act("mgCopy", async (el) => { const [wk] = await mgCur(), c = await getClient(CW.cid); MGW = wk; mgSave(wk, ciGoalsFor(c, el.dataset.from).map((g) => ({ ...g, id: uid().slice(0, 6) }))); });
+act("mgCopy", async (el) => { const [wk] = await mgCur(), c = await getClient(CW.cid); MGW = wk; mgSave(wk, ciGoalsFor(c, el.dataset.from).map((g) => ({ ...g, from: g.id, id: uid().slice(0, 6) }))); });
 
 async function preanalysis(c0, w) {
   const c = applyStage(c0, w.first), ph = c.phase || "", pw = weekInfo(c, addDays(w.first, -7));
@@ -1392,7 +1396,8 @@ async function preanalysis(c0, w) {
   // su check-in
   if (ci) {
     if (ci.form === "nut") {
-      for (const g of ci.metasDef || []) { const v = ci["m_" + g.id], col = goalColor(g, v); if (v == null || v === "") continue; add("ci", col === "g" ? "g" : col === "r" ? "r" : "m", `Meta “${esc(g.q)}”: <b>${esc(v)}</b>${g.obj ? ` (objetivo: ${esc(g.obj)})` : ""}`); }
+      for (const g of ci.metasDef || []) { const v = ci["m_" + g.id], col = goalColor(g, v); if (v == null || v === "") continue; const pk = wkPrev(w.key), pci = CW?.cis?.[pk], pp = goalPrev(g, pci?.metasDef?.length ? pci.metasDef : ciGoalsFor(c, pk)), pv = pp && pci ? pci["m_" + pp.id] : null;
+        add("ci", col === "g" ? "g" : col === "r" ? "r" : "m", `Meta “${esc(g.q)}”: <b>${esc(v)}</b>${g.obj ? ` (objetivo: ${esc(g.obj)})` : ""}${pp ? ` · semana ${+pk.slice(1)}: meta ${esc(goalShort(pp))}, hizo ${esc(goalValTxt(pp, pv))}` : ""}`); }
       if (ci.nMetaCosto) add("ci", "r", `La meta que más le costó: ${esc(ci.nMetaCosto)}`);
       if (ci.nDificil) add("ci", "r", `Lo más difícil con la alimentación: ${esc(ci.nDificil)}`);
       if (ci.nFacil) add("ci", "g", `Lo más fácil: ${esc(ci.nFacil)}`);
