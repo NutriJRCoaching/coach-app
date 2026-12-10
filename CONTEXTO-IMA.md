@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1122,3 +1122,4 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 ## v1.102.0 (9-dic) — La tabla de metas aparece en la retro grabada
 - Joaquín grabando la retro de Déborah: la tabla de metas (Check-in) era `coach-only` y desaparecía al grabar. Ahora `#mgtab` se ve también grabando (es información de la clienta); solo el link a Progreso, la ayuda y "Pasar todas…" siguen siendo coach-only. Grabando, los casilleros de ajuste se ven como texto (sin borde ni flechas), pero se pueden seguir editando fuera de la grabación.
 - Recordatorio: la app NO se actualiza mientras se graba (v1.90.0), así que el cambio se ve recién en la próxima grabación.
+- v1.102.1: el guion al grabar (`recGuideHtml`) trae arriba la tabla de metas y debajo el preanálisis; "🎥 Grabar video" (recFree) también lleva guion si se graba desde Check-in (antes iba sin guion: eso le pasó a Joaquín grabando la retro de Déborah). Ojo: para que la retro quede lista para publicar en Check-in hay que usar "● Grabar retro" (la tarjeta de arriba del check-in); "🎥 Grabar video" la deja como video suelto para mandar.
