@@ -1324,7 +1324,7 @@ act("ciMark", async (el) => { await db.set(`clients/${CW.cid}/feedbacks/${el.dat
 let MGW = null; // semana que se está editando
 let MGB = null; // v1.101.0: { cid } del editor (vive en Progreso)
 function mgHtml(c, w, nextW) {
-  const wk = MGW && MGW.length === 3 && MGB?.cid === c.id ? MGW : nextW.key, W = wk === w.key ? w : wk === nextW.key ? nextW : { key: wk, n: +wk.slice(1) }, G = ciGoalsFor(c, wk);
+  const wk = MGW && MGW.length === 3 && MGB?.cid === c.id ? MGW : $("#mgtab") ? nextW.key : w.key, W = wk === w.key ? w : wk === nextW.key ? nextW : { key: wk, n: +wk.slice(1) }, G = ciGoalsFor(c, wk);
   const prevKey = "S" + String(W.n - 1).padStart(2, "0"), prevG = ciGoalsFor(c, prevKey), pci = CW?.cis?.[prevKey], PG = pci?.metasDef?.length ? pci.metasDef : prevG;
   return `<div class="row between"><div class="card-t">🎯 Metas semanales <small class="muted">· las ve en su inicio y en su check-in</small></div>
     <div class="row gap"><button class="icon-btn" data-a="mgWeek" data-w="${wkPrev(wk)}" ${W.n > 1 ? "" : "disabled"}>‹</button><b>Semana ${W.n}${wk === w.key ? " <small class=\"muted\">(esta)</small>" : wk === nextW.key ? " <small class=\"muted\">(próxima)</small>" : ""}</b><button class="icon-btn" data-a="mgWeek" data-w="S${String(W.n + 1).padStart(2, "0")}">›</button></div></div>
@@ -1362,7 +1362,7 @@ function mtHtml(c, w, nextW, ci) {
     const [tc, tt] = g ? goalTrend(g, ng) : ["new", "Nueva"];
     const ctl = ng.type === "texto" || (t == null && ng.type !== "num") ? `<input class="mtx" value="${esc(ng.obj || "")}" data-a-change="mtSet" data-i="${ni}" data-f="obj">`
       : ng.type === "num" ? `<input type="number" class="mtn wide" min="0" step="500" value="${esc(String(goalShort(ng)).replace(/\D/g, ""))}" data-a-change="mtSet" data-i="${ni}" data-f="n"> <small>${esc(String(goalShort(ng)).replace(/^[\d.,]+\s*/, ""))}</small>`
-      : `<input type="number" class="mtn" min="0" max="7" value="${t}" data-a-change="mtSet" data-i="${ni}" data-f="n"> <small>${ng.type === "veces" || u === "veces" ? u : "de 7 " + u}</small>`;
+      : `<input type="number" class="mtn" min="0" max="7" value="${t}" data-a-change="mtSet" data-i="${ni}" data-f="n"> <small>${ng.type === "veces" || u === "veces" ? (t === 1 ? "vez" : "veces") : "de 7 " + u}</small>`;
     return `<span class="mtadj">${ctl}<em class="gtr ${tc}">${tt}</em></span>`;
   };
   const rows = G.map((g) => { const ni = N.findIndex((x) => x.from === g.id) >= 0 ? N.findIndex((x) => x.from === g.id) : N.findIndex((x) => goalPrev(x, [g])), ng = ni >= 0 ? N[ni] : null, v = ci ? ci["m_" + g.id] : null;

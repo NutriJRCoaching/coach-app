@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.101.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.101.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1117,3 +1117,4 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - **Panel → Check-in**: en vez del editor y del bloque "Metas de la semana" de las respuestas, una tabla (`mtHtml`, `#mgtab`): **Meta** (`goalLabel`: la meta sin su número, o `label`) · **Semana N / objetivo** (`goalShort`) · **Logrado** (respuesta, verde/amarillo/rojo) · **Semana N+1 / ajuste** (número editable que reescribe la meta con `goalWithTarget`; texto editable si es de tipo texto; etiqueta ↑/=/↓). Si la meta aún no existe en N+1: "＋ Definir"; si no hay ninguna: "Pasar todas a la semana N+1". Las metas nuevas de N+1 aparecen al final con "—". Se guarda solo (`mgSave`), y `mgRedraw` refresca editor o tabla.
 - data.js: `goalLabel`, `goalWithTarget` (números en palabras → dígitos, "1 vez"/"2 veces", "diarios" → "N de los 7 días de la semana").
 
+- v1.101.1: el editor de Progreso abre en la semana en curso; "1 vez" en singular en la tabla.
