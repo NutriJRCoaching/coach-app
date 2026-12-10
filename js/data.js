@@ -57,20 +57,25 @@ export function macroGuide(c, kg) {
 }
 
 // Base de alimentos: semilla + importados por el coach
-let foodCache = null;
-export async function getFoodBase() {
-  if (foodCache) return foodCache;
-  // Registro con aporte REAL por 100 g (USDA en español) + alimentos que agregue el coach
-  // v1.99.3: si la lista del coach no llega en 4 s (señal lenta), se usa la base sola y se reintenta en la próxima búsqueda
-  let late = false;
-  const lib = await Promise.race([db.get("library/foods").catch(() => null), new Promise((r) => setTimeout(() => { late = true; r(null); }, 4000))]);
+let foodCache = null, libP = null, baseOnly = null;
+const fkey = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+function buildBase(lib) {
   const extra = (lib?.items || []).map((f, i) => ({ ...f, id: f.id || "l" + i, src: "base" }));
   // Si el coach sube un alimento con el mismo nombre que uno de la base, su versión reemplaza a la de la base
-  const key = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(), mine = new Set(extra.map((f) => key(f.name)));
-  const all = [...extra, ...REAL_FOODS.map(realToFood).filter((f) => !mine.has(key(f.name)))];
-  return late ? all : (foodCache = all);
+  const mine = new Set(extra.map((f) => fkey(f.name)));
+  return [...extra, ...REAL_FOODS.map(realToFood).filter((f) => !mine.has(fkey(f.name)))];
 }
-export const resetFoodCache = () => (foodCache = null);
+// Registro con aporte REAL por 100 g (INTA/USDA en español) + alimentos que agregue el coach (library/foods).
+// v1.102.2: la lista del coach se pide UNA vez y se espera máximo 1,5 s; si no llega, se usa al tiro la base sola y se completa
+// sola cuando llegue. (En v1.99.3 se esperaban 4 s en CADA letra sin guardar nada: con señal mala Felipe nunca veía resultados.)
+export async function getFoodBase() {
+  if (foodCache) return foodCache;
+  if (!libP) libP = Promise.resolve().then(() => db.get("library/foods")).catch(() => null).then((lib) => (foodCache = buildBase(lib)));
+  if (baseOnly) return baseOnly;
+  const r = await Promise.race([libP, new Promise((res) => setTimeout(() => res(null), 1500))]);
+  return r || (baseOnly = buildBase(null));
+}
+export const resetFoodCache = () => { foodCache = null; libP = null; baseOnly = null; };
 // Productos envasados de Chile (Open Food Facts): se cargan recién al buscar o escanear
 let offCache = null;
 export async function getOffCL() {

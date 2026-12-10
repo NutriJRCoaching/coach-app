@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1123,3 +1123,10 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Joaquín grabando la retro de Déborah: la tabla de metas (Check-in) era `coach-only` y desaparecía al grabar. Ahora `#mgtab` se ve también grabando (es información de la clienta); solo el link a Progreso, la ayuda y "Pasar todas…" siguen siendo coach-only. Grabando, los casilleros de ajuste se ven como texto (sin borde ni flechas), pero se pueden seguir editando fuera de la grabación.
 - Recordatorio: la app NO se actualiza mientras se graba (v1.90.0), así que el cambio se ve recién en la próxima grabación.
 - v1.102.1: el guion al grabar (`recGuideHtml`) trae arriba la tabla de metas y debajo el preanálisis; "🎥 Grabar video" (recFree) también lleva guion si se graba desde Check-in (antes iba sin guion: eso le pasó a Joaquín grabando la retro de Déborah). Ojo: para que la retro quede lista para publicar en Check-in hay que usar "● Grabar retro" (la tarjeta de arriba del check-in); "🎥 Grabar video" la deja como video suelto para mandar.
+
+## v1.102.2 (9-dic) — Buscador: Felipe seguía sin ver "Choclo" (video del 9-dic, ya con v1.101.1)
+- Causa (falla de v1.99.3): `getFoodBase` esperaba hasta 4 s la lista del coach (`library/foods`) y, si no llegaba, NO guardaba nada → en CADA letra otra espera de 4 s y cada letra nueva cancelaba la anterior (`SR_SEQ`): escribiendo normal, la lista nunca aparecía. Además `renderFoodTab` esperaba `db.list(P()+"/foods")` sin plazo antes de dibujar el buscador, y "¿No aparece? Buscar en internet" BORRABA los resultados de la base y con mala señal dejaba solo "No se pudo buscar".
+- `getFoodBase` (data.js): pide `library/foods` UNA vez (`libP`), espera máximo 1,5 s solo la primera vez; si no llega usa la base sola (`baseOnly`) al tiro y, cuando llega, queda en `foodCache`. `resetFoodCache` limpia las tres.
+- `openFoodSheet` precarga la base al abrir "Agregar alimento". `renderFoodTab` dibuja el buscador sin esperar a Firebase; `showResults` muestra "Buscando…" mientras, alimentos propios con plazo 1,5 s y redibuja al final con la base completa si llegó.
+- `offSearch`: suma los de Open Food Facts DEBAJO de los de la base (sin repetir código), plazo 15 s; si falla: "No se pudo buscar en internet (revisa tu señal). Los de arriba son de tu base."
+- Probado en demo con `library/foods` retrasado 10 s, offchile.js 25 s e internet caído: "Choclo" de la base aparece mientras escribe.
