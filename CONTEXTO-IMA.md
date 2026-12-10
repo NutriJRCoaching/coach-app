@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.100.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.100.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1110,3 +1110,4 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - "Copiar las de la semana anterior" ahora guarda `from` en cada meta copiada. El panel carga los check-ins del cliente en `CW.cis` (solo nutrición). CSS `.gcmp`, `.gtr`.
 - Déborah: metas de la semana 4 cargadas en `ciGoals.S04` (con `from` a las de S03).
 
+- v1.100.1: metas de tipo días redactadas en "veces" (ej. "Entrenar al menos 2 veces") se muestran como "2 veces", no "2 de 7 días".
