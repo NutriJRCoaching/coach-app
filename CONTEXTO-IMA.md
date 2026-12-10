@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.100.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.101.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1111,3 +1111,9 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Déborah: metas de la semana 4 cargadas en `ciGoals.S04` (con `from` a las de S03).
 
 - v1.100.1: metas de tipo días redactadas en "veces" (ej. "Entrenar al menos 2 veces") se muestran como "2 veces", no "2 de 7 días".
+
+## v1.101.0 (9-dic) — Metas semanales: se establecen en Progreso y en Check-in queda una tabla de 4 columnas (pedido de Joaquín)
+- **Panel → Progreso** (solo nutrición): editor completo "🎯 Metas semanales" (`mgHtml`) arriba de todo, con flechas ‹ › para moverse a cualquier semana (por defecto la próxima). Cada meta tiene ahora un **nombre corto opcional** (`g.label`) para la tabla, además de la pregunta, la meta redactada y el tipo.
+- **Panel → Check-in**: en vez del editor y del bloque "Metas de la semana" de las respuestas, una tabla (`mtHtml`, `#mgtab`): **Meta** (`goalLabel`: la meta sin su número, o `label`) · **Semana N / objetivo** (`goalShort`) · **Logrado** (respuesta, verde/amarillo/rojo) · **Semana N+1 / ajuste** (número editable que reescribe la meta con `goalWithTarget`; texto editable si es de tipo texto; etiqueta ↑/=/↓). Si la meta aún no existe en N+1: "＋ Definir"; si no hay ninguna: "Pasar todas a la semana N+1". Las metas nuevas de N+1 aparecen al final con "—". Se guarda solo (`mgSave`), y `mgRedraw` refresca editor o tabla.
+- data.js: `goalLabel`, `goalWithTarget` (números en palabras → dígitos, "1 vez"/"2 veces", "diarios" → "N de los 7 días de la semana").
+

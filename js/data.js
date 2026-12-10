@@ -737,6 +737,33 @@ export function goalCmpHtml(g, wn, prevGoals, prevCi, who = "Hiciste") {
   const v = prevCi ? prevCi["m_" + p.id] : null, col = goalColor(p, v) || "a", [tc, tt] = goalTrend(p, g);
   return `<div class="gcmp"><span><i>Semana ${wn - 1}</i><b>${goalShort(p).replace(/[&<>"]/g, (ch) => "&#" + ch.charCodeAt(0) + ";")}</b></span><span><i>${who}</i><b class="mv ${prevCi ? col : "a"}">${prevCi ? goalValTxt(p, v) : "sin check-in"}</b></span><span><i>Semana ${wn}</i><b>${goalShort(g).replace(/[&<>"]/g, (ch) => "&#" + ch.charCodeAt(0) + ";")}</b></span><em class="gtr ${tc}">${tt}</em></div>`;
 }
+// ---------- v1.101.0: tabla de 4 columnas del check-in (Meta · Semana N objetivo · Logrado · Semana N+1 ajuste)
+// Nombre de la meta sin su número ("Desayunar antes de empezar a trabajar 3 de 7 días de la semana" → "Desayunar antes de empezar a trabajar")
+export function goalLabel(g) {
+  if (g?.label) return g.label;
+  let o = String(g?.obj || g?.q || "");
+  if (g?.type === "texto") return o;
+  o = o.replace(/\s*\b\d+\s*de\s*(los\s*)?7\s*(días|dias|noches)?(\s*de\s*la\s*semana)?/i, "")
+    .replace(/\s*\bal menos\s+(un|una|uno|dos|tres|cuatro|cinco|seis|siete|\d+)\s+(vez|veces|días?|dias?|noches?)(\s+(a|de)\s+la\s+semana|\s+del\s+fin\s+de\s+semana)?/i, "")
+    .replace(/\s*\b\d+\s+(días|dias|noches|veces|vez)(\s+(a|de)\s+la\s+semana)?/i, "")
+    .replace(/\s*\b(diarios|diarias|todos los días|cada día)\b(?=[\s,.]*$)/i, g?.type === "num" ? " $1" : "");
+  if (g?.type === "num") o = o.replace(/\s*\b(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*/, " ");
+  o = o.replace(/\s+([,.])/g, "$1").replace(/[\s,;:]+$/, "").replace(/\s{2,}/g, " ").trim();
+  return o || g?.obj || g?.q || "";
+}
+// Cambia el número del objetivo dentro de la meta redactada (lo que el coach ajusta a mano en la tabla)
+export function goalWithTarget(g, n) {
+  let o = String(g.obj || "");
+  const fixU = (s) => s.replace(/\b1 veces\b/g, "1 vez").replace(/\b([2-9]) vez\b/g, "$1 veces").replace(/\b1 días\b/g, "1 día").replace(/\b1 noches\b/g, "1 noche").replace(/\b([2-9]) día\b/g, "$1 días").replace(/\b([2-9]) noche\b/g, "$1 noches");
+  if (g.type === "num") { const m = o.match(/\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?/); const t = Number(n).toLocaleString("es-CL"); return { ...g, obj: m ? o.replace(m[0], t) : `${o} ${t}`.trim() }; }
+  o = o.replace(/\b(un|una|uno|dos|tres|cuatro|cinco|seis|siete)\b(?=\s+(vez|veces|días?|dias?|noches?)\b)/gi, (w) => NUMW[w.toLowerCase()]);
+  let out;
+  if (/\d\s*de\s*(los\s*)?7/i.test(o)) out = o.replace(/(\d)(\s*de\s*(los\s*)?7)/i, `${n}$2`);
+  else if (/\d+\s*(días|dias|día|dia|noches?|veces|vez)\b/i.test(o)) out = o.replace(/\d+(\s*(días|dias|día|dia|noches?|veces|vez)\b)/i, `${n}$1`);
+  else if (/\b(diarios|diarias|todos los días|cada día)\b/i.test(o)) out = +n === 7 ? o : o.replace(/\b(diarios|diarias|todos los días|cada día)\b/i, `${n} de los 7 días de la semana`);
+  else out = `${o} ${n} ${g.type === "veces" ? "veces" : "días"} a la semana`.trim();
+  return { ...g, obj: fixU(out) };
+}
 export const SC = (n, lo, hi) => ({ sc: n, lo, hi });
 export const scOpts = (t) => Array.from({ length: t.sc }, (_, i) => String(i + 1));
 export const CHECKIN_NUT = [
