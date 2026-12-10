@@ -7,7 +7,7 @@ import { diffDays, dayStarted } from "./util.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, hm, compressImage, trend, D1, D3, MONTHS, embedUrl, parseYmd, pad, LS, mediaUrl } from "./util.js";
 import { bodySvg, poseSvg, POSES, PHOTO_TIPS } from "./silhouettes.js";
 import { ciDeadline } from "./data.js";
-import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, CHECKIN_W1, ciSkip, ciFirst, goalGroups, goalItems, goalItemTxt, themeIcon, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES } from "./data.js";
+import { mealList, getDay, setDay, getDays, revNo, revOk, SLEEP_Q, getRoutines, getSessions, weekPlan, appStart, isRotation, ciWeek, gtxt, regSoFar, hasFood, getFoodBase, getOffCL, foodCheck, foodEmpty, PLAN_Q, MEASURE_ZONES, PHOTO_TYPES, progPhotos, applyStage, stageAt, stagesBar, phaseColor, monthCal, CHECKIN, CHECKIN_W1, ciSkip, ciFirst, goalGroups, goalItems, goalItemTxt, themeIcon, isNutCi, ciGoalsFor, ciFormFor, scOpts, VECES, wkPrev, goalCmpHtml } from "./data.js";
 import { trainView, sessionView, surveyView, summaryView, restBar, autoClose } from "./train.js";
 import { I } from "./icons.js";
 import { schedFor, selfCalc, SELF_GOALS, ACT_LEVELS, DEFAULT_RANGES } from "./data.js";
@@ -106,6 +106,8 @@ async function home() {
   const [day, routines, sessions] = await Promise.all([getDay(date), getRoutines(S.cid), getSessions(S.cid)]);
   if (date === today) await autoClose(sessions);
   const w = weekInfo(c, date);
+  // v1.100.0: check-in de la semana pasada, para comparar cada meta (meta anterior · lo que hizo · meta de esta semana)
+  const GPCI = date === today && ciGoalsFor(c, weekInfo(c, today).key).length ? await db.get(`${P()}/checkins/${wkPrev(weekInfo(c, today).key)}`).catch(() => null) : null;
   const plan = weekPlan(c, routines, sessions, date); S.wplan = plan;
   const ps = date === ymd() ? payState(c) : null, pay = ps === "hoy" || ps === "vencido" ? await db.get("library/payment").catch(() => null) : null; // datos para transferir
   const tot = dayTotals(day);
@@ -136,7 +138,7 @@ async function home() {
   ${ps === "hoy" ? `<div class="card paycard">${payMsg(c, pay)}</div>` : ""}
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
   ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach respondió tu check-in · Semana ${+freshFb(c).week.slice(1)}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
-  ${date === today ? (() => { const wk = weekInfo(c, today), G = ciGoalsFor(c, wk.key); return G.length ? `<details class="card goalsc"><summary><span>🎯 Haz clic para ver aquí tus metas de la semana ${wk.n}</span></summary><ul>${G.map((g) => { const t = g.obj || g.q || ""; return `<li>${esc(t ? t[0].toUpperCase() + t.slice(1) : "")}</li>`; }).join("")}</ul></details>` : ""; })() : ""}
+  ${date === today ? (() => { const wk = weekInfo(c, today), G = ciGoalsFor(c, wk.key), PG = GPCI?.metasDef?.length ? GPCI.metasDef : ciGoalsFor(c, wkPrev(wk.key)); return G.length ? `<details class="card goalsc"><summary><span>🎯 Haz clic para ver aquí tus metas de la semana ${wk.n}</span></summary><ul>${G.map((g) => { const t = g.obj || g.q || ""; return `<li>${esc(t ? t[0].toUpperCase() + t.slice(1) : "")}${goalCmpHtml(g, wk.n, PG, GPCI)}</li>`; }).join("")}</ul></details>` : ""; })() : ""}
   <div class="grid2">
     ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<i class="rico r">${I.fire}</i><b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { size: 86, stroke: 8, over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
     <a class="card tile mactile" href="#comida"><div class="card-t">${I.macros}Macros</div>
@@ -1372,7 +1374,7 @@ async function checkinView(key) {
     return `<div class="ci-q"><div>${esc(gtxt(label))}</div>${inp}${ex}</div>`;
   };
   const d0 = [w.first, appStart(S.client)].sort().pop(), nDays = Math.max(1, Math.min(7, diffDays([w.last, ymd()].sort()[0], d0) + 1));
-  if (isNutCi(S.client)) return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss, REV);
+  if (isNutCi(S.client)) { const pci = await db.get(`${P()}/checkins/${wkPrev(w.key)}`).catch(() => null); return nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss, REV, pci); }
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
   ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}
@@ -1396,10 +1398,10 @@ ${FI.map((x, i) => `${x.t && (i === 0 || FI[i - 1].t !== x.t) ? `<div class="fg-
   <div class="pad-x"><button class="btn primary big" data-a="ciSave">${saved.at ? "Actualizar" : "Enviar"} check-in</button></div>`;
 }
 // v1.75.0: check-in de solo nutrición (su formulario de Google) con las metas de la semana que define el coach
-function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = [], REV = []) {
-  const c = S.client, goals = ciGoalsFor(c, w.key);
+function nutCheckinHtml(w, saved, days, regDays, nDays, d0, q, miss = [], REV = [], pci = null) {
+  const c = S.client, goals = ciGoalsFor(c, w.key), PG = pci?.metasDef?.length ? pci.metasDef : ciGoalsFor(c, wkPrev(w.key));
   const wts = Object.values(days).map((d) => d.weight).filter(Boolean);
-  const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Tu meta: ${esc(g.obj)}</small>` : ""}</div>`);
+  const gq = (g) => q(["m_" + g.id, g.q, g.type === "dias" ? { d8: 1 } : g.type === "veces" ? VECES : g.type === "num" ? "num" : "line", null, g.type === "texto" ? "Tu respuesta" : ""]).replace('<div class="ci-q"><div>', `<div class="ci-q"><div>`).replace(/<\/div>/, `${g.obj ? `<small class="ci-obj">Tu meta: ${esc(g.obj)}</small>` : ""}${goalCmpHtml(g, w.n, PG, pci)}</div>`);
   return `${head(`Check-in · Semana ${w.n}`, "mas")}
   <p class="muted small center">${fmtDate(d0)} – ${fmtDate(w.last)}${saved.at ? " · enviado ✓ (puedes actualizarlo)" : ""}</p>
   ${!saved.at && ciDraftHas(w.key) ? `<div class="note warnbox"><b>Lo dejaste a medias.</b> Aquí está lo que alcanzaste a responder: termínalo y toca <b>Enviar check-in</b> al final.</div>` : ""}

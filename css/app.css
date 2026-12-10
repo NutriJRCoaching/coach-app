@@ -1205,3 +1205,10 @@ details.focuscard .focus { margin-top: 10px; }
 .ci-dig { border-collapse: collapse; width: 100%; font-size: 12.5px; text-align: center; } .ci-dig th { font-weight: 600; padding: 2px 3px; } .ci-dig th small { display: block; color: var(--muted); font-weight: 400; }
 .ci-dig td { padding: 5px 3px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); } .ci-dig td.lbl { text-align: left; color: var(--muted); white-space: nowrap; padding-right: 6px; } .ci-dig td.fut { opacity: .35; }
 .ci-dig .r { color: var(--r); font-weight: 600; } .ci-dig .y { color: var(--y); } .ci-mol { font-size: 13px; display: flex; flex-direction: column; gap: 3px; } .ci-mol b { color: var(--r); }
+/* v1.100.0: meta comparada con la semana anterior (meta pasada · lo que hizo · meta de esta semana) */
+.gcmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 5px 0 2px; font-size: 11.5px; color: var(--muted); grid-column: 1 / -1; }
+.gcmp span { display: inline-flex; align-items: center; gap: 4px; } .gcmp span + span::before { content: "→"; margin-right: 6px; color: var(--muted); }
+.gcmp i { font-style: normal; } .gcmp b { color: var(--txt, inherit); font-weight: 700; } .gcmp b.mv { padding: 1px 7px; font-size: 11px; }
+.gtr { font-style: normal; font-weight: 700; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: var(--b-s); color: var(--b); }
+.gtr.up { background: var(--g-s); color: var(--g); } .gtr.eq { background: var(--b-s); color: var(--b); } .gtr.down, .gtr.ch { background: var(--y-s); color: var(--y); } .gtr.new { background: var(--y-s); color: var(--y); }
+.mrow .gcmp { color: var(--muted); }

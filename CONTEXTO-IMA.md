@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.99.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.100.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1102,3 +1102,11 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `sw.js` nuevo: lo de SHELL y las navegaciones salen del caché (la versión nueva vuelve a bajar todo al instalarse y aparece "Nueva versión disponible", porque el navegador revisa sw.js aparte); el resto de lo propio, red con plazo de 4 s y si no, lo guardado; Firebase (gstatic, versión fija) y las fuentes, del caché si ya están.
 - `db.js` → `read`: si el servidor no responde en 6 s y el celular tiene copia, muestra la copia y actualiza la pantalla cuando llegue la respuesta (`stale`). Sin copia, sigue esperando al servidor (nunca muestra vacío algo que existe; la protección `failed` se mantiene igual).
 - Ojo: quien tiene la versión anterior igual necesita UNA apertura con señal para recibir esta (la anterior sigue siendo "red primero").
+
+## v1.100.0 (9-dic) — Cada meta semanal comparada con la semana anterior (pedido de Joaquín con Déborah, semana 4)
+- Donde aparece una meta semanal (solo nutrición) se ve: **Semana N−1 (meta en corto) → Hizo/Hiciste (lo que respondió, en verde/amarillo/rojo) → Semana N (meta en corto)** + etiqueta ↑ Sube / = Se mantiene / ↓ Se ajusta / ≠ Cambia, o "🆕 Meta nueva esta semana".
+- Lugares: inicio del cliente (lista "🎯 tus metas"), check-in del cliente (bajo "Tu meta"), panel → Check-in → "Metas de la semana" (respuestas) y editor "🎯 Metas semanales", y el preanálisis (sufijo "semana N: meta…, hizo…").
+- data.js: `wkPrev`, `goalPrev(g, prevGoals)` (por `g.from` = id de la meta de la semana anterior, o por la misma pregunta normalizada), `goalShort` ("4 de 7 días", "1 vez", "todos los días", "7.000 pasos"), `goalValTxt`, `goalTrend`, `goalCmpHtml(g, n, prevGoals, prevCi, who)`. Las metas de la semana anterior salen del `metasDef` de su check-in (o de `ciGoals`).
+- "Copiar las de la semana anterior" ahora guarda `from` en cada meta copiada. El panel carga los check-ins del cliente en `CW.cis` (solo nutrición). CSS `.gcmp`, `.gtr`.
+- Déborah: metas de la semana 4 cargadas en `ciGoals.S04` (con `from` a las de S03).
+

@@ -709,6 +709,34 @@ export function goalTarget(g) {
 }
 export const goalVal = (g, v) => (v == null || v === "" ? null : g.type === "veces" ? (v === "3 o más" ? 3 : +v) : g.type === "dias" ? +v : null);
 export const goalColor = (g, v) => { const t = goalTarget(g), n = goalVal(g, v); if (t == null || n == null || isNaN(n)) return ""; return n >= t ? "g" : t >= 3 && n >= t - 1 ? "y" : "r"; };
+// ---------- v1.100.0 (Joaquín): cada meta se muestra comparada con la semana anterior: meta de la semana pasada · lo que hizo · meta de esta semana.
+// La meta de la semana pasada se encuentra por `from` (id de la meta de la que viene) o, si no, por la misma pregunta.
+export const wkPrev = (wkey) => "S" + String(+String(wkey).slice(1) - 1).padStart(2, "0");
+const gNorm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+export const goalPrev = (g, prevGoals = []) => prevGoals.find((p) => g.from && p.id === g.from) || prevGoals.find((p) => gNorm(p.q) && gNorm(p.q) === gNorm(g.q)) || null;
+const gUnit = (g, n) => (g.type === "veces" ? (n === 1 ? "vez" : "veces") : /noche/.test(String(g.obj || g.q || "").toLowerCase()) ? (n === 1 ? "noche" : "noches") : n === 1 ? "día" : "días");
+const gNum = (g) => { const m = String(g?.obj || "").match(/\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?/); return m ? +m[0].replace(/\./g, "").replace(",", ".") : null; };
+// Meta en corto ("4 de 7 días", "1 vez", "7.000 pasos"); si no tiene número, la meta completa
+export const goalShort = (g) => {
+  const t = goalTarget(g);
+  if (t != null) return g.type === "veces" ? `${t} ${gUnit(g, t)}` : t === 7 ? (/noche/.test(String(g.obj || "").toLowerCase()) ? "todas las noches" : "todos los días") : `${t} de 7 ${gUnit(g, 7)}`;
+  if (g.type === "num") { const m = String(g.obj || "").match(/(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*([a-záéíóúñ]+)?/i); if (m) return m[1] + (m[2] ? " " + m[2] : ""); }
+  return g.obj || g.q || "";
+};
+export const goalValTxt = (g, v) => (v == null || v === "" ? "sin respuesta" : g.type === "dias" ? `${v} ${gUnit(g, +v)}` : g.type === "veces" ? (v === "3 o más" ? "3 o más veces" : `${v} ${gUnit(g, +v)}`) : String(v));
+// ↑ sube · = se mantiene · ↓ se ajusta (baja) · ≠ cambia (metas de texto)
+export function goalTrend(prev, g) {
+  const a = goalTarget(prev) ?? (prev.type === "num" ? gNum(prev) : null), b = goalTarget(g) ?? (g.type === "num" ? gNum(g) : null);
+  if (a != null && b != null) return b > a ? ["up", "↑ Sube"] : b < a ? ["down", "↓ Se ajusta"] : ["eq", "= Se mantiene"];
+  return gNorm(prev.obj) === gNorm(g.obj) ? ["eq", "= Se mantiene"] : ["ch", "≠ Cambia"];
+}
+// HTML de la comparación. prevGoals = metas de la semana anterior; prevCi = check-in de la semana anterior (con sus respuestas m_<id>)
+export function goalCmpHtml(g, wn, prevGoals, prevCi, who = "Hiciste") {
+  const p = goalPrev(g, prevGoals || []);
+  if (!p) return wn > 1 ? `<div class="gcmp"><em class="gtr new">🆕 Meta nueva esta semana</em></div>` : "";
+  const v = prevCi ? prevCi["m_" + p.id] : null, col = goalColor(p, v) || "a", [tc, tt] = goalTrend(p, g);
+  return `<div class="gcmp"><span><i>Semana ${wn - 1}</i><b>${goalShort(p).replace(/[&<>"]/g, (ch) => "&#" + ch.charCodeAt(0) + ";")}</b></span><span><i>${who}</i><b class="mv ${prevCi ? col : "a"}">${prevCi ? goalValTxt(p, v) : "sin check-in"}</b></span><span><i>Semana ${wn}</i><b>${goalShort(g).replace(/[&<>"]/g, (ch) => "&#" + ch.charCodeAt(0) + ";")}</b></span><em class="gtr ${tc}">${tt}</em></div>`;
+}
 export const SC = (n, lo, hi) => ({ sc: n, lo, hi });
 export const scOpts = (t) => Array.from({ length: t.sc }, (_, i) => String(i + 1));
 export const CHECKIN_NUT = [
