@@ -1306,7 +1306,7 @@ async function checkinsView(c0, w) {
   const wDet = `${pace ? `<p class="pace ${pace.k}">⚖️ ${paceTxt(pace)}</p>` : ""}${cyP.length ? `<p class="small cyline">🩸 Periodo: ${cyP.map((p) => `${fmtDate(p.start)}${p.end ? " – " + fmtDate(p.end) : " (en curso)"}`).join(" · ")} · puede explicar retención de líquido.</p>` : ""}<details class="wdet" ${CI_W ? "open" : ""}><summary data-a="ciWTog">📈 Ver cómo se movió el peso</summary>${weightCard(allDays)}</details>`;
   const nextW = weekInfo(c, addDays(w.last, 1));
   // v1.101.0: tabla de 4 columnas (Meta · Semana N · Logrado · Semana N+1 con el ajuste editable); el editor completo está en Progreso
-  const mg = isNutCi(c) ? `<div class="card coach-only" id="mgtab">${mtHtml(c0, w, nextW, ci)}</div>` : "";
+  const mg = isNutCi(c) ? `<div class="card" id="mgtab">${mtHtml(c0, w, nextW, ci)}</div>` : "";
   return head + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet)
     + sec(2, "Alimentación · macros del día a día") + `<div class="card">${macroTable(c, days, regDays, foodPh)}${(() => { const L = (c.supps || []).filter((x) => x.name); if (!L.length) return ""; const ds = w.days.filter((d) => d <= ymd()); return `<p class="small">💊 Suplementos: ${L.map((x) => `${esc(x.name)} <b>${ds.filter((d) => days[d]?.supps?.[x.id]).length}/${ds.length}</b> días`).join(" · ")}</p>`; })()}</div>`
     + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
@@ -1368,10 +1368,10 @@ function mtHtml(c, w, nextW, ci) {
   const rows = G.map((g) => { const ni = N.findIndex((x) => x.from === g.id) >= 0 ? N.findIndex((x) => x.from === g.id) : N.findIndex((x) => goalPrev(x, [g])), ng = ni >= 0 ? N[ni] : null, v = ci ? ci["m_" + g.id] : null;
     return `<tr><td><b>${esc(goalLabel(g))}</b></td><td>${esc(goalShort(g))}</td><td>${ci ? `<span class="mv ${goalColor(g, v) || "a"}">${esc(goalValTxt(g, v))}</span>` : `<span class="muted">—</span>`}</td><td>${adj(g, ng, ni)}</td></tr>`; }).join("");
   const extra = N.map((ng, ni) => used.has(ng.id) ? "" : `<tr><td><b>${esc(goalLabel(ng))}</b></td><td class="muted">—</td><td class="muted">—</td><td>${adj(null, ng, ni)}</td></tr>`).join("");
-  return `<div class="row between"><div class="card-t">🎯 Metas semanales</div><a class="btn tiny ghost" href="#coach/c/${c.id}/progreso">Editar todo en Progreso ›</a></div>
+  return `<div class="row between"><div class="card-t">🎯 Metas semanales</div><a class="btn tiny ghost coach-only" href="#coach/c/${c.id}/progreso">Editar todo en Progreso ›</a></div>
   ${G.length || N.length ? `<div class="scroll-x"><table class="tbl mtt"><tr><th>Meta</th><th>Semana ${w.n}<br><small>objetivo</small></th><th>Logrado</th><th>Semana ${nextW.n}<br><small>ajuste</small></th></tr>${rows}${extra}</table></div>
-  ${G.length && !N.length ? `<button class="btn small" data-a="mtCopyAll">Pasar todas a la semana ${nextW.n} para ajustarlas</button>` : ""}
-  <p class="small muted">Cambia el número de la semana ${nextW.n} y se guarda solo; ella ve la meta actualizada en su inicio. Para redactarla distinto, agregar o quitar metas: Progreso.</p>`
+  ${G.length && !N.length ? `<button class="btn small coach-only" data-a="mtCopyAll">Pasar todas a la semana ${nextW.n} para ajustarlas</button>` : ""}
+  <p class="small muted coach-only">Cambia el número de la semana ${nextW.n} y se guarda solo; ella ve la meta actualizada en su inicio. Para redactarla distinto, agregar o quitar metas: Progreso.</p>`
   : `<p class="muted small">Sin metas para la semana ${w.n}. Defínelas en <a href="#coach/c/${c.id}/progreso">Progreso</a>.</p>`}`;
 }
 const mtNext = async () => { const c = await getClient(CW.cid), w = CW.ciW, nw = weekInfo(c, addDays(w.last, 1)); return [c, w, nw, JSON.parse(JSON.stringify(ciGoalsFor(c, nw.key)))]; };
