@@ -1566,17 +1566,21 @@ function replyCard(r) {
 act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.dataset.w}`, { seen: true }); resetAlerts(); refresh(); });
 act("recStart", async (el) => {
   const cid = CW.cid, week = el.dataset.w, cn = (await getClient(cid))?.name || "cliente";
-  await startRecording({ name: `Retro ${cn} semana ${+String(week).replace(/\D/g, "")}`, guideHtml: document.querySelector(".pre")?.outerHTML || "", onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
+  await startRecording({ name: `Retro ${cn} semana ${+String(week).replace(/\D/g, "")}`, guideHtml: recGuideHtml(), onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
 });
 // ---------- Grabar en cualquier momento (no solo la retro semanal): ej. un video de bienvenida mostrando la app con "Ver como cliente".
 // Al terminar: subir a Drive y mandárselo al cliente (clients/{id}/videos: le aparece en el inicio hasta que lo vea y queda en Más → Videos de tu coach),
 // o solo copiar el link, o descargarlo.
 let FREEREC = null;
 addEventListener("beforeunload", (e) => { if (FREEREC) { e.preventDefault(); e.returnValue = ""; } }); // grabación libre aún sin mandar
+// v1.102.1: guion al grabar (solo lo ve el coach, fuera del video): las metas (tabla) + el preanálisis, si están en la página.
+// También con "🎥 Grabar video" estando en Check-in (antes ese botón grababa sin guion).
+const recGuideHtml = () => { const t = document.querySelector("#mgtab .mtt"), p = document.querySelector(".pre");
+  return (t ? `<div class="card"><div class="card-t">🎯 Metas</div><div class="scroll-x">${t.outerHTML}</div></div>` : "") + (p ? p.outerHTML : ""); };
 act("recFree", async (el) => {
   const cid = el.dataset.cid || S.preview?.cid || CW?.cid || null;
   const fn = cid ? (await getClient(cid))?.name : "";
-  await startRecording({ name: `Video ${fn || "IMA"}`, guideHtml: "", onDone: ({ blob, secs }) => { if (FREEREC?.url) URL.revokeObjectURL(FREEREC.url); FREEREC = { cid, blob, secs, url: URL.createObjectURL(blob) }; freeRecSheet(); } });
+  await startRecording({ name: `Video ${fn || "IMA"}`, guideHtml: recGuideHtml(), onDone: ({ blob, secs }) => { if (FREEREC?.url) URL.revokeObjectURL(FREEREC.url); FREEREC = { cid, blob, secs, url: URL.createObjectURL(blob) }; freeRecSheet(); } });
 });
 // Un video que ya tiene (archivo): mismo flujo; la subida parte con el clic en "Subir…" (si parte sola, Chrome bloquea la ventana de permiso de Drive)
 act("frFile", async (el) => {
