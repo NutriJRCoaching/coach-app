@@ -10,6 +10,7 @@ import { getRoutines, getSessions, weekPlan, prevSession, prevFor, clientMods, t
 import { I } from "./icons.js";
 import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
+import { exVideoUrl, videoTag } from "./exvideos.js";
 import { reviewWeek, reviewHtml } from "./ownroutine.js";
 import { orderNote, lastOrderCard, orderHtml, PRE_MEAL, PRE_FOOD, PRE_WATER } from "./sessinfo.js";
 
@@ -110,7 +111,7 @@ act("viewRoutine", async (el) => {
     return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(e.name)}</b>${pairTag(r.exercises, k)}${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${(() => { const l = limitsFor(S.client, e.name, S.lib || []); return l.length ? ` <span class="badge y">🩹 ${LIMIT_MODE[l[0].mode]}</span>` : ""; })()}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
     <div class="small">${(e.sets || []).map((t, j) => `<span class="rvset">S${j + 1}: ${planTxt(t)}</span>`).join("") || '<span class="muted">Series libres</span>'}${tempoTxt(e.tempo) ? `<span class="rvset rvtempo" title="Segundos: bajada-pausa-subida${tempoTxt(e.tempo).split("-").length > 3 ? "-pausa" : ""}">Tempo <b>${esc(tempoTxt(e.tempo))}</b></span>` : ""}</div>
     ${chgHtml(MX.map[e.id])}
-    ${e.notes ? `<details class="rvtips"><summary>Tips de ejecución</summary><ul class="tiplist small">${String(e.notes).split(/\n|•/).map((x) => x.trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+    ${(() => { const vt = has("train_videos") ? videoTag(exVideoUrl(e.name, e.video), e.name) : ""; return e.notes || vt ? `<details class="rvtips"><summary>Tips de ejecución${vt ? " · 🎥 Video" : ""}</summary>${vt}${e.notes ? `<ul class="tiplist small">${String(e.notes).split(/\n|•/).map((x) => x.trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</details>` : ""; })()}
     ${done.length ? `<div class="muted small">Última vez: ${done.map((x) => `${x.w || "–"}×${x.r || "–"}`).join(" · ")}</div>` : ""}</div>`;
   }).join("") || `<p class="muted">Esta rutina aún no tiene ejercicios.</p>`}
   <button class="btn primary big" data-a="startRoutine" data-r="${r.id}">Empezar esta rutina</button>`);
@@ -179,7 +180,7 @@ export async function sessionView(id) {
   const exNote = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {};
   if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
   const lims = limitsFor(S.client, ex.name, S.lib);
-  const hasTips = ex.video || ex.notes || sosOptions(ex).length || exNote.text || exNote.photos?.length;
+  const hasTips = exVideoUrl(ex.name, ex.video) || ex.notes || sosOptions(ex).length || exNote.text || exNote.photos?.length;
   return `<header class="ch sess"><a href="${editing ? "#resumen/" + s.id : "#entreno"}" ${editing ? 'data-a="editDone"' : ""} class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row">${editing ? `<span class="badge y">Editando · ${fmtDate(s.date)}</span>` : `<span class="clock" id="clock">${timeSince(s.startedAt)}</span>`}${helpBtn("sesion")}${editing ? `<button class="btn tiny primary" data-a="editDone">Guardar cambios</button>` : `<button class="btn tiny primary" data-a="finishAsk">Terminar</button>`}</span></header>
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   ${i === 0 ? lastOrderCard(S.allSess || [], s) : ""}
@@ -188,7 +189,7 @@ export async function sessionView(id) {
     <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.alt ? ' <span class="badge b">Alternado</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈</button>${has("train_self") ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
     ${orderNote(S.allSess || [], s, i)}
     ${lims.map((l) => `<div class="limwarn ${l.mode}">🩹 <b>${l.mode === "evitar" ? "Joacoach te pidió evitar este ejercicio" : "Hazlo con precaución"}</b>${l.title ? ` · ${esc(l.title)}` : ""}${l.notes ? `<br>${esc(l.notes)}` : ""}${l.mode === "evitar" && !ex.extra ? `<br><button class="btn tiny" data-a="sosOpen">Ver reemplazos</button>` : ""}</div>`).join("")}
-    <button class="tips" data-a="tips"><span class="ti-ic">${I.play}</span><span><b>Tips de ejecución</b><small>${[ex.video && has("train_videos") ? "Video" : "", ex.notes ? "Indicaciones" : "", "Configuración", ex.alts?.length ? "Reemplazos SOS" : ""].filter(Boolean).join(" · ")}${exNote.text ? " ●" : ""}</small></span>${I.chev}</button>
+    <button class="tips" data-a="tips"><span class="ti-ic">${I.play}</span><span><b>Tips de ejecución</b><small>${[exVideoUrl(ex.name, ex.video) && has("train_videos") ? "Video" : "", ex.notes ? "Indicaciones" : "", "Configuración", ex.alts?.length ? "Reemplazos SOS" : ""].filter(Boolean).join(" · ")}${exNote.text ? " ●" : ""}</small></span>${I.chev}</button>
     ${ex.weekNote || ex.wSug || ex.weekVideo?.url ? `<div class="coachnote">${ex.weekNote ? `<b>Joacoach:</b> ${esc(ex.weekNote)}` : ""}${ex.wSug ? `${ex.weekNote ? "<br>" : ""}<b>Peso sugerido:</b> ${esc(ex.wSug)} kg` : ""}${ex.weekVideo?.url ? `${ex.weekNote || ex.wSug ? "<br>" : ""}<button class="btn tiny" data-a="exCoachVid">🎥 Ver video de Joacoach</button>` : ""}</div>` : ""}
     ${!has("train_targets") && !has("train_self") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}${pairHint(s.exercises, i)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${tempoTxt(ex.tempo) || ex.rest ? `<small class="muted">${tempoTxt(ex.tempo) ? `Tempo ${esc(tempoTxt(ex.tempo))} (bajada-pausa-subida${tempoTxt(ex.tempo).split("-").length > 3 ? "-pausa" : ""})` : ""}${tempoTxt(ex.tempo) && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
     <div class="sets"><div class="sh"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>RIR</span>${has("train_tech") ? "<span>Técnica</span>" : ""}</div>
@@ -340,18 +341,18 @@ act("vidShare", async (el) => {
 
 // Tips de ejecución: video, indicaciones, configuración y reemplazos en un solo lugar
 act("tips", async () => {
-  const ex = cur(), n = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {}, e = embedUrl(ex.video);
+  const ex = cur(), n = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {}, vu = exVideoUrl(ex.name, ex.video), vt = videoTag(vu, ex.name), e = vt ? null : embedUrl(vu);
   const tips = String(ex.notes || "").split(/\n|•|·/).map((x) => x.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean);
   sheet(ex.name, `<div class="card-t">${I.gear}Tu configuración</div><p class="muted small">Altura del asiento, apoyos, agarre, distancia a la polea… Queda guardado para la próxima vez.</p>
   <textarea id="suT" rows="2" placeholder="Ej: asiento 3, respaldo 5, a 10 cm de la polea">${esc(n.text || "")}</textarea>
   <div class="thumbs">${(n.photos || []).map((p, k) => `<span class="thw"><img src="${p}" data-zoom alt="Foto ${k + 1}"><button class="thx" data-a="setupPhotoDel" data-k="${k}" aria-label="Eliminar foto">✕</button></span>`).join("")}<label class="padd">＋<input type="file" accept="image/*" hidden data-a-change="setupPhoto"></label></div>
   <button class="btn primary block mt" data-a="setupSave">Guardar configuración</button>
   ${!has("train_videos") ? "" : `<div class="card-t mt">${I.play}Ejecución</div>
-  ${e ? `<div class="video"><iframe src="${e}" allowfullscreen></iframe></div>` : ex.video ? `<a class="btn primary block" target="_blank" href="${esc(ex.video)}">${I.play} Ver video</a>` : `<p class="muted small">Tu coach aún no carga el video de este ejercicio.</p>`}`}
+  ${vt ? vt : e ? `<div class="video"><iframe src="${e}" allowfullscreen></iframe></div>` : vu ? `<a class="btn primary block" target="_blank" href="${esc(vu)}">${I.play} Ver video</a>` : `<p class="muted small">Tu coach aún no carga el video de este ejercicio.</p>`}`}
   <div class="card-t mt">Tips de ejecución</div>
   ${tips.length ? `<ul class="tiplist">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="muted small">${has("train_self") ? "Aún no anotas tips para este ejercicio: agrégalos editando tu rutina." : "Tu coach aún no carga los tips de este ejercicio."}</p>`}
   ${(SOSL = sosOptions(ex)).length ? `<div class="card-t mt">${I.swap}Reemplazos SOS</div><p class="muted small">Si la máquina está ocupada o no está disponible:</p>
-  ${SOSL.map((a, k) => `<div class="li row between"><b>${esc(a.name)}</b><span class="row gap">${a.video ? `<a class="btn tiny" target="_blank" href="${esc(a.video)}">Video</a>` : ""}<button class="btn tiny primary" data-a="useAlt" data-k="${k}">Usar</button></span></div>`).join("")}` : ""}`);
+  ${SOSL.map((a, k) => `<div class="li row between"><b>${esc(a.name)}</b><span class="row gap">${exVideoUrl(a.name, a.video) ? `<a class="btn tiny" target="_blank" href="${esc(exVideoUrl(a.name, a.video))}">Video</a>` : ""}<button class="btn tiny primary" data-a="useAlt" data-k="${k}">Usar</button></span></div>`).join("")}` : ""}`);
 });
 // ---------- Reemplazo SOS: la rutina no cambia; solo hoy se hace otro ejercicio en su lugar.
 // La próxima vez vuelve el original con SU última vez; el reemplazo guarda su propia historia (por nombre).
@@ -377,7 +378,7 @@ act("sosOpen", () => {
   sheet("Reemplazo SOS", `<p class="muted small">Solo para hoy, si <b>${esc(ex.replaced ? ex.replacedFrom : ex.name)}</b> está ocupado o no está disponible. Tu rutina no cambia: la próxima vez vuelve el original con lo que hiciste la última vez que lo hiciste.</p>
   ${ex.replaced ? `<button class="btn block mt" data-a="sosBack">↩ Volver a ${esc(ex.replacedFrom)}</button>` : ""}
   ${(() => { const L = (n) => limitsFor(S.client, n, S.lib || []), last = new Map(sosUsed(ex).map((u) => [nkS(u.name), u.date])); const ok = opts.map((a, k) => ({ a, k, l: L(a.name) })).filter((o) => !o.l.some((l) => l.mode === "evitar"));
-    return ok.length ? `<div class="card-t mt">Elige uno de estos</div>${ok.map(({ a, k, l }) => line(a.name, [last.has(nkS(a.name)) ? "Última vez: " + fmtDate(last.get(nkS(a.name))) : "", a.video ? `<a target="_blank" href="${esc(a.video)}">Ver video</a>` : "", l.length ? "🩹 Con precaución" : ""].filter(Boolean).join(" · "), `data-a="useAlt" data-k="${k}"`)).join("")}`
+    return ok.length ? `<div class="card-t mt">Elige uno de estos</div>${ok.map(({ a, k, l }) => line(a.name, [last.has(nkS(a.name)) ? "Última vez: " + fmtDate(last.get(nkS(a.name))) : "", exVideoUrl(a.name, a.video) ? `<a target="_blank" href="${esc(exVideoUrl(a.name, a.video))}">Ver video</a>` : "", l.length ? "🩹 Con precaución" : ""].filter(Boolean).join(" · "), `data-a="useAlt" data-k="${k}"`)).join("")}`
       : `<p class="note mt">Tu coach todavía no dejó reemplazos para este ejercicio. Si no puedes hacerlo hoy, avísale por WhatsApp y déjalo sin anotar.</p>`; })()}
   <p class="muted small">Tu coach verá que lo reemplazaste.</p>`);
 });

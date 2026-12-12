@@ -1219,3 +1219,7 @@ details.focuscard .focus { margin-top: 10px; }
 /* v1.102.0: la tabla de metas se ve en la retro grabada (la clienta ve sus metas); grabando, sin casilleros: solo el número */
 body.rec-on .mtt .mtn, body.rec-on .mtt .mtx { border-color: transparent; background: transparent; pointer-events: none; -moz-appearance: textfield; }
 body.rec-on .mtt .mtn::-webkit-inner-spin-button, body.rec-on .mtt .mtn::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* v1.103: video de ejecución alojado en la app (exvideos.js) */
+.exvid { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: 12px; margin: 6px 0 10px; object-fit: contain; }
+.rvtips .exvid { max-height: 55vh; }

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 9-dic-2026, versión **1.102.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1136,3 +1136,11 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Con v1.102.2 instalada, a Felipe le seguía igual. Causa: `norm(f.name)` dentro de `score` (showResults) caía con un alimento sin `name` en `clients/{id}/foods` → excepción en cada letra → la lista nunca se dibujaba (en v1.101.1 quedaba en blanco; en v1.102.2, pegada en "Buscando…"). Solo le pasaba a él (sus datos); Frecuentes y Open Food Facts no usan `score`, por eso funcionaban. Reproducido en demo creando `clients/{cid}/foods/zz` sin nombre.
 - `norm` ahora acepta cualquier valor (`String(s ?? "")`) y `showResults` ignora alimentos sin nombre (`named`). Un escaneado compartido sin nombre (`barcodes`) también tiraba errores; mismo arreglo.
 - Pendiente de saber: de dónde salió el alimento sin nombre de Felipe (no se pudo ver Firestore desde aquí). Si vuelve a pasar con otro cliente, revisar cómo se creó.
+
+## v1.103.0 (11-dic) — Videos de ejecución alojados en la propia app (pedido de Joaquín, partiendo por la rutina de Martín Contreras)
+- Joaquín manda los videos de ejecución; se comprimen y se suben al repo en `videos/` (GitHub Pages los sirve gratis, sin Drive ni Storage).
+- **Formato** (`scripts/videos/comprimir.sh ORIGINAL nombre [seg-portada] [inicio] [fin]`): MP4 H.264 high, 540 px en el lado corto, 30 fps, CRF 28, `+faststart`; audio AAC mono 64 kbps solo si el original tiene voz (si no, sin pista); portada `.jpg` de 360 px. Ronda ~100–200 KB por cada 10 s. Nombres de archivo en minúsculas sin tildes (`press-pecho-maquina.mp4`).
+- **js/exvideos.js**: lista `EX_VIDEOS` [{name, file, poster, secs, also?}] y `exVideoUrl(nombre, link)` (el video propio gana sobre el link del ejercicio). Se enlazan por NOMBRE con `sameEx` (tildes, orden, plurales y errores de una letra no importan): no hay que tocar la biblioteca ni las rutinas en Firestore. `videoTag` = `<video preload="none" poster controls playsinline loop>`: no se baja nada hasta tocar ▶.
+- **Dónde se ve**: sesión → "Tips de ejecución" (video arriba y los tips que ya tiene el ejercicio debajo), "Ver rutina" (desplegable "Tips de ejecución · 🎥 Video") y reemplazos SOS. Respeta `has("train_videos")` (solo nutrición no los ve). Biblioteca del panel: "✓ 🎥" y el conteo "con video" incluyen los videos de la app.
+- **sw.js**: las rutas `/videos/` van directo a la red (sin caché del service worker: las respuestas parciales 206 no se pueden guardar y no llenan el celular). `js/exvideos.js` está en SHELL.
+- Para agregar más videos: comprimir, agregar la línea en `EX_VIDEOS` con el nombre tal como está en la biblioteca, subir versión.
