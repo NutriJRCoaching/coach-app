@@ -178,7 +178,7 @@ async function pendings(day, plan, w) {
   else if (h >= 20 && meals < 3) out.push({ t: "Completa tus comidas de hoy", to: "comida", c: "y" });
   if (h >= 15 && sum(day.water || [], (x) => x.ml) < (S.client.water || 2500) / 2) out.push({ t: "Vas atrasado con el agua", to: "agua", c: "y" });
   if (!day.sleep) out.push({ t: "Registrar cómo dormiste", to: "sueno", c: "y" });
-  for (const s of plan.slots) if (s.status === "atrasado") out.push({ t: `Entrenamiento atrasado: ${s.name} (${fmtDate(s.date)})`, to: "entreno", c: "y" });
+  for (const s of plan.slots) if (s.status === "atrasado") out.push({ t: s.queued ? `Entrenamiento pendiente: ${s.name}` : `Entrenamiento atrasado: ${s.name} (${fmtDate(s.date)})`, to: "entreno", c: "y" });
   const hoy = plan.slots.find((s) => s.status === "hoy"); if (hoy) out.push({ t: `Hoy te toca ${hoy.name}`, to: "entreno", c: "b" });
   if (plan.rotation && plan.missing) out.push({ t: `Te ${plan.missing > 1 ? "faltan" : "falta"} ${plan.missing} entrenamiento${plan.missing > 1 ? "s" : ""} y ya no alcanzan los días con descanso entremedio: habla con tu coach`, to: "entreno", c: "y" });
   const photos = (await db.list(P() + "/photos")).filter((p) => p.week === w.key && !["comida", "equipo"].includes(p.kind));

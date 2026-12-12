@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.103.5**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1177,3 +1177,11 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - `autoClose` ahora además BORRA una sesión "curso" sin nada anotado (ni series, ni encuesta, ni comentario) con más de 4 h abierta si hay otra sesión terminada de la misma rutina dentro de ±12 h, o si ya lleva más de 12 h abierta. La quita también del arreglo para que no se dibuje en ese render.
 - `startRoutine` con candado (`starting`): un doble toque ya no crea dos sesiones.
 - Sin probar en demo (cambio chico). No se pudo ver Firestore desde aquí para confirmar que la de Joaquín estaba vacía: si al abrir Entreno no desaparece, es porque tiene algo anotado → usar "Continuar" y terminarla, o "Descartar".
+
+## v1.104.0 (12-dic) — Semana fuera de plan: se sigue el ORDEN de las rutinas, no el día fijo (pedido de Joaquín)
+- Antes, si se atrasaba (ej. lun PA ✓, mar AA ✓, mié PB ✓, jue AB y vie PC sin hacer), el sábado decía "Hoy: Anterior C" (el del día fijo). Ahora dice **Hoy: Anterior B** (la siguiente pendiente en orden).
+- `weekPlan` (días fijos, no rotación), después de asignar lo hecho y lo SOS:
+  1. Un entreno hecho se muestra en el día en que se hizo si ese día tenía entreno pendiente (la rutina de ese día se pasa al día del que venía). Cada slot lleva `ord` (su posición original en la semana) que viaja con la rutina.
+  2. `shift()`: si hay algo atrasado, las rutinas pendientes (ordenadas por `ord`) se reparten primero en hoy y los días que vienen, y las que no alcanzan quedan en los días pasados con `status: "atrasado"` + `queued: true` (en Entreno el badge dice **"Pendiente"**; en la campana del cliente "Entrenamiento pendiente: X" sin fecha). Conteos, adherencia y avisos del coach no cambian (siguen contando atrasados).
+- Probado con node (semana de Joaquín: PB el mié o el vie, AB hecho hoy, semana al día).
+- Por definir con Joaquín: si las pendientes pasan a la semana siguiente o la semana nueva parte de cero (hoy parte de cero).
