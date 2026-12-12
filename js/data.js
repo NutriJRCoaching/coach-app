@@ -188,6 +188,24 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const status = s ? "hecho" : d === today ? "hoy" : d < today ? "atrasado" : "proximo";
     return { date: d, rid, name: r?.name || "Rutina", status, session: s };
   });
+  slots.forEach((x, i) => { x.ord = i; });
+  // v1.103.5 (Joaquín): si la semana se salió del plan, se sigue el ORDEN de las rutinas, no el día fijo.
+  // 1) Un entreno hecho queda en el día en que se hizo (si ese día tenía entreno pendiente): la rutina de ese día pasa al día del que vino.
+  for (const x of slots) {
+    if (x.rest || x.status !== "hecho" || !x.session || x.session.date === x.date) continue;
+    const y = slots.find((z) => z.date === x.session.date && !z.rest && z.status !== "hecho"); if (!y) continue;
+    [x.rid, x.name, x.ord, y.rid, y.name, y.ord] = [y.rid, y.name, y.ord, x.rid, x.name, x.ord];
+    y.status = "hecho"; y.session = x.session; x.session = undefined; x.status = x.date === today ? "hoy" : x.date < today ? "atrasado" : "proximo";
+  }
+  // 2) Si quedó algo atrasado, las rutinas pendientes se corren en orden: hoy y los días que vienen toman las primeras que faltan;
+  //    las que ya no alcanzan quedan en los días pasados (siguen "atrasado" para conteos y avisos; en Entreno se ven como "Pendiente", `queued`).
+  const shift = () => {
+    const pend = slots.filter((x) => !x.rest && x.status !== "hecho" && x.status !== "libre");
+    if (!pend.some((x) => x.date < today)) return;
+    const R = pend.map((x) => ({ rid: x.rid, name: x.name, ord: x.ord })).sort((a, b) => a.ord - b.ord);
+    const F = pend.filter((x) => x.date >= today), P = pend.filter((x) => x.date < today);
+    [...F, ...P].forEach((x, i) => { const o = R[i]; if (x.rid !== o.rid) x.moved = true; Object.assign(x, o); if (x.date < today) x.queued = true; });
+  };
   // v1.86.0 (Joaquín): rutinas SOS (nombre con "SOS" o r.sos) — p. ej. un fullbody para semanas en que solo puede entrenar 2 o 3 días.
   // Una sesión SOS cuenta como entrenado: ocupa un día de la semana (el mismo día; si no, el primero pendiente antes; si no, el primero pendiente).
   // Si la semana usó SOS, la meta deja de ser todos los días: es 2, o lo que haya hecho si fueron más (máx. los días del plan).
@@ -208,6 +226,7 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const keep = new Set([...pend.filter((s) => s.status !== "atrasado"), ...pend.filter((s) => s.status === "atrasado").reverse()].slice(0, need));
     for (const s of pend) if (!keep.has(s)) s.status = "libre";
   }
+  shift();
   return { week: w, slots, planned, total, doneCount: doneN, special, sos: nSos };
 }
 
