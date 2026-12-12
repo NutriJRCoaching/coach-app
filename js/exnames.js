@@ -22,13 +22,17 @@ function lev(a, b) {
 
 // ¿Son probablemente el mismo ejercicio? Mismas palabras (en cualquier orden), las mismas pegadas ("hipthrust"),
 // o una sola palabra distinta por un error de tipeo (una letra, en palabras de 4+ letras: "maquna", "alta/alto").
+const OPUESTOS = [["abduc", "aduc"]];
 export function sameEx(a, b) {
   const ta = exTokens(a), tb = exTokens(b);
   if (!ta.length || !tb.length) return false;
   if (ta.join(" ") === tb.join(" ") || ta.join("") === tb.join("")) return true;
   const ca = {}, cb = {}; ta.forEach((t) => (ca[t] = (ca[t] || 0) + 1)); tb.forEach((t) => (cb[t] = (cb[t] || 0) + 1));
   const onlyA = ta.filter((t) => !(cb[t] > 0 && cb[t]--)), onlyB = tb.filter((t) => !(ca[t] > 0 && ca[t]--));
-  return onlyA.length === 1 && onlyB.length === 1 && Math.min(onlyA[0].length, onlyB[0].length) >= 4 && lev(onlyA[0], onlyB[0]) <= 1;
+  if (onlyA.length !== 1 || onlyB.length !== 1) return false;
+  // Palabras que se escriben casi igual pero son ejercicios opuestos (abductores ≠ aductores)
+  if (OPUESTOS.some(([x, y]) => (onlyA[0].startsWith(x) && onlyB[0].startsWith(y)) || (onlyA[0].startsWith(y) && onlyB[0].startsWith(x)))) return false;
+  return Math.min(onlyA[0].length, onlyB[0].length) >= 4 && lev(onlyA[0], onlyB[0]) <= 1;
 }
 
 // Grupos de posibles repetidos entre los ítems de la biblioteca ([{id, name, notDup?}]). notDup = ids que el coach dijo que NO son el mismo.

@@ -9,14 +9,14 @@ import { sameEx } from "./exnames.js";
 // { name: nombre del ejercicio, file: "videos/xxx.mp4", poster: "videos/xxx.jpg", secs: duración, also?: [otros nombres] }
 export const EX_VIDEOS = [
   { name: "Jalón a Pecho Agarre Amplio", file: "videos/jalon-pecho-agarre-amplio.mp4", poster: "videos/jalon-pecho-agarre-amplio.jpg", secs: 11, also: ["Jalón al pecho", "Jalón a pecho", "Jalón al pecho agarre abierto", "Lat pulldown"] },
-  { name: "Leg Extension", file: "videos/leg-extension.mp4", poster: "videos/leg-extension.jpg", secs: 15, also: ["Extensión de cuádriceps", "Extensión de rodilla", "Extensión de piernas", "Leg Extension en máquina"] },
+  { name: "Leg Extension", file: "videos/leg-extension.mp4", poster: "videos/leg-extension.jpg", secs: 15, also: ["Leg Extension Bilateral", "Leg Extesion Bilateral", "Extensión de cuádriceps", "Extensión de rodilla", "Extensión de piernas", "Leg Extension en máquina"] },
   { name: "Abductores", file: "videos/abductores.mp4", poster: "videos/abductores.jpg", secs: 16, also: ["Abductores en máquina", "Abducción de cadera", "Abductor", "Abducción de cadera en máquina"] },
   { name: "Hip Thrust en Máquina", file: "videos/hip-thrust-maquina.mp4", poster: "videos/hip-thrust-maquina.jpg", secs: 13, also: ["Hip Thrust Máquina", "Hip Thrust", "Empuje de cadera en máquina"] },
-  { name: "Leg Curl Sentado", file: "videos/leg-curl-sentado.mp4", poster: "videos/leg-curl-sentado.jpg", secs: 25, also: ["Curl femoral sentado", "Curl de isquios sentado", "Leg Curl Sentado en máquina"] },
+  { name: "Leg Curl Sentado", file: "videos/leg-curl-sentado.mp4", poster: "videos/leg-curl-sentado.jpg", secs: 9, also: ["Curl femoral sentado", "Curl de isquios sentado", "Leg Curl Sentado en máquina"] },
   { name: "Remo Unilateral en Polea Arrodillado", file: "videos/remo-unilateral-polea-arrodillado.mp4", poster: "videos/remo-unilateral-polea-arrodillado.jpg", secs: 18, also: ["Remo unilateral arrodillado en polea", "Remo Uni Polea Arrodillado", "Jalón Unilateral Arrodillado en Polea", "Jalón unilateral en polea", "Remo Foco Dorsal Uni PL", "Remo foco dorsal unilateral polea"] },
   { name: "Extensión Katana en Polea", file: "videos/extension-katana-polea.mp4", poster: "videos/extension-katana-polea.jpg", secs: 19, also: ["Extensión Katana Unilateral en Polea", "Extensión Katana Uni Polea", "Extensión de tríceps katana en polea", "Katana en polea"] },
   { name: "Extensión de Tríceps Unilateral en Polea", file: "videos/extension-triceps-unilateral-polea.mp4", poster: "videos/extension-triceps-unilateral-polea.jpg", secs: 16, also: ["Extensión de Tríceps Uni Polea", "Extensión de tríceps unilateral polea", "Pushdown unilateral en polea", "Extensión de tríceps en polea a una mano"] },
-  { name: "Pantorrilla Sentado", file: "videos/pantorrilla-sentado.mp4", poster: "videos/pantorrilla-sentado.jpg", secs: 9, also: ["Pantorrilla sentado en máquina", "Pantorrillas sentado", "Seated Calf Raises", "Gemelos sentado"] },
+  { name: "Pantorrilla en Prensa Horizontal", file: "videos/pantorrilla-prensa-horizontal.mp4", poster: "videos/pantorrilla-prensa-horizontal.jpg", secs: 25, also: ["Pantorrilla Prensa Horizontal", "Pantorrilla en Prensa", "Calf press en prensa horizontal"] },
   { name: "Remo T con Apoyo de Pecho", file: "videos/remo-t-apoyo-pecho.mp4", poster: "videos/remo-t-apoyo-pecho.jpg", secs: 15, also: ["Remo T apoyo pecho", "Remo T Espalda Completa", "Remo T con apoyo", "Remo en T con apoyo de pecho", "T-Bar Row"] },
 ];
 

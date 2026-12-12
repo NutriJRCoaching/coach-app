@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1163,3 +1163,10 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Nuevo: **Extensión de Tríceps Unilateral en Polea** (`videos/extension-triceps-unilateral-polea.mp4`, también calza "Extensión de Tríceps Uni Polea").
 - 10 videos = **3,2 MB en total** (70–490 KB c/u, 9–25 s). Antes de recortar: 6 MB.
 - Rutina Posterior de Martín: con video 6 de 8; faltan Peso Muerto Piernas Rígidas con Mancuernas y Pantorrilla en Prensa Horizontal.
+
+## v1.103.4 (12-dic) — Pantorrilla/Leg Curl estaban cruzados + tips de la rutina Posterior de Martín
+- Joaquín avisó que un video era de Pantorrilla en Prensa Horizontal. Revisando de cerca: el original VID_20261104 (pies apoyados en una plataforma vertical, piernas estiradas, reps lentas de ~7 s = tempo 3-3-0-1) es **Pantorrilla en Prensa Horizontal** (`videos/pantorrilla-prensa-horizontal.mp4`, 25 s), y VID_20261201 (sentado en la máquina "Piernas 04", almohadilla sobre los muslos, inclinado hacia adelante) es **Leg Curl Sentado** (`videos/leg-curl-sentado.mp4`, 9 s). Estaban al revés.
+- `sameEx` ya NO junta "Abductores" con "Aductores" (lista `OPUESTOS` en exnames.js); antes el video de abductores calzaba con "Aductores en Máquina" y "Posibles repetidos" los podía juntar.
+- Leg Extension también calza con "Leg Extension Bilateral" (nombre en las rutinas de Martín).
+- **Tips escritos en Firestore desde el navegador de Joaquín** (sesión de coach, `db.set`), solo donde estaban vacíos en la rutina Posterior de Martín (`clients/mx9q6vd0rdya/routines/mxdwrzdjf73j`): Jalón a Pecho Agarre Amplio (copiado de la biblioteca), Extensión de Tríceps Unilateral en Polea (copiado de "Extensión de Tríceps Unilateral Polea" de la biblioteca), y nuevos para Remo Unilateral en Polea Arrodillado (también en la biblioteca, `mwpss8de5web`), Extensión Katana en Polea y Peso Muerto Piernas Rígidas con Mancuernas (adaptado de sus tips de RDL). Los tips que ya existían no se tocaron. Los comentarios/tips no cuentan como modificación para el cliente.
+- Pendiente de Joaquín (diferencias entre tips y video): Leg Curl Sentado dice "mantente erguido" y "pausa arriba" (copiado del Leg Extension), pero en el video se inclina hacia adelante; Jalón dice "evita estirarte completamente en la excéntrica" y en el video estira completo arriba.
