@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1151,3 +1151,8 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Los tips que se muestran son los que ya tiene cada ejercicio en la app (biblioteca/rutina), debajo del video. No se encontró en Drive un Excel con tips por ejercicio.
 - Si un ejercicio de un cliente tiene un nombre que no calza: en la rutina (panel) el campo "Link del video" ahora ofrece la lista de videos de la app (`datalist#appvids`, valor `videos/xxx.mp4`), y muestra "🎥 Ya tiene tu video de la app" cuando el nombre ya calza.
 - No se pudo revisar la rutina de Martín en Firestore desde aquí (sin acceso): verificar en "Ver como cliente" que cada ejercicio de su día 1 muestre el video; si alguno no, elegirlo en "Link del video" o agregar su nombre a `also`.
+
+## v1.103.2 (11-dic) — Correcciones de Joaquín con la rutina "Posterior" de Martín a la vista
+- Rutina Posterior de Martín (según su pantallazo): 1. Extensión de Tríceps Unilateral en Polea · 2. Remo Unilateral en Polea Arrodillado · 3. Extensión Katana en Polea · 4. Leg Curl Sentado · 5. Jalón a Pecho Agarre Amplio · 6. Peso Muerto Piernas Rígidas con Mancuernas · 7. Pantorrilla en Prensa Horizontal · 8. Hip Thrust en Máquina.
+- El video de tríceps era **Extensión Katana (unilateral) en Polea**, no "Extensión de Tríceps Uni Polea": renombrado (`videos/extension-katana-polea.mp4`). El arrodillado unilateral quedó como **Remo Unilateral en Polea Arrodillado** (su nombre), con los de jalón como `also`. Se quitó el alias genérico "Pantorrilla" del de pantorrilla sentado (Martín hace Pantorrilla en Prensa Horizontal: otro ejercicio).
+- Con video en la rutina de Martín: Remo Unilateral Arrodillado, Katana, Leg Curl Sentado, Jalón a Pecho, Hip Thrust en Máquina. **Faltan**: Extensión de Tríceps Unilateral en Polea (Joaquín lo busca), Peso Muerto Piernas Rígidas con Mancuernas (no tiene) y Pantorrilla en Prensa Horizontal (no mandado).
