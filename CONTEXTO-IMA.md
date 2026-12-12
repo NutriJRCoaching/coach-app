@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1144,3 +1144,10 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - **Dónde se ve**: sesión → "Tips de ejecución" (video arriba y los tips que ya tiene el ejercicio debajo), "Ver rutina" (desplegable "Tips de ejecución · 🎥 Video") y reemplazos SOS. Respeta `has("train_videos")` (solo nutrición no los ve). Biblioteca del panel: "✓ 🎥" y el conteo "con video" incluyen los videos de la app.
 - **sw.js**: las rutas `/videos/` van directo a la red (sin caché del service worker: las respuestas parciales 206 no se pueden guardar y no llenan el celular). `js/exvideos.js` está en SHELL.
 - Para agregar más videos: comprimir, agregar la línea en `EX_VIDEOS` con el nombre tal como está en la biblioteca, subir versión.
+
+## v1.103.1 (11-dic) — Primeros 9 videos de ejecución (rutina de Martín Contreras)
+- Joaquín mandó 9 videos (1080×1920, ~720 MB en total) → comprimidos a **6 MB en total** (200 KB–1 MB cada uno, 22–47 s), **sin audio** (`SIN_AUDIO=1`: grabados desde el suelo, solo se oía el gimnasio), con portadas de ~20 KB.
+- Identificados mirando cada video (no venían con nombre): Jalón a Pecho Agarre Amplio · Leg Extension · Abductores · Hip Thrust en Máquina · Leg Curl Sentado · Jalón Unilateral Arrodillado en Polea · Extensión de Tríceps Uni Polea (sobre la cabeza) · Pantorrilla Sentado · Remo T con Apoyo de Pecho. Cada uno con `also` = nombres que usa Joaquín en sus rutinas/plantillas (ej. "Remo T Espalda Completa", "Remo Foco Dorsal Uni PL", "Pantorrilla", "Curl femoral sentado"). NO se enlazan "Hip Thrust BB" (barra), "Remo T Trapecio y DP" ni "Extensión de Tríceps DB" (otros ejercicios).
+- Los tips que se muestran son los que ya tiene cada ejercicio en la app (biblioteca/rutina), debajo del video. No se encontró en Drive un Excel con tips por ejercicio.
+- Si un ejercicio de un cliente tiene un nombre que no calza: en la rutina (panel) el campo "Link del video" ahora ofrece la lista de videos de la app (`datalist#appvids`, valor `videos/xxx.mp4`), y muestra "🎥 Ya tiene tu video de la app" cuando el nombre ya calza.
+- No se pudo revisar la rutina de Martín en Firestore desde aquí (sin acceso): verificar en "Ver como cliente" que cada ejercicio de su día 1 muestre el video; si alguno no, elegirlo en "Link del video" o agregar su nombre a `also`.
