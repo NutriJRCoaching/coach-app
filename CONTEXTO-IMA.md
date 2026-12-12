@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 11-dic-2026, versión **1.103.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.103.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1171,3 +1171,9 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - **Tips escritos en Firestore desde el navegador de Joaquín** (sesión de coach, `db.set`), solo donde estaban vacíos en la rutina Posterior de Martín (`clients/mx9q6vd0rdya/routines/mxdwrzdjf73j`): Jalón a Pecho Agarre Amplio (copiado de la biblioteca), Extensión de Tríceps Unilateral en Polea (copiado de "Extensión de Tríceps Unilateral Polea" de la biblioteca), y nuevos para Remo Unilateral en Polea Arrodillado (también en la biblioteca, `mwpss8de5web`), Extensión Katana en Polea y Peso Muerto Piernas Rígidas con Mancuernas (adaptado de sus tips de RDL). Los tips que ya existían no se tocaron. Los comentarios/tips no cuentan como modificación para el cliente.
 - Pendiente de Joaquín (diferencias entre tips y video): Leg Curl Sentado dice "mantente erguido" y "pausa arriba" (copiado del Leg Extension), pero en el video se inclina hacia adelante; Jalón dice "evita estirarte completamente en la excéntrica" y en el video estira completo arriba.
 - (12-dic, criterio de Joaquín) Tips corregidos en la biblioteca y en las rutinas de Martín (Posterior y Fullbody): Leg Curl Sentado "mantén el torso neutro" (en vez de "mantente erguido"); Jalón a Pecho Agarre Amplio "en la excéntrica estira completo arriba sin que se eleven los hombros" (en vez de "evita estirarte completamente"). Las rutinas de otros clientes conservan su copia anterior de esos tips (no se tocaron).
+
+## v1.103.5 (12-dic) — Sesión vacía que quedaba "en curso" para siempre (Joaquín: "dice que sigue en curso pero llené hasta el cuestionario")
+- En su semana 4 aparecía "Sesión en curso · desde el vie 11 dic · Posterior B (PG)" y a la vez Posterior B HECHO: eran DOS documentos de sesión, el terminado (con encuesta) y uno vacío (probablemente "Empezar" registrado dos veces). `autoClose` (v1.72) solo cierra sesiones con series anotadas, así que la vacía nunca se cerraba.
+- `autoClose` ahora además BORRA una sesión "curso" sin nada anotado (ni series, ni encuesta, ni comentario) con más de 4 h abierta si hay otra sesión terminada de la misma rutina dentro de ±12 h, o si ya lleva más de 12 h abierta. La quita también del arreglo para que no se dibuje en ese render.
+- `startRoutine` con candado (`starting`): un doble toque ya no crea dos sesiones.
+- Sin probar en demo (cambio chico). No se pudo ver Firestore desde aquí para confirmar que la de Joaquín estaba vacía: si al abrir Entreno no desaparece, es porque tiene algo anotado → usar "Continuar" y terminarla, o "Descartar".

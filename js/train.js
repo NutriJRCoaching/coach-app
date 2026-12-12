@@ -37,8 +37,17 @@ export async function autoClose(sessions) {
     x.status = "fin"; x.endedAt = (x.startedAt || 0) + 90 * 60e3; x.autoClosed = true; n++;
     await db.set(`clients/${S.cid}/sessions/${x.id}`, { status: "fin", endedAt: x.endedAt, autoClosed: true });
   }
+  // v1.103.5 (Joaquín: "dice que sigue en curso pero llené hasta el cuestionario"): una sesión SIN nada anotado (ni series ni encuesta)
+  // que quedó abierta es un duplicado (Empezar dos veces) o una que nunca se usó: se borra sola si ya hay otra terminada de la misma
+  // rutina dentro de 12 h, o si lleva más de 12 h abierta. No tiene datos, así que no se pierde nada.
+  const empty = (x) => !(x.exercises || []).some((e) => (e.sets || []).some((t) => t.done || t.w !== "" || t.r !== "")) && !Object.keys(x.survey || {}).length && !x.comment;
+  let gone = 0;
+  for (const x of [...sessions]) if (x.status === "curso" && empty(x) && Date.now() - (x.startedAt || 0) > 4 * 3600e3) {
+    const twin = sessions.some((y) => y !== x && y.status === "fin" && y.routineId === x.routineId && Math.abs((y.startedAt || 0) - (x.startedAt || 0)) < 12 * 3600e3);
+    if (twin || Date.now() - (x.startedAt || 0) > 12 * 3600e3) { await db.del(`clients/${S.cid}/sessions/${x.id}`); sessions.splice(sessions.indexOf(x), 1); gone++; }
+  }
   if (n) toast(`Cerré ${n === 1 ? "tu entrenamiento que quedó abierto" : n + " entrenamientos que quedaron abiertos"}: tus series quedaron guardadas`, 4500);
-  return n > 0;
+  return n + gone > 0;
 }
 export async function trainView() {
   const [routines0, sessions] = await Promise.all([getRoutines(S.cid), getSessions(S.cid)]), routines = routinesInOrder(S.client, routines0);
@@ -116,7 +125,13 @@ act("viewRoutine", async (el) => {
   }).join("") || `<p class="muted">Esta rutina aún no tiene ejercicios.</p>`}
   <button class="btn primary big" data-a="startRoutine" data-r="${r.id}">Empezar esta rutina</button>`);
 });
+// v1.103.5: un doble toque en "Empezar" creaba dos sesiones (una quedaba "en curso" para siempre)
+let starting = false;
 act("startRoutine", async (el) => {
+  if (starting) return; starting = true;
+  try { await startRoutine(el); } finally { starting = false; }
+});
+async function startRoutine(el) {
   closeSheet();
   const sessions = await getSessions(S.cid);
   const cur = sessions.find((s) => s.status === "curso");
@@ -129,7 +144,7 @@ act("startRoutine", async (el) => {
   else if (where.home) s.gym = where.home;
   await db.set(`${P()}/sessions/${s.id}`, s);
   S.session = s; S.exIdx = 0; go("sesion/" + s.id);
-});
+}
 
 // v1.78.0 (Joaquín): queda registro de cada gimnasio donde entrena (nombre y sede). Al volver a uno, la "última vez" muestra
 // los pesos que hizo AHÍ (ver lastEx en data.js). El de siempre puede tener nombre (settings/gyms.home).
