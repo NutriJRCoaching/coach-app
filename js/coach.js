@@ -10,7 +10,7 @@ import { keyPhrases } from "./transcribe.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
 import { nkEx, sameEx, dupGroups } from "./exnames.js";
-import { ownVideo } from "./exvideos.js";
+import { ownVideo, EX_VIDEOS } from "./exvideos.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
 import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
@@ -817,7 +817,7 @@ function routineEditor(r, lib) {
     <button class="icon-btn" data-a="exMove" data-k="${k}" data-n="-1" title="Subir">↑</button><button class="icon-btn" data-a="exMove" data-k="${k}" data-n="1" title="Bajar">↓</button><button class="icon-btn" data-a="exDel" data-k="${k}" title="Quitar">✕</button></div>
     <div class="exgrid"><div><label>Descanso sugerido (s)<input type="number" value="${e.rest || ""}" data-a-change="exF" data-k="${k}" data-f="rest" placeholder="180"></label>
       <div class="small muted">Tempo (segundos)</div><div class="tempo">${T.map((l, i) => `<label>${l}<input type="number" min="0" value="${esc(tp[i] ?? "")}" data-a-change="tempoF" data-k="${k}" data-i="${i}" placeholder="–"></label>`).join("")}</div></div></div>
-    <label>Link del video (YouTube, Drive, Instagram…)<input value="${esc(e.video || "")}" data-a-change="exF" data-k="${k}" data-f="video"></label>
+    <label>Link del video (YouTube, Drive… o uno de tus videos de la app)<input list="appvids" value="${esc(e.video || "")}" data-a-change="exF" data-k="${k}" data-f="video">${ownVideo(e.name) ? `<small class="muted">🎥 Ya tiene tu video de la app: ${esc(ownVideo(e.name).name)}</small>` : ""}</label><datalist id="appvids">${EX_VIDEOS.map((v) => `<option value="${v.file}">${esc(v.name)}</option>`).join("")}</datalist>
     <label>Tips de ejecución (uno por línea; el cliente los ve como punteo)<textarea rows="3" data-a-change="exF" data-k="${k}" data-f="notes">${esc(String(e.notes || "").split(/\s*(?:\n|•)\s*/).filter(Boolean).join("\n"))}</textarea></label>
     <details ${e.alts?.length ? "open" : ""}><summary class="small"><b>Reemplazos de emergencia (${(e.alts || []).length})</b> · si la máquina está ocupada</summary>
       ${(e.alts || []).map((x, j) => `<div class="alt"><div class="row gap"><input class="grow" list="exlib" value="${esc(x.name)}" data-a-change="altF" data-k="${k}" data-j="${j}" data-f="name" placeholder="Ejercicio de reemplazo"><input class="grow" value="${esc(x.video || "")}" data-a-change="altF" data-k="${k}" data-j="${j}" data-f="video" placeholder="Link del video"><button class="icon-btn" data-a="altDel" data-k="${k}" data-j="${j}">✕</button></div>

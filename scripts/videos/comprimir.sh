@@ -9,9 +9,12 @@ dir="$(cd "$(dirname "$0")/../.." && pwd)/videos"; mkdir -p "$dir"
 trim=(); [ -n "$ss" ] && trim+=(-ss "$ss"); [ -n "$to" ] && trim+=(-to "$to")
 # ¿Tiene voz? (volumen medio sobre -45 dB) → AAC mono 64 kbps; si no, sin pista de audio
 aud=(-an)
+# Sin audio si se pide (SIN_AUDIO=1): en los videos de ejecución grabados desde el suelo solo se oye la música del gimnasio
+if [ -z "${SIN_AUDIO:-}" ]; then
 if ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$in" | grep -q .; then
   mv=$(ffmpeg -hide_banner -nostats "${trim[@]}" -i "$in" -vn -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: \(-\?[0-9.]*\) dB/\1/p' | head -1)
   awk -v m="${mv:--99}" 'BEGIN{exit !(m > -45)}' && aud=(-c:a aac -b:a 64k -ac 1)
+  fi
 fi
 ffmpeg -hide_banner -loglevel error -y "${trim[@]}" -i "$in" \
   -vf "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)',fps=30,format=yuv420p" \

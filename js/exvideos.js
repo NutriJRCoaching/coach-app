@@ -7,7 +7,17 @@
 import { sameEx } from "./exnames.js";
 
 // { name: nombre del ejercicio, file: "videos/xxx.mp4", poster: "videos/xxx.jpg", secs: duración, also?: [otros nombres] }
-export const EX_VIDEOS = [];
+export const EX_VIDEOS = [
+  { name: "Jalón a Pecho Agarre Amplio", file: "videos/jalon-pecho-agarre-amplio.mp4", poster: "videos/jalon-pecho-agarre-amplio.jpg", secs: 29, also: ["Jalón al pecho", "Jalón a pecho", "Jalón al pecho agarre abierto", "Lat pulldown"] },
+  { name: "Leg Extension", file: "videos/leg-extension.mp4", poster: "videos/leg-extension.jpg", secs: 36, also: ["Extensión de cuádriceps", "Extensión de rodilla", "Extensión de piernas", "Leg Extension en máquina"] },
+  { name: "Abductores", file: "videos/abductores.mp4", poster: "videos/abductores.jpg", secs: 33, also: ["Abductores en máquina", "Abducción de cadera", "Abductor", "Abducción de cadera en máquina"] },
+  { name: "Hip Thrust en Máquina", file: "videos/hip-thrust-maquina.mp4", poster: "videos/hip-thrust-maquina.jpg", secs: 28, also: ["Hip Thrust Máquina", "Hip Thrust", "Empuje de cadera en máquina"] },
+  { name: "Leg Curl Sentado", file: "videos/leg-curl-sentado.mp4", poster: "videos/leg-curl-sentado.jpg", secs: 29, also: ["Curl femoral sentado", "Curl de isquios sentado", "Leg Curl Sentado en máquina"] },
+  { name: "Jalón Unilateral Arrodillado en Polea", file: "videos/jalon-unilateral-arrodillado-polea.mp4", poster: "videos/jalon-unilateral-arrodillado-polea.jpg", secs: 34, also: ["Jalón unilateral en polea", "Jalón Uni Polea", "Jalón unilateral arrodillado", "Remo Foco Dorsal Uni PL", "Remo foco dorsal unilateral polea"] },
+  { name: "Extensión de Tríceps Uni Polea", file: "videos/extension-triceps-uni-polea.mp4", poster: "videos/extension-triceps-uni-polea.jpg", secs: 47, also: ["Extensión de tríceps unilateral en polea", "Extensión de tríceps sobre la cabeza unilateral en polea", "Extensión de tríceps overhead unilateral polea"] },
+  { name: "Pantorrilla Sentado", file: "videos/pantorrilla-sentado.mp4", poster: "videos/pantorrilla-sentado.jpg", secs: 22, also: ["Pantorrilla sentado en máquina", "Pantorrillas sentado", "Seated Calf Raises", "Gemelos sentado", "Pantorrilla"] },
+  { name: "Remo T con Apoyo de Pecho", file: "videos/remo-t-apoyo-pecho.mp4", poster: "videos/remo-t-apoyo-pecho.jpg", secs: 30, also: ["Remo T apoyo pecho", "Remo T Espalda Completa", "Remo T con apoyo", "Remo en T con apoyo de pecho", "T-Bar Row"] },
+];
 
 const isFile = (u) => /\.(mp4|webm|m4v|mov)(\?|#|$)/i.test(u || "") || /^blob:|firebasestorage/i.test(u || "");
 
