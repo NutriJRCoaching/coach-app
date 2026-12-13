@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1197,3 +1197,4 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Tips escritos donde estaban vacíos en la rutina Anterior de Martín (`routines/mxdwpl4kd0h2`): Curl de Bíceps (de "Curl de Bíceps Bilateral Sentado" + respaldo inclinado, como en el video), Press Militar con Mancuernas (sus tips de press militar en máquina: plano frontal, codo bajo la muñeca, recorrido completo hasta la altura de los hombros, sin bloquear — pedido explícito de Joaquín), Curl Martillo (de "Curl Martillo con Mancuernas", sentado), Prensa 45° (copiado de "Prensa Foco Cuádriceps") y Crunch en Polea (copiado de "Crunch Abdominal Polea").
 - Ojo: en la biblioteca "Curl Martillo Bilateral Sentado" tiene los tips de un press de pecho (copiados por error); no se tocó.
 - (1.104.3, 12-dic) Joaquín confirmó que VID_20261023 SÍ era **Abductores en Máquina** (máquina con las piernas elevadas, por eso lo confundí con un Leg Extension): vuelve `videos/abductores.mp4` (6–21,5 s). Biblioteca: "Curl Martillo Bilateral Sentado" ahora tiene tips de curl martillo (antes tenía los de un press de pecho).
+- (1.104.4, 12-dic) Video **Prensa 45° Bilateral Foco Cuádriceps** (VID_20261103, 3,5–19,5 s; también calza "Prensa Foco Cuádriceps", no la HS ni la unilateral de glúteo). Rutina Anterior de Martín: 7 de 8 con video (falta Press Militar con Mancuernas, sin video). VID_20261203_181055935 era el mismo archivo que el curl de bíceps inclinado (1000230967), no se usó dos veces.
