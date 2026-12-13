@@ -242,6 +242,9 @@ function paint(html) {
     childrenOnly: true,
     getNodeKey: (n) => (n.nodeType === 1 ? n.id || n.dataset?.mid || undefined : undefined),
     onBeforeElUpdated: (from, to) => {
+      // v1.105.3: un desplegable (<details>) queda como lo dejaste: abierto o cerrado. Desde v1.105 el panel se redibuja solo (pendientes
+      // en vivo) y eso cerraba "Preparación" y otros desplegables a los segundos de abrirlos.
+      if (from.tagName === "DETAILS" && from.open !== to.hasAttribute("open")) { if (from.open) to.setAttribute("open", ""); else to.removeAttribute("open"); }
       if (from.isEqualNode(to)) return false;
       if ((from.tagName === "AUDIO" || from.tagName === "VIDEO") && !from.paused && from.getAttribute("src") === to.getAttribute("src")) return false;
       // El campo donde se escribe no se toca… salvo que ahora sea otro campo (otra rutina u otro dato): ahí se actualiza (v1.68)
