@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1198,3 +1198,4 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Ojo: en la biblioteca "Curl Martillo Bilateral Sentado" tiene los tips de un press de pecho (copiados por error); no se tocó.
 - (1.104.3, 12-dic) Joaquín confirmó que VID_20261023 SÍ era **Abductores en Máquina** (máquina con las piernas elevadas, por eso lo confundí con un Leg Extension): vuelve `videos/abductores.mp4` (6–21,5 s). Biblioteca: "Curl Martillo Bilateral Sentado" ahora tiene tips de curl martillo (antes tenía los de un press de pecho).
 - (1.104.4, 12-dic) Video **Prensa 45° Bilateral Foco Cuádriceps** (VID_20261103, 3,5–19,5 s; también calza "Prensa Foco Cuádriceps", no la HS ni la unilateral de glúteo). Rutina Anterior de Martín: 7 de 8 con video (falta Press Militar con Mancuernas, sin video). VID_20261203_181055935 era el mismo archivo que el curl de bíceps inclinado (1000230967), no se usó dos veces.
+- (1.104.5, 12-dic) Curl de bíceps y curl martillo estaban al revés: VID_20261110 (sentado, respaldo más vertical) es **Curl de Bíceps** → `videos/curl-biceps-sentado.mp4`; 1000230967 (banco inclinado, agarre neutro) es **Curl Martillo** → `videos/curl-martillo-inclinado.mp4` (nombres nuevos para no chocar con el caché). Tips de Martín (Anterior) y de la biblioteca ("Curl Martillo Bilateral Sentado") ajustados a eso. Crunch en Polea (Martín + biblioteca `mwpss8dem363`): "deja que el cuello acompañe el movimiento pasando de extendido a neutro a flexionado" en vez de "mantén el cuello neutro".
