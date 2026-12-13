@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1228,3 +1228,7 @@ Pedido de Joaquín: los pendientes del panel se demoraban (a veces había que re
 - Textos: inicio "Tu coach te envió tu retroalimentación para la semana N+1"; Progreso "Tu retroalimentación para la semana N+1".
 - Foco: `liveGoals(c)` con el nuevo campo `client.goalsWeek` (= semana del check-in, se guarda al publicar la retro en `fbSave`; si falta usa `feedback.week`). Se ve solo en la semana N+1 ("Tu foco de esta semana") o, si se publicó antes, como "Tu foco para la semana N+1". Terminada esa semana se oculta hasta que publique el nuevo, aunque sea igual. El aviso "Nuevo" del foco cambia también si se republica el mismo foco para otra semana.
 - El check-in del cliente sigue preguntando por `weeklyGoals` (las metas de la semana que está reportando).
+
+## v1.105.3 (13-dic) — Los desplegables ya no se cierran solos
+- Joaquín: "Preparación" (y cualquier `<details>`) se cerraba a los segundos de abrirlo. Causa: desde v1.105 el panel se redibuja solo (pendientes en vivo, cada minuto y al cambiar algo) y morphdom copiaba el HTML nuevo, que no trae `open`.
+- Arreglo en `paint()` (app.js): un `<details>` conserva el estado abierto/cerrado que tiene en pantalla al redibujar.
