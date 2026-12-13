@@ -1558,7 +1558,7 @@ async function fbBlock(c, w) {
     ${driveReady() ? `<button class="btn primary block" data-a="recUpload">Subir a mi Drive y poner el link</button>` : `<p class="small"><span class="badge y">Falta conectar Google Drive</span> Mientras, descárgalo y súbelo tú (o pídeme que te guíe para conectarlo).</p>`}
     <button class="btn block" data-a="recDownload">Descargar video</button><button class="btn ghost block" data-a="recDiscard">Descartar</button><div id="upP" class="small muted"></div></div></div>
     <details class="small"><summary class="muted">Transcripción automática (de Chrome; se usa para los subtítulos y puede tener errores)</summary><textarea id="fbTr" rows="5">${esc(L.transcript || "")}</textarea></details>` : ""}</div>`;
-  return `${rec}<div class="card coach-only"><div class="card-t">Publicar tu retro · Semana ${w.n}</div><p class="muted small">Le aparece en el inicio como “Tu coach respondió tu check-in” durante 9 días.</p>
+  return `${rec}<div class="card coach-only"><div class="card-t">Publicar tu retro · Semana ${w.n}</div><p class="muted small">Le aparece en el inicio como “Tu coach te envió tu retroalimentación para la semana ${w.n + 1}” hasta que termine esa semana, junto con su foco.</p>
   <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(fb.videoUrl || L?.link || "")}"></label>
   <label>Resumen del video (opcional, uno por línea · el cliente lo ve debajo del video)<textarea id="fbP" rows="5">${esc((fb.points || []).join("\n"))}</textarea></label>
   <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(chaptersTxt(fb, L))}</textarea></label>
@@ -1708,7 +1708,7 @@ act("fbSave", async (el) => {
   if (L && !fb.videoUrl && !(await confirmBox("Ojo: grabaste un video pero todavía NO lo subes a Drive, así que tu cliente no lo vería. Toca Cancelar y usa \"Subir a mi Drive\" primero. ¿O publicar igual sin video? (la grabación queda guardada)", "Publicar sin video"))) return;
   await db.set(`clients/${CW.cid}/feedbacks/${fb.week}`, { ...fb, answered: true });
   resetAlerts();
-  await db.set("clients/" + CW.cid, { feedback: fb, weeklyGoals: $("#fbG").value.split("\n").map((x) => x.trim()).filter(Boolean) });
+  await db.set("clients/" + CW.cid, { feedback: fb, goalsWeek: fb.week, weeklyGoals: $("#fbG").value.split("\n").map((x) => x.trim()).filter(Boolean) });
   if (L && fb.videoUrl) recPut(null); // ya publicada CON su video: la copia guardada en el navegador ya no hace falta
   toast("Publicado ✓");
 });
@@ -1848,7 +1848,7 @@ act("resetDo", async () => {
   for (const sub of ["days", "sessions", "checkins", "feedbacks", "fbreplies", "photos", "measures", "audios"]) for (const d of await db.list(`clients/${CW.cid}/${sub}`).catch(() => [])) { await db.del(`clients/${CW.cid}/${sub}/${d.id}`); k++; }
   // Rutinas: sin marcas de cambios ni revisiones de semanas antiguas
   for (const r of await getRoutines(CW.cid)) await db.set(`clients/${CW.cid}/routines/${r.id}`, { changes: null, review: null, exercises: (r.exercises || []).map((e) => ({ ...e, changed: false })) });
-  await db.set("clients/" + CW.cid, { startDate: start, appFrom: from && from > start ? from : null, stages: [{ phase, from: 1, to: n }], phase, rutReview: null, feedback: null, weeklyGoals: [], seen: {}, resetAt: Date.now() });
+  await db.set("clients/" + CW.cid, { startDate: start, appFrom: from && from > start ? from : null, stages: [{ phase, from: 1, to: n }], phase, rutReview: null, feedback: null, weeklyGoals: [], goalsWeek: null, seen: {}, resetAt: Date.now() });
   const c2 = await getClient(CW.cid); await stStore(c2, validSt(c2));
   CW = null; RE = null; resetAlerts(); toast(`Listo: ${k} registros borrados. Semana 1 desde el ${fmtDate(start)}${from > start ? `, usa la app desde el ${fmtDate(from)}` : ""} (${phase}).`, 5000); refresh();
 });

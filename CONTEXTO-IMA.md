@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1221,3 +1221,10 @@ Pedido de Joaquín: los pendientes del panel se demoraban (a veces había que re
 ## v1.105.1 (13-dic) — Resumen de cada sesión dentro del Check-in
 - Pedido de Joaquín: en ③ Entrenamiento del Check-in, cada entrenamiento muestra además el resumen de la sesión igual que en Entrenamiento ① Lo que hizo: fecha, duración, Intensidad / Fuerza / Energía / DOMS / General, molestia articular, cambio de orden, "Preparación N %" con su desplegable y las respuestas de antes de entrenar. SIN "Respondido por WhatsApp", audio, "Marcar como otro gimnasio" ni detalle por serie. Se mantiene lo que ya tenía: cuántos ejercicios progresaron / bajaron (con nombres) y los ajustes para la semana siguiente.
 - Código: `sesPills(s, RD)`, `sesReady(c, s, RD)`, `sesMin(s)` y `readyDays(c, list)` en coach.js, compartidos por `sessionsView` y `ciTraining`. CSS `.cipills` y tarjetas `.cits` de mínimo 330 px.
+
+## v1.105.2 (13-dic) — Retro y foco solo durante la semana para la que son
+- Pedido de Joaquín (Felipe en semana 4 seguía viendo "Tu coach respondió tu check-in · Semana 2" con su video y el foco de la semana pasada).
+- Regla: la retro del check-in de la semana N es PARA la semana N+1. `freshFb(c)` (client.js) la muestra solo si la semana actual es N+1 (o N, si se publica antes de que termine la semana) y le agrega `forN`; ya no "9 días desde que se publicó". Terminada esa semana desaparece hasta que el coach publique la siguiente.
+- Textos: inicio "Tu coach te envió tu retroalimentación para la semana N+1"; Progreso "Tu retroalimentación para la semana N+1".
+- Foco: `liveGoals(c)` con el nuevo campo `client.goalsWeek` (= semana del check-in, se guarda al publicar la retro en `fbSave`; si falta usa `feedback.week`). Se ve solo en la semana N+1 ("Tu foco de esta semana") o, si se publicó antes, como "Tu foco para la semana N+1". Terminada esa semana se oculta hasta que publique el nuevo, aunque sea igual. El aviso "Nuevo" del foco cambia también si se republica el mismo foco para otra semana.
+- El check-in del cliente sigue preguntando por `weeklyGoals` (las metas de la semana que está reportando).
