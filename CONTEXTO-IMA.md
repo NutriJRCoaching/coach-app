@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1196,3 +1196,4 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Videos nuevos de la rutina Anterior (recortados a inicio + 3 reps, sin audio): PecFly · Crunch Abdominal en Polea · Curl de Bíceps con Mancuernas Bilateral Sentado (banco inclinado) · Curl Martillo con Mancuernas Bilateral Sentado · Aductores en Máquina · Leg Extension Bilateral. Falta Press Militar con Mancuernas (Joaquín no tiene video) y Prensa 45° Bilateral Foco Cuádriceps (no mandado). 16 videos = 4,8 MB.
 - Tips escritos donde estaban vacíos en la rutina Anterior de Martín (`routines/mxdwpl4kd0h2`): Curl de Bíceps (de "Curl de Bíceps Bilateral Sentado" + respaldo inclinado, como en el video), Press Militar con Mancuernas (sus tips de press militar en máquina: plano frontal, codo bajo la muñeca, recorrido completo hasta la altura de los hombros, sin bloquear — pedido explícito de Joaquín), Curl Martillo (de "Curl Martillo con Mancuernas", sentado), Prensa 45° (copiado de "Prensa Foco Cuádriceps") y Crunch en Polea (copiado de "Crunch Abdominal Polea").
 - Ojo: en la biblioteca "Curl Martillo Bilateral Sentado" tiene los tips de un press de pecho (copiados por error); no se tocó.
+- (1.104.3, 12-dic) Joaquín confirmó que VID_20261023 SÍ era **Abductores en Máquina** (máquina con las piernas elevadas, por eso lo confundí con un Leg Extension): vuelve `videos/abductores.mp4` (6–21,5 s). Biblioteca: "Curl Martillo Bilateral Sentado" ahora tiene tips de curl martillo (antes tenía los de un press de pecho).

@@ -10,6 +10,7 @@ import { sameEx } from "./exnames.js";
 export const EX_VIDEOS = [
   { name: "Jalón a Pecho Agarre Amplio", file: "videos/jalon-pecho-agarre-amplio.mp4", poster: "videos/jalon-pecho-agarre-amplio.jpg", secs: 11, also: ["Jalón al pecho", "Jalón a pecho", "Jalón al pecho agarre abierto", "Lat pulldown"] },
   { name: "Leg Extension Bilateral", file: "videos/leg-extension-bilateral.mp4", poster: "videos/leg-extension-bilateral.jpg", secs: 13, also: ["Leg Extension", "Leg Extesion Bilateral", "Extensión de cuádriceps", "Extensión de rodilla", "Extensión de piernas", "Leg Extension en máquina"] },
+  { name: "Abductores en Máquina", file: "videos/abductores.mp4", poster: "videos/abductores.jpg", secs: 16, also: ["Abductores", "Abducción de cadera", "Abductor", "Abducción de cadera en máquina"] },
   { name: "Aductores en Máquina", file: "videos/aductores.mp4", poster: "videos/aductores.jpg", secs: 15, also: ["Aductores", "Aducción de cadera", "Aducción de cadera en máquina"] },
   { name: "PecFly", file: "videos/pecfly.mp4", poster: "videos/pecfly.jpg", secs: 17, also: ["Pec Fly", "Pec Deck", "Aperturas en máquina", "Aperturas de pecho en máquina"] },
   { name: "Crunch Abdominal en Polea", file: "videos/crunch-abdominal-polea.mp4", poster: "videos/crunch-abdominal-polea.jpg", secs: 17, also: ["Crunch en Polea", "Crunch abdominal polea alta", "Cable Crunch"] },
