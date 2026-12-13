@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1185,3 +1185,8 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
   2. `shift()`: si hay algo atrasado, las rutinas pendientes (ordenadas por `ord`) se reparten primero en hoy y los días que vienen, y las que no alcanzan quedan en los días pasados con `status: "atrasado"` + `queued: true` (en Entreno el badge dice **"Pendiente"**; en la campana del cliente "Entrenamiento pendiente: X" sin fecha). Conteos, adherencia y avisos del coach no cambian (siguen contando atrasados).
 - Probado con node (semana de Joaquín: PB el mié o el vie, AB hecho hoy, semana al día).
 - Decisión de Joaquín (12-dic): la semana nueva parte de cero. Si quiere que un cliente arrastre lo pendiente, lo ajusta él por cliente con la excepción "¿Una semana distinta?" del panel (`weekSched`, esta semana o la próxima). Nada automático.
+
+## v1.104.1 (12-dic) — El orden es un ciclo desde el último entreno hecho (caso Martín Contreras)
+- Martín: calendario mié Fullbody · sáb Posterior · dom Anterior, semana mié–mar, `appFrom` 8-dic. No hizo el Fullbody del mié 9 (recién partía) e hizo Posterior el sáb 12. Con v1.104.0 el Fullbody (primero de la semana) se corría al domingo. Joaquín: "hoy tenía posterior, mañana anterior, el miércoles fullbody".
+- `shift()` ahora ordena las pendientes por distancia CÍCLICA desde el `ord` del último entreno hecho de la semana (por fecha de la sesión; los SOS no cuentan); sin nada hecho, desde el inicio de la semana. Resultado Martín: dom Anterior, y el Fullbody del mié 9 queda "Pendiente" (el mié 16 parte la semana nueva con Fullbody). La semana de Joaquín da lo mismo que antes (hoy Anterior B).
+- Datos leídos desde el navegador de Joaquín (sesión de coach) para diagnosticar; no se escribió nada.

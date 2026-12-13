@@ -202,7 +202,11 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
   const shift = () => {
     const pend = slots.filter((x) => !x.rest && x.status !== "hecho" && x.status !== "libre");
     if (!pend.some((x) => x.date < today)) return;
-    const R = pend.map((x) => ({ rid: x.rid, name: x.name, ord: x.ord })).sort((a, b) => a.ord - b.ord);
+    // El orden es un CICLO que sigue desde el último entreno hecho de la semana (Martín: Posterior el sáb → Anterior el dom →
+    // Fullbody el mié, aunque su semana parta el miércoles). Sin nada hecho, desde el inicio de la semana.
+    const last = slots.filter((x) => x.status === "hecho" && x.session && !x.sos).sort((a, b) => (b.session.date || "").localeCompare(a.session.date || "") || (b.session.startedAt || 0) - (a.session.startedAt || 0))[0];
+    const n = slots.length, base = last ? last.ord : -1, dist = (o) => (o - base + n) % n || n;
+    const R = pend.map((x) => ({ rid: x.rid, name: x.name, ord: x.ord })).sort((a, b) => dist(a.ord) - dist(b.ord));
     const F = pend.filter((x) => x.date >= today), P = pend.filter((x) => x.date < today);
     [...F, ...P].forEach((x, i) => { const o = R[i]; if (x.rid !== o.rid) x.moved = true; Object.assign(x, o); if (x.date < today) x.queued = true; });
   };
