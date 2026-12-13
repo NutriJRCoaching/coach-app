@@ -173,11 +173,11 @@ act("asCoach", () => { const back = S.preview ? `coach/c/${S.preview.cid}/resume
 // Solo clientes reales (no el coach ni la vista previa). Se guarda al abrir y cada vez que vuelve a la app
 // (como máximo una vez cada 3 min). Sin señal queda en cola con la hora real y se sube al volver.
 let openCid = null;
-function markOpen(cid) {
+function markOpen(cid, every = 3 * 60 * 1000) {
   openCid = cid;
   if (S.role !== "client" || S.preview || DEMO) return;
   const k = "openAt:" + cid, last = +(LS.get(k) || 0);
-  if (Date.now() - last < 3 * 60 * 1000) return;
+  if (Date.now() - last < every) return;
   LS.set(k, String(Date.now()));
   const pr = { at: Date.now(), ver: CONFIG.appVersion, ua: /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "Otro" };
   // v1.87.0: primer día que abre la app (se guarda una sola vez; el coach lo usa como su primer día en la app si así lo marcó)
@@ -186,6 +186,13 @@ function markOpen(cid) {
   db.set(`clients/${cid}/settings/presence`, pr);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && openCid && S.role === "client") markOpen(openCid); });
+// v1.105 (Joaquín: "la hora de última vez no se actualiza seguido"): también cuenta como "en la app" cada registro que guarda
+// (como máximo 1 vez por minuto) y tenerla abierta en pantalla (cada 3 min). Antes solo al abrirla o volver a ella.
+db.onWrite = (path) => {
+  if (S.role === "coach") { const id = (path.match(/^clients\/([^/]+)/) || [])[1]; if (id) window.dispatchEvent(new CustomEvent("ima-alerts", { detail: id })); return; } // lo que guardas en el panel actualiza los pendientes de ese cliente
+  if (S.role === "client" && openCid && !S.preview && path.startsWith(`clients/${openCid}/`) && !path.endsWith("/settings/presence")) markOpen(openCid, 60 * 1000);
+};
+setInterval(() => { if (!document.hidden && openCid && S.role === "client") markOpen(openCid); }, 3 * 60 * 1000 + 5000);
 
 // ---------------------------------------------------------- AUTH
 export async function onUser(u) {
@@ -273,7 +280,11 @@ async function render() {
   if (pending) { pending = false; render(); }
 }
 setRefresher(render);
-db.onStale = () => { if (!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select")) render(); };
+// v1.105: si el servidor trajo algo nuevo de un cliente, el panel recalcula al tiro los pendientes de ESE cliente (antes quedaban viejos hasta recargar)
+db.onStale = (keys = []) => {
+  if (S.role === "coach") { const ids = new Set(keys.map((k) => (k.match(/^[dc]:clients\/([^/]+)\//) || [])[1]).filter(Boolean)); for (const id of ids) window.dispatchEvent(new CustomEvent("ima-alerts", { detail: id })); }
+  if (!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select")) render();
+};
 addEventListener("hashchange", () => { if (document.querySelector(".sheet-bg")) closeSheet(); render(); });
 
 // ---------------------------------------------------------- BOOT

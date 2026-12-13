@@ -48,6 +48,7 @@ const local = {
     return out;
   },
   set(path, data, merge = true) {
+    try { this.onWrite?.(path); } catch {}
     const prev = merge ? this.mem.get(path) || {} : {};
     const val = clean({ ...prev, ...data });
     this.mem.set(path, val); this.persist(path, val); this.notify(path);
@@ -103,9 +104,11 @@ const fire = {
   snap: new Map(), lastStale: new Map(), onStale: null, _t: null,
   known(key) { if (this.snap.has(key)) return true; try { return localStorage.getItem("f:" + key) === "1"; } catch { return false; } },
   mark(key, v) { this.snap.set(key, JSON.stringify(v)); try { localStorage.setItem("f:" + key, "1"); } catch {} },
+  // v1.105: pasa las claves que cambiaron (el panel recalcula los pendientes solo de esos clientes)
+  _sk: new Set(),
   stale(key) {
-    const now = Date.now(); if (now - (this.lastStale.get(key) || 0) < 3000) return;
-    this.lastStale.set(key, now); clearTimeout(this._t); this._t = setTimeout(() => this.onStale?.(), 150);
+    const now = Date.now(); this._sk.add(key); if (now - (this.lastStale.get(key) || 0) < 3000) return;
+    this.lastStale.set(key, now); clearTimeout(this._t); this._t = setTimeout(() => { const k = [...this._sk]; this._sk.clear(); this.onStale?.(k); }, 150);
   },
   async read(key, server, cache, map, empty) {
     const t0 = Date.now();
@@ -184,7 +187,7 @@ const fire = {
   set(path, data, merge = true) {
     const { doc, setDoc } = this.m;
     if (this.blocked(path, data, merge)) return Promise.resolve();
-    this.forget(path);
+    this.forget(path); try { this.onWrite?.(path); } catch {}
     setDoc(doc(this.db, path), clean(data), { merge }).catch((e) => { console.error("set", path, e); writeError(path, e); });
     return Promise.resolve();
   },

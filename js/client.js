@@ -1540,13 +1540,15 @@ async function settingsView() {
     ${row("Peso", r.weight.learned && !r.weight.manual ? "A tu hora habitual de pesaje" : "En ayunas", `${tm("weight.at", r.weight.at)}${sw("weight.on", r.weight.on)}`)}
     ${row("Entrenamiento", "Los días que te toca", `${tm("train.at", r.train.at)}${sw("train.on", r.train.on)}`)}
     ${row("Check-in semanal", "Al final de tu semana", `${tm("checkin.at", r.checkin.at)}${sw("checkin.on", r.checkin.on)}`)}
+    ${row("Tu racha 🔥", "En la noche, si aún no anotas nada de hoy y estás por perderla", sw("streak.on", r.streak.on))}
+    ${row("Si te alejas de la app", "Un recordatorio amistoso si pasan 2 días sin entrar", sw("nudge.on", r.nudge.on))}
     <div class="li remrow"><span><b>Avisos con la app cerrada</b><small class="muted">${pushOn() ? "Activados en este celular ✓" : pushReady() ? "Te llegan como notificación aunque no abras la app" : "Tu coach aún está terminando de configurarlos"}</small></span>${pushReady() && !pushOn() ? `<button class="btn tiny primary" data-a="pushOn">Activar</button>` : ""}</div>
     <button class="btn block small mt" data-a="testNotif">🔔 Probar notificación</button>
     <p class="muted small mt">La campana de arriba a la derecha se mueve cuando tienes algo urgente.</p></div>
   </div>
   <div class="card"><div class="card-t">Unidades</div><p class="muted small">Kilogramos, litros y centímetros.</p></div>`;
 }
-const REM_DEF = { on: false, water: { on: true, every: 2, from: "09:00", to: "21:00" }, meals: { on: true, times: { "Comida 1": "09:30", "Comida 2": "13:30", "Comida 3": "17:30", "Comida 4": "21:00" } }, sched: { wake: "07:00", bed: "23:00" }, weight: { on: true, at: "07:20" }, steps: { on: true, checks: true }, train: { on: true, at: "17:00" }, checkin: { on: true, at: "10:00" } };
+const REM_DEF = { on: false, water: { on: true, every: 2, from: "09:00", to: "21:00" }, meals: { on: true, times: { "Comida 1": "09:30", "Comida 2": "13:30", "Comida 3": "17:30", "Comida 4": "21:00" } }, sched: { wake: "07:00", bed: "23:00" }, weight: { on: true, at: "07:20" }, steps: { on: true, checks: true }, train: { on: true, at: "17:00" }, checkin: { on: true, at: "10:00" }, streak: { on: true }, nudge: { on: true } };
 function remCfg() {
   let c = {}; try { c = JSON.parse(LS.get("rem") || "{}"); } catch {}
   const out = JSON.parse(JSON.stringify(REM_DEF));
