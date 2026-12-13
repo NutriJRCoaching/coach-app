@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 12-dic-2026, versión **1.104.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1190,3 +1190,9 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 - Martín: calendario mié Fullbody · sáb Posterior · dom Anterior, semana mié–mar, `appFrom` 8-dic. No hizo el Fullbody del mié 9 (recién partía) e hizo Posterior el sáb 12. Con v1.104.0 el Fullbody (primero de la semana) se corría al domingo. Joaquín: "hoy tenía posterior, mañana anterior, el miércoles fullbody".
 - `shift()` ahora ordena las pendientes por distancia CÍCLICA desde el `ord` del último entreno hecho de la semana (por fecha de la sesión; los SOS no cuentan); sin nada hecho, desde el inicio de la semana. Resultado Martín: dom Anterior, y el Fullbody del mié 9 queda "Pendiente" (el mié 16 parte la semana nueva con Fullbody). La semana de Joaquín da lo mismo que antes (hoy Anterior B).
 - Datos leídos desde el navegador de Joaquín (sesión de coach) para diagnosticar; no se escribió nada.
+
+## v1.104.2 (12-dic) — Rutina Anterior de Martín + corrección Aductores/Leg Extension
+- Error mío corregido: el original VID_20260827 NO era Leg Extension sino **Aductores en Máquina** (`videos/aductores.mp4`), y VID_20261023 (que había llamado "Abductores") era un **Leg Extension** en otro gimnasio. Se borró `abductores.mp4` (ya no hay video de Abductores) y el Leg Extension usa el video nuevo VID_20261201_092219086 (`videos/leg-extension-bilateral.mp4`; nombre nuevo para que el celular no muestre el video viejo desde su caché).
+- Videos nuevos de la rutina Anterior (recortados a inicio + 3 reps, sin audio): PecFly · Crunch Abdominal en Polea · Curl de Bíceps con Mancuernas Bilateral Sentado (banco inclinado) · Curl Martillo con Mancuernas Bilateral Sentado · Aductores en Máquina · Leg Extension Bilateral. Falta Press Militar con Mancuernas (Joaquín no tiene video) y Prensa 45° Bilateral Foco Cuádriceps (no mandado). 16 videos = 4,8 MB.
+- Tips escritos donde estaban vacíos en la rutina Anterior de Martín (`routines/mxdwpl4kd0h2`): Curl de Bíceps (de "Curl de Bíceps Bilateral Sentado" + respaldo inclinado, como en el video), Press Militar con Mancuernas (sus tips de press militar en máquina: plano frontal, codo bajo la muñeca, recorrido completo hasta la altura de los hombros, sin bloquear — pedido explícito de Joaquín), Curl Martillo (de "Curl Martillo con Mancuernas", sentado), Prensa 45° (copiado de "Prensa Foco Cuádriceps") y Crunch en Polea (copiado de "Crunch Abdominal Polea").
+- Ojo: en la biblioteca "Curl Martillo Bilateral Sentado" tiene los tips de un press de pecho (copiados por error); no se tocó.
