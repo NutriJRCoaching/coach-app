@@ -1,6 +1,7 @@
 // v1.80 (pedido de Joaquín, 5-dic): orden real de los ejercicios, preguntas de antes de entrenar y "¿qué tan preparado llegó?" (este último SOLO lo ve el coach).
 // Lo usan la app del cliente (sesión, resumen, calendario) y el panel del coach (Entrenamiento y Check-in).
 import { esc, fmtDate, addDays, sleepHours, sum, dayTotals, pad } from "./util.js";
+import { applyStage } from "./data.js";
 
 // ---------------------------------------------------------------- ORDEN
 // v1.80.1 (Joaquín): el orden real lo indica el cliente al terminar. "¿Pudiste seguir el orden?" Sí → el planificado;
@@ -75,6 +76,9 @@ export function readiness(c, s, day, yday) {
   it.push({ k: "aguaY", l: "Agua del día anterior", v: yday?.water?.length ? `${(wY / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} de ${(wGoal / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} L` : "Sin registro", st: yday?.water?.length ? byPct(pct(wY, wGoal)) : "" });
   const stG = c.steps || 8000;
   it.push({ k: "pasosY", l: "Pasos del día anterior", v: yday?.steps != null ? `${(+yday.steps).toLocaleString("es-CL")} de ${stG.toLocaleString("es-CL")}` : "Sin registro", st: yday?.steps != null ? byPct(pct(+yday.steps, stG)) : "" });
+  // v1.105.4 (Joaquín): carbohidratos del día anterior vs su meta de ese día (la de su etapa). Al punto ≥ 90 %, a medias 75–89 %, lejos < 75 %
+  const ate = Object.values(yday?.meals || {}).some((L) => (L || []).length), choG = s.date ? +applyStage(c, addDays(s.date, -1)).cho || 0 : 0, choY = ate ? Math.round(dayTotals(yday).cho || 0) : null;
+  if (choG) it.push({ k: "choY", l: "Carbohidratos del día anterior", v: choY != null ? `${choY} de ${choG} g (${Math.round((choY / choG) * 100)} %)` : "Sin registro", st: choY == null ? "" : choY / choG >= 0.9 ? "g" : choY / choG >= 0.75 ? "y" : "r" });
   const sl = sleepHours(day?.sleep), slG = +c.sleep || 8;
   it.push({ k: "sueno", l: "Sueño de la noche anterior", v: sl != null ? `${Math.floor(sl)} h ${pad(Math.round((sl % 1) * 60))} min de ${slG} h` : "Sin registro", st: sl == null ? "" : sl >= slG - 0.5 ? "g" : sl >= slG - 1.5 ? "y" : "r" });
   const f = lab(PRE_FOOD, sv.preComida), m = lab(PRE_MEAL, sv.preHora), a = lab(PRE_WATER, sv.preAgua);
@@ -108,6 +112,7 @@ function critHtml(R) {
   const C = [
     ["Agua del día anterior", `<span class="rdot g"></span> 95 % de su meta o más<br><span class="rdot y"></span> 80 a 94 %<br><span class="rdot r"></span> menos de 80 %`],
     ["Pasos del día anterior", `<span class="rdot g"></span> 95 % de su meta o más<br><span class="rdot y"></span> 80 a 94 %<br><span class="rdot r"></span> menos de 80 %`],
+    ["Carbohidratos del día anterior", `<span class="rdot g"></span> 90 % de su meta o más<br><span class="rdot y"></span> 75 a 89 %<br><span class="rdot r"></span> menos de 75 %`],
     ["Sueño de la noche anterior", `<span class="rdot g"></span> hasta 30 min menos que su meta (o más)<br><span class="rdot y"></span> entre 30 min y 1 h 30 min menos<br><span class="rdot r"></span> más de 1 h 30 min menos`],
     ["Comida antes de entrenar", lst(PRE_FOOD)], ["Cuánto antes comió", lst(PRE_MEAL)], ["Agua antes de entrenar", lst(PRE_WATER)],
   ];
@@ -116,7 +121,7 @@ function critHtml(R) {
     <p class="small">Cada punto con dato vale: <span class="rdot g"></span> al punto = 1 · <span class="rdot y"></span> a medias = 0,5 · <span class="rdot r"></span> lejos = 0. El % es el promedio de los puntos <b>que tienen dato</b> (los "sin registro" o "sin responder" no cuentan).</p>
     ${K.length ? `<p class="small"><b>Esta sesión:</b> ${cnt("g")} al punto, ${cnt("y")} a medias, ${cnt("r")} lejos${R.items.length - K.length ? `, ${R.items.length - K.length} sin dato` : ""} → ${pts.toLocaleString("es-CL")} de ${K.length} = <b>${R.score} %</b>. Verde desde 85 %, amarillo 60 a 84 %, rojo bajo 60 %.</p>` : ""}
     <div class="rcl">${C.map(([t, d]) => `<div><b>${t}</b><div class="small">${d}</div></div>`).join("")}</div>
-    <small class="muted">Las metas de agua, pasos y sueño son las que le pusiste al cliente. Lo ideal de las 3 preguntas está en sessinfo.js (PRE_FOOD, PRE_MEAL, PRE_WATER): dime si quieres cambiarlo.</small></details>`;
+    <small class="muted">Las metas de agua, pasos, sueño y carbohidratos (la de su etapa ese día) son las que le pusiste al cliente. Lo ideal de las 3 preguntas está en sessinfo.js (PRE_FOOD, PRE_MEAL, PRE_WATER): dime si quieres cambiarlo.</small></details>`;
 }
 // Respuestas de la encuesta en texto corto (panel)
 export function surveyPills(sv = {}) {

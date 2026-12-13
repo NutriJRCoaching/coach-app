@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1232,3 +1232,7 @@ Pedido de Joaquín: los pendientes del panel se demoraban (a veces había que re
 ## v1.105.3 (13-dic) — Los desplegables ya no se cierran solos
 - Joaquín: "Preparación" (y cualquier `<details>`) se cerraba a los segundos de abrirlo. Causa: desde v1.105 el panel se redibuja solo (pendientes en vivo, cada minuto y al cambiar algo) y morphdom copiaba el HTML nuevo, que no trae `open`.
 - Arreglo en `paint()` (app.js): un `<details>` conserva el estado abierto/cerrado que tiene en pantalla al redibujar.
+
+## v1.105.4 (13-dic) — Preparación: carbohidratos del día anterior
+- Pedido de Joaquín: "¿Qué tan preparado llegó?" (solo coach) suma el punto **Carbohidratos del día anterior**: lo registrado ese día vs su meta de CHO de ese día (`applyStage(c, día anterior).cho`, o sea la de su etapa; en solo entrenamiento, su calculadora). Al punto ≥ 90 %, a medias 75–89 %, lejos < 75 %; sin comidas anotadas = sin dato (no cuenta en el %). Se muestra "220 de 300 g (73 %)".
+- sessinfo.js ahora importa `applyStage` de data.js. Criterio agregado en "¿Cómo se calcula el %?".
