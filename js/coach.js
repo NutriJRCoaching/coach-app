@@ -583,6 +583,15 @@ act("srSave", async (el) => {
 });
 act("srToggle", async (el) => { const p = `clients/${CW.cid}/sretros/${el.dataset.sid}`; if (el.checked) await db.set(p, { skip: true, at: Date.now() }); else await db.del(p); resetAlerts(); refresh(); });
 act("srSkip", async (el) => { await db.set(`clients/${CW.cid}/sretros/${el.dataset.sid}`, { skip: true, at: Date.now() }); resetAlerts(); toast("Marcado como revisado"); refresh(); });
+// v1.105.1: resumen de la sesión (intensidad, fuerza, energía, DOMS, general y preparación con su desplegable). Se usa en
+// Entrenamiento (① Lo que hizo) y también en el Check-in (pedido de Joaquín), ahí sin WhatsApp, audio, otro gimnasio ni detalle por serie.
+function sesPills(s, RD) {
+  const sv = s.survey || {}, oi = orderInfo(s);
+  return `${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${oi?.changed || (!oi && sv.orden === "no") ? `<span class="badge y">🔀 Cambió el orden</span>` : ""}${s.editedAt ? `<span class="badge" title="El cliente editó este entrenamiento después de terminarlo">✏️ Editado ${fmtDate(ymd(new Date(s.editedAt)))}</span>` : ""}${RD.score != null ? `<button class="pill ${RD.score >= 85 ? "g" : RD.score >= 60 ? "y" : "r"} rpill" data-a="readyOpen" data-s="${s.id}" title="Ver criterios">Preparación ${RD.score} % ▾</button>` : ""}`;
+}
+const sesReady = (c, s, RD) => `${surveyPills(s.survey || {}) ? `<div class="row gap small" style="flex-wrap:wrap">${surveyPills(s.survey || {})}</div>` : ""}<details class="rdet" id="rdet-${s.id}"><summary class="small muted">Preparación para la sesión</summary>${readyHtml(RD, { title: c.sex === "F" ? "¿Qué tan preparada llegó?" : "¿Qué tan preparado llegó?" })}</details>`;
+const sesMin = (s) => (s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : "");
+async function readyDays(c, list) { const dk = [...new Set(list.flatMap((s) => [s.date, addDays(s.date, -1)]))]; return Object.fromEntries(await Promise.all(dk.map(async (d) => [d, await db.get(`clients/${c.id}/days/${d}`).catch(() => null)]))); }
 // ---------- Entrenamientos de la semana
 async function sessionsView(c, w) {
   const all = await getSessions(c.id);
@@ -597,7 +606,7 @@ async function sessionsView(c, w) {
   return list.map((s) => {
     const prev = prevFor(all, s), sv = s.survey || {}, rt = routines.find((r) => r.id === s.routineId), oi = orderInfo(s), RD = readiness(c, s, dd[s.date], dd[addDays(s.date, -1)]);
     return `<div class="card sesc"><div class="row between"><h3>${esc(s.routineName)} <small class="muted">${fmtDate(s.date, true)} · ${s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : ""}</small></h3>
-    <div class="row gap small">${sv.intensidad ?? sv.dureza ? `<span class="pill">Intensidad ${sv.intensidad ?? sv.dureza}/10</span>` : ""}${sv.fuerza ? `<span class="pill">Fuerza ${sv.fuerza}/5</span>` : ""}${sv.energia ? `<span class="pill">Energía ${sv.energia}/5</span>` : ""}${sv.doms ? `<span class="pill">DOMS ${sv.doms}/5</span>` : ""}${sv.general ? `<span class="pill">General ${sv.general}/5</span>` : ""}${sv.articular === "si" ? `<span class="badge r">Molestia articular: ${esc(sv.articularDet || "")}</span>` : ""}${oi?.changed || (!oi && sv.orden === "no") ? `<span class="badge y">🔀 Cambió el orden</span>` : ""}${s.editedAt ? `<span class="badge" title="El cliente editó este entrenamiento después de terminarlo">✏️ Editado ${fmtDate(ymd(new Date(s.editedAt)))}</span>` : ""}${RD.score != null ? `<button class="pill ${RD.score >= 85 ? "g" : RD.score >= 60 ? "y" : "r"} rpill" data-a="readyOpen" data-s="${s.id}" title="Ver criterios">Preparación ${RD.score} % ▾</button>` : ""}</div></div>
+    <div class="row gap small">${sesPills(s, RD)}</div></div>
     ${surveyPills(sv) ? `<div class="row gap small" style="flex-wrap:wrap">${surveyPills(sv)}</div>` : ""}
     ${ogymHtml(s)}
     ${oi?.changed ? orderHtml(s) : ""}
@@ -1302,13 +1311,15 @@ async function ciTraining(c, w, sessions, routines) {
   const wk = sessions.filter((x) => x.status === "fin" && x.weekKey === w.key).sort((a, b) => a.startedAt - b.startedAt), plan = weekPlan(c, routines, sessions, w.first);
   const PGI = { up: "▲", down: "▼", bad: "⚠", part: "▲", mix: "↕", same: "=" };
   // Cada ejercicio se compara con la sesión anterior de SU MISMA rutina (v1.66.1); la primera vez de una rutina no tiene comparación
-  const rows = wk.map((x) => { const pv = prevFor(sessions, x), cnt = {}, names = { up: [], down: [] }, og = x.otherGym;
+  const dd = await readyDays(c, wk);
+  const rows = wk.map((x) => { const pv = prevFor(sessions, x), cnt = {}, names = { up: [], down: [] }, og = x.otherGym, RD = readiness(c, x, dd[x.date], dd[addDays(x.date, -1)]);
     if (!og || (og.keep || []).length) for (const e of x.exercises) { if (!exCounts(x, e) || !e.sets.some((y) => y.w !== "" || y.r !== "")) continue; const pg = exProgress(e, pv); if (!pg || pg.k === "new") continue; cnt[pg.k] = (cnt[pg.k] || 0) + 1; if (pg.k === "up" || pg.k === "part") names.up.push(e.name); if (["down", "bad", "mix"].includes(pg.k)) names.down.push(e.name); }
     const sv = x.survey || {}, first = !sessions.some((y) => y.status === "fin" && y.routineId === x.routineId && y.id !== x.id && (y.startedAt || 0) < (x.startedAt || 0));
-    return `<div class="cit ${og ? "og" : ""}"><div class="row between"><b>${esc(x.routineName || "Entrenamiento")}</b><small class="muted">${fmtDate(x.date)}</small></div>
+    return `<div class="cit ${og ? "og" : ""}"><div class="row between"><b>${esc(x.routineName || "Entrenamiento")}</b><small class="muted">${fmtDate(x.date, true)}${sesMin(x) ? " · " + sesMin(x) : ""}</small></div>
+      <div class="row gap small cipills">${sesPills(x, RD)}</div>${sesReady(c, x, RD)}
       ${og ? `<div class="small ogtag">🏋️ Hecho en otro gimnasio${og.name ? ": " + esc(og.name) : ""} · no se compara</div>` : ""}
       <div class="small">${Object.entries(cnt).map(([k, n]) => `<span class="prog ${k}">${PGI[k] || ""} ${n} ${{ up: "progresó", part: "progresó en parte", same: "se mantuvo", down: "bajó", bad: "técnica peor", mix: "mixto" }[k] || k}</span>`).join(" ") || (og ? "" : `<span class="muted">${first ? "Primera vez de esta rutina: aún no hay con qué comparar" : "Sin comparación"}</span>`)}</div>
-      ${names.up.length ? `<div class="small g">▲ ${names.up.map(esc).join(", ")}</div>` : ""}${names.down.length ? `<div class="small r">▼ ${names.down.map(esc).join(", ")}</div>` : ""}${sv.articular === "si" ? `<div class="small y">Dolor articular: ${esc(sv.articularDet || "sí")}</div>` : ""}${orderInfo(x)?.changed ? `<div class="small" style="color:#a855f7">🔀 Cambió el orden: ${orderInfo(x).seq.filter((y) => !y.extra).map((y) => esc(y.name)).join(" → ")}</div>` : ""}</div>`; }).join("");
+      ${names.up.length ? `<div class="small g">▲ ${names.up.map(esc).join(", ")}</div>` : ""}${names.down.length ? `<div class="small r">▼ ${names.down.map(esc).join(", ")}</div>` : ""}${orderInfo(x)?.changed ? `<div class="small" style="color:#a855f7">🔀 Cambió el orden: ${orderInfo(x).seq.filter((y) => !y.extra).map((y) => esc(y.name)).join(" → ")}</div>` : ""}</div>`; }).join("");
   // Ajustes para la semana siguiente, plegados por rutina: orden, ejercicios, series, reps y RIR (lo mismo que ve el cliente como "modificaciones")
   // v1.67.8: los ajustes que se muestran son los de la semana SIGUIENTE a la del check-in que estás viendo (antes: la semana destino de hoy,
   // así que al empezar la semana 2 el check-in de la semana 1 mostraba "ajustes para la semana 3" y se perdían los que hiciste)
