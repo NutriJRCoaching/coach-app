@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1254,3 +1254,10 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 - Kg sugerido escrito como texto (ej. "Up") se muestra tal cual, sin juzgar verde/amarillo. vs 1ª vez ignora series sin peso anotado (antes salía "+77 kg" si la 1ª vez no tenía peso).
 - **La semana en números** (`weekTable`): Promedio / 🎯 Objetivo / vs sem. ant. forman un bloque aparte (borde a la izquierda, fondo azulado, encabezado distinto, objetivo en azul).
 - **⚠ fuera de lo habitual**: aparte de los colores vs la meta, un día con un valor muy lejos de lo usual DEL CLIENTE se marca con ⚠ y borde ámbar; al pasar el mouse dice el valor vs su habitual (×N). Lo habitual = mediana de sus otros días con dato de esa semana y la anterior (mín. 4 datos). Umbrales (fracción de la mediana): calorías 0,5–1,5; CHO 0,45–1,6; lípidos 0,45–1,7; proteína 0,5–1,6; pasos 0,35–2; agua 0,4–2; sueño 0,6–1,4; peso ±1,5 kg. El promedio también lleva ⚠ con "sin ese día el promedio sería X".
+
+## v1.106.3 (13-dic) — Correcciones de Joaquín a la tanda de videos + Fullbody de Martín
+- **Press Militar con Mancuernas**: 1000232510 (frente) y 1000232387 (perfil) son el mismo ejercicio → un solo clip con las dos tomas seguidas (`videos/press-militar-mancuernas-frente-perfil.mp4`, 33 s: frente 0–13,6 + perfil 62–81,8). Se borró `press-militar-mancuernas.mp4` (nombre nuevo por el caché).
+- Rutina **Fullbody** de Martín (leída de Firestore desde el panel de Joaquín): Extensión de Tríceps Bilateral en Polea con Espalda Apoyada · Curl de Bíceps Bilateral en Polea de Espaldas · Elevaciones Laterales en Polea · Leg Curl Sentado · Press de Pecho en Máquina Sentado · Leg Extension Bilateral · Remo · Aductores en Máquina · Pantorrilla en Prensa Horizontal · Abductores en Máquina.
+- Subidos: **Press de Pecho en Máquina Sentado** (1000232417 12–25 s, aclarado con `eq`) y **Curl de Bíceps Bilateral en Polea de Espaldas** (1000232508 0,5–18,6 s, barra en polea baja). Fullbody queda sin video en: Tríceps con Espalda Apoyada, Elevaciones Laterales en Polea y Remo (no venían en la tanda o no se reconocieron).
+- Joaquín: 1000232516 es **Leg Extension Unilateral** y 1000232515 es **Leg Extension Unilateral Alternado** (clip completo 0–29,5 s, 3 por pierna). Curl alternado con supinación: pidió 3 por brazo, pero la serie grabada tiene 2 por brazo → clip con la serie completa (25,5–47,8 s).
+- 1000232512/513 (máquina de discos amarilla) NO son press militar según Joaquín: nombre pendiente.
