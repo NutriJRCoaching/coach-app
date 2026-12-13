@@ -42,6 +42,6 @@ export function videoTag(url, name) {
   if (!isFile(url)) return "";
   const v = EX_VIDEOS.find((x) => x.file === url);
   const poster = v?.poster ? ` poster="${v.poster}"` : "";
-  return `<video class="exvid" data-mid="exvid-${url}" src="${url}"${poster} controls playsinline loop preload="none" controlslist="nodownload" aria-label="Video de ejecución${name ? ": " + String(name).replace(/"/g, "") : ""}"></video>`;
+  return `<video class="exvideo" data-mid="exvid-${url}" src="${url}"${poster} controls playsinline loop preload="none" controlslist="nodownload" aria-label="Video de ejecución${name ? ": " + String(name).replace(/"/g, "") : ""}"></video>`;
 }
 export { isFile as isVideoFile };
