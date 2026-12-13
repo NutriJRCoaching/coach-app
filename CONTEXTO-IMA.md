@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1217,3 +1217,7 @@ Pedido de Joaquín: los pendientes del panel se demoraban (a veces había que re
   - **2 días sin entrar** (`presence.at` ≥ 48 h, y sin registros hoy ni ayer): UN mensaje amistoso entre 11:00 y 20:00 (3 textos que rotan, con su nombre). No se repite hasta que vuelva a entrar (`settings/nudges.inactAt`). Excluye pausados, archivados y con asesoría terminada.
   - Ajustes del cliente: interruptores nuevos "Tu racha 🔥" y "Si te alejas de la app" (`streak.on`, `nudge.on`; por defecto activados).
 - Probado: modo demo con Playwright (pendiente nuevo aparece sin recargar, se resuelve al tiro, barra "es el último · ✓") y reminders.mjs con un firebase-admin simulado (racha de 3 días; mensaje de inactividad; no sale si anotó ayer).
+
+## v1.105.1 (13-dic) — Resumen de cada sesión dentro del Check-in
+- Pedido de Joaquín: en ③ Entrenamiento del Check-in, cada entrenamiento muestra además el resumen de la sesión igual que en Entrenamiento ① Lo que hizo: fecha, duración, Intensidad / Fuerza / Energía / DOMS / General, molestia articular, cambio de orden, "Preparación N %" con su desplegable y las respuestas de antes de entrenar. SIN "Respondido por WhatsApp", audio, "Marcar como otro gimnasio" ni detalle por serie. Se mantiene lo que ya tenía: cuántos ejercicios progresaron / bajaron (con nombres) y los ajustes para la semana siguiente.
+- Código: `sesPills(s, RD)`, `sesReady(c, s, RD)`, `sesMin(s)` y `readyDays(c, list)` en coach.js, compartidos por `sessionsView` y `ciTraining`. CSS `.cipills` y tarjetas `.cits` de mínimo 330 px.
