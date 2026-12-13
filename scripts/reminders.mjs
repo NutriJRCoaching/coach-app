@@ -20,6 +20,23 @@ function weekOf(start, date) {
   const first = addDays(s, n * 7); return { n: n + 1, first, last: addDays(first, 6), key: first };
 }
 
+// Racha (igual que en la app, js/client.js anyLog): cualquier registro del día o un entrenamiento terminado
+const anyLog = (d) => !!(d && (Object.values(d.meals || {}).some((m) => (m || []).length) || d.weight || (d.water || []).length || d.steps || d.sleep?.bed || (d.cardio || []).length || d.depos != null));
+async function trainedOn(cid, from, to) {
+  const q = await db.collection(`clients/${cid}/sessions`).where("date", ">=", from).get();
+  return new Set(q.docs.map((d) => d.data()).filter((x) => x.status === "fin" && x.date <= to).map((x) => x.date));
+}
+// Días seguidos con registro hasta `last` (incluido), leyendo de a 60 días
+async function streakUpTo(cid, last) {
+  let n = 0, d = last;
+  for (let k = 0; k < 10; k++) {
+    const from = addDays(d, -59), q = await db.collection(`clients/${cid}/days`).where(admin.firestore.FieldPath.documentId(), ">=", from).where(admin.firestore.FieldPath.documentId(), "<=", d).get();
+    const days = Object.fromEntries(q.docs.map((x) => [x.id, x.data()])), tr = await trainedOn(cid, from, d);
+    while (d >= from) { if (!(anyLog(days[d]) || tr.has(d))) return n; n++; d = addDays(d, -1); }
+  }
+  return n;
+}
+
 async function run() {
   const clients = await db.collection("clients").get();
   const anns = ((await db.doc("library/announcements").get()).data()?.items || []).filter((a) => a.push);
@@ -98,6 +115,34 @@ async function run() {
       if (pw.key !== w.key && date === addDays(pw.last, 1) && !(await db.doc(`clients/${cid}/checkins/${pw.key}`).get()).exists) add("chk2-" + pw.key, "Te falta tu check-in de la semana pasada 📋", "Tómate 5 minutos: así tu coach te responde a tiempo", "#checkin");
     }
 
+    // v1.105 (Joaquín): aviso de racha en peligro. En la noche (≈3 h antes de dormir, entre 19:00 y 23:30), si hoy no ha anotado nada
+    // y ayer sí: "tu racha de N días está en juego". Mismo criterio que la racha de la app (cualquier registro del día o un entreno terminado).
+    let keepLog = false;
+    if (r.streak?.on !== false && !c.paused && !c.archived && !done.has("racha")) {
+      const bed = toMin(sched.bed), b = bed < 360 ? bed + 1440 : bed, t = Math.min(Math.max(b - 180, 19 * 60), 21 * 60 + 30);
+      if (nm >= t && nm < 23 * 60 + 30 && !anyLog(day) && !(await trainedOn(cid, date, date)).size) {
+        const n = await streakUpTo(cid, addDays(date, -1));
+        if (n >= 2) add("racha", `🔥 Tu racha de ${n} días está en juego`, `Te queda hasta medianoche: anota algo de hoy (una comida, tu agua o tu peso) y sigue sumando${n >= 75 && n < 90 ? `. ¡Vas camino a los 90 días!` : " 💪"}`, "#comida");
+        else { done.add("racha"); keepLog = true; } // sin racha que cuidar: no se vuelve a revisar hoy
+      }
+    }
+    // v1.105 (Joaquín): si pasan 2 días sin entrar a la app, UN mensaje amistoso (entre 11:00 y 20:00). No se repite hasta que vuelva a entrar.
+    let nudgeAt = null;
+    if (r.nudge?.on !== false && !c.paused && !c.archived && !(c.endDate && c.endDate < date) && nm >= 11 * 60 && nm < 20 * 60) {
+      const pr = (await db.doc(`clients/${cid}/settings/presence`).get()).data();
+      if (pr?.at && Date.now() - pr.at >= 48 * 3600e3 && !anyLog(day) && !anyLog((await db.doc(`clients/${cid}/days/${addDays(date, -1)}`).get()).data())) { // por si igual anotó algo (versión antigua de la app)
+        const nRef = db.doc(`clients/${cid}/settings/nudges`), nd = (await nRef.get()).data() || {};
+        if (nd.inactAt !== pr.at) {
+          const name = String(c.name || "").trim().split(" ")[0], hi = name ? `, ${name}` : "";
+          const M = [[`¡Hola${hi}! 👋`, "Hace un par de días que no pasas por la app. Sin presión: anotar una sola comida hoy ya cuenta 💪"],
+            [`¿Cómo va todo${hi}? 🙂`, "Hace un par de días que no registras nada. Cuando puedas, anota algo de hoy y seguimos avanzando juntos."],
+            [`${name || "Oye"}, ¿retomamos? 🌱`, "No importa cuántos días pasaron: lo que suma es volver. Abre la app y anota algo de hoy."]];
+          const [tt, bb] = M[Math.floor(pr.at / 864e5) % M.length];
+          add("inact", tt, bb, "#inicio"); nudgeAt = { ref: nRef, at: pr.at };
+        }
+      }
+    }
+
     // Solo se marca como enviado si llegó a algún celular; los tokens caducados se borran
     const dead = new Set(), okIds = new Set(done);
     for (const n of out) {
@@ -114,7 +159,8 @@ async function run() {
       await db.doc(`clients/${cid}/settings/push`).set({ tokens: keep, at: Date.now() });
       console.log(cid, "tokens caducados borrados:", dead.size);
     }
-    if (out.length) await logRef.set({ date, sent: [...okIds] });
+    if (out.length || keepLog) await logRef.set({ date, sent: [...okIds] });
+    if (nudgeAt && okIds.has("inact")) await nudgeAt.ref.set({ inactAt: nudgeAt.at, sentAt: Date.now() });
   }
   console.log("Avisos enviados:", sent);
 }

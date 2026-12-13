@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.104.6**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1203,3 +1203,17 @@ Pedido de Joaquín: no armar una base enorme de variantes, sino nombrar los ejer
 ## v1.104.6 (13-dic) — Celda de video del panel rota (choque de clase CSS)
 - En Entrenamiento del panel (columna "Comentario del ejercicio"), la celda "🎥 Subir · Grabar · Link" se veía como una caja negra grande con el ícono partido. Causa: en v1.103 el reproductor de videos de ejecución (`exvideos.js`) usó la clase `.exvid`, que ya existía para esa celda del panel (`exVidCell` en coach.js, v1.56); la regla nueva (fondo negro, ancho 100 %, alto hasta 70vh) se aplicaba a las dos.
 - Arreglo: el `<video>` de exvideos.js ahora usa la clase **`.exvideo`** (css/app.css, también `.rvtips .exvideo`). `.exvid` queda solo para la celda del panel. **Regla: antes de crear una clase CSS nueva, buscar con grep que no exista.**
+
+## v1.105.0 (13-dic) — Pendientes y "última vez" en vivo, aviso de racha y mensaje por inactividad
+Pedido de Joaquín: los pendientes del panel se demoraban (a veces había que recargar), la hora de última vez de los clientes casi no se movía, y quería avisos de racha y de inactividad.
+- **Pendientes (coach.js, `AL`)**: `resetAlerts(cid)` marca solo a ese cliente (`AL.ids`; sin cid y dentro de una ficha usa el cliente abierto; fuera de una ficha = todos). `allAlerts` recalcula solo los marcados, al tiro; el recálculo completo por detrás pasó de 1 a 10 min. Se arregló una carrera: un cálculo viejo que terminaba después dejaba `dirty=false` y volvía a mostrar lo ya resuelto (ahora hay `AL.gen` y solo se limpian las marcas si nada cambió mientras calculaba).
+- Se marcan solos: todo lo que el coach guarda en `clients/{id}/…` (`db.onWrite` en app.js → evento `ima-alerts` con el id), y lo que el servidor trae nuevo de un cliente (`db.onStale(keys)` ahora recibe las claves que cambiaron).
+- **Redibujo en vivo** (`liveRender`): espera 1,5 s y no redibuja si hay una ventana abierta, un campo con foco, grabación o vista cliente; reintenta cuando terminas. En Hoy y Clientes redibuja cada minuto para que "hace X min" avance (sin leer nada nuevo).
+- **"Listo · siguiente"**: vuelve a calcular los pendientes de ese cliente antes de pasar; lo resuelto ya no sale y lo nuevo se suma al final. La barra dice "quedan N más" (en vivo) y muestra "✓" si el pendiente actual ya se resolvió.
+- **Última vez (app.js `markOpen`)**: además de al abrir/volver, cuenta cada registro que guarda el cliente (máx. 1 vez por minuto) y tener la app en pantalla (cada 3 min). El panel escucha `clients/{id}/settings/presence` de cada cliente con `db.watch` (`watchPresence`, 1 lectura por cambio) → actualiza la hora y recalcula sus pendientes.
+- Celda "🎥 Subir · Grabar · Link": "Subir" quedaba en otra línea (los `label` son block) → `.exvid label.lnk { display: inline }`.
+- **Avisos nuevos (scripts/reminders.mjs, requieren recordatorios activados)**:
+  - **Racha en peligro**: entre ~3 h antes de su hora de dormir (mín. 19:00, máx. 21:30) y las 23:30, si hoy no anotó nada y ayer sí, y la racha es de 2+ días: "🔥 Tu racha de N días está en juego" (desde 75 días: "¡Vas camino a los 90 días!"). Una vez al día. `anyLog` + `streakUpTo` copian el criterio de la app (cualquier registro o entreno terminado).
+  - **2 días sin entrar** (`presence.at` ≥ 48 h, y sin registros hoy ni ayer): UN mensaje amistoso entre 11:00 y 20:00 (3 textos que rotan, con su nombre). No se repite hasta que vuelva a entrar (`settings/nudges.inactAt`). Excluye pausados, archivados y con asesoría terminada.
+  - Ajustes del cliente: interruptores nuevos "Tu racha 🔥" y "Si te alejas de la app" (`streak.on`, `nudge.on`; por defecto activados).
+- Probado: modo demo con Playwright (pendiente nuevo aparece sin recargar, se resuelve al tiro, barra "es el último · ✓") y reminders.mjs con un firebase-admin simulado (racha de 3 días; mensaje de inactividad; no sale si anotó ayer).

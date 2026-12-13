@@ -31,26 +31,56 @@ import { afterActs } from "./ui.js";
 import { BUILTIN_TEMPLATES } from "./templates.js";
 import { loadCtx, alertsFor, levelOf, SERVICES, SERVICE_GROUPS, emailKey, checkinDayTxt, recoveryFlags } from "./alerts.js";
 
-// Pendientes de todos los clientes (se recalculan como máximo cada 30 s o al guardar algo)
-let AL = { at: 0, map: {}, dirty: true, busy: null };
-export const resetAlerts = () => { AL.at = 0; AL.dirty = true; };
-window.addEventListener("ima-alerts", () => resetAlerts());
+// Pendientes de todos los clientes.
+// v1.105 (Joaquín: "se demora en actualizar, a veces hay que refrescar"): al resolver algo se recalcula SOLO ese cliente, al tiro
+// (antes se recalculaban todos y, si había un cálculo viejo en curso, ese terminaba después y volvía a mostrar lo ya resuelto).
+// También se recalcula un cliente cuando el servidor trae algo nuevo suyo o cuando vuelve a usar la app (ver watchPresence).
+let AL = { at: 0, map: {}, dirty: true, ids: new Set(), gen: 0, busy: null };
+const curCid = () => (S.route?.[1] === "c" ? S.route[2] : null);
+export const resetAlerts = (cid) => { AL.gen++; const id = cid === undefined ? curCid() : cid; if (id) AL.ids.add(id); else AL.dirty = true; };
+window.addEventListener("ima-alerts", (e) => { resetAlerts(e.detail || undefined); if (e.detail) liveRender(); });
 // Rutina en edición: muestra "Cambios sin guardar" apenas se toca algo de la tabla o del detalle
 document.addEventListener("change", (e) => { if (e.target.closest?.("[data-rdirty]")) { const b = document.getElementById("rDirty"); if (b) b.hidden = false; } }); // otros módulos (ej. el editor del plan) piden recalcular los avisos
-async function computeAlerts(clients) {
-  const out = {};
-  await Promise.all(clients.map(async (c) => { const x = await loadCtx(c); out[c.id] = { x, A: alertsFor(c, x) }; }));
-  AL = { at: Date.now(), map: out, dirty: false, busy: null }; return out;
+async function computeAlerts(clients, only = null) {
+  const gen = AL.gen, list = only ? clients.filter((c) => only.has(c.id)) : clients, out = {};
+  await Promise.all(list.map(async (c) => { const x = await loadCtx(c); out[c.id] = { x, A: alertsFor(c, x) }; }));
+  AL.map = only ? { ...AL.map, ...out } : { ...out };
+  if (gen === AL.gen) { if (only) for (const id of only) AL.ids.delete(id); else { AL.at = Date.now(); AL.dirty = false; AL.ids.clear(); } } // si algo cambió mientras calculaba, queda marcado para la próxima
+  return AL.map;
 }
-// Cambiar de pestaña no espera a recalcular los pendientes de todos: usa lo último y lo actualiza por detrás
+// Cambiar de pestaña no espera a recalcular los pendientes de todos: usa lo último y lo actualiza por detrás (cada 10 min; lo de cada
+// cliente ya se actualiza solo cuando cambia algo suyo)
 async function allAlerts(clients) {
-  const have = clients.every((c) => AL.map[c.id]);
-  if (have && !AL.dirty) {
-    if (Date.now() - AL.at > 60000 && !AL.busy && !document.body.classList.contains("rec-on")) AL.busy = computeAlerts(clients).catch(() => (AL.busy = null));
-    return AL.map;
-  }
-  return AL.busy && !AL.dirty ? AL.busy : computeAlerts(clients);
+  if (AL.dirty || clients.filter((c) => !AL.map[c.id]).length > 1) return computeAlerts(clients);
+  for (const id of AL.ids) if (!clients.some((c) => c.id === id)) AL.ids.delete(id); // tu propio registro o archivados: no tienen pendientes aquí
+  const ids = new Set([...AL.ids, ...clients.filter((c) => !AL.map[c.id]).map((c) => c.id)].filter((id) => clients.some((c) => c.id === id)));
+  if (ids.size) await computeAlerts(clients, ids);
+  if (Date.now() - AL.at > 10 * 60000 && !AL.busy && !document.body.classList.contains("rec-on")) AL.busy = computeAlerts(clients).catch(() => {}).finally(() => { AL.busy = null; liveRender(); });
+  return AL.map;
 }
+// v1.105: "última vez en la app" en vivo. Un oyente liviano por cliente (1 lectura por cambio): cuando el cliente usa la app,
+// se actualiza su hora y se recalculan sus pendientes. La pantalla se redibuja sola solo si no estás escribiendo ni con una ventana abierta.
+const PW = new Map();
+function watchPresence(clients) {
+  for (const c of clients) {
+    if (PW.has(c.id) || c.example) continue;
+    PW.set(c.id, db.watch(`clients/${c.id}/settings/presence`, (p) => {
+      const cur = AL.map[c.id]?.x; if (!cur || !p?.at || cur.presence?.at === p.at) return;
+      cur.presence = p; db.forget?.(`clients/${c.id}/settings/presence`); resetAlerts(c.id); liveRender();
+    }));
+  }
+}
+let LR = null;
+function liveRender() {
+  clearTimeout(LR);
+  LR = setTimeout(() => {
+    if (S.role !== "coach" || S.viewAs === "client" || S.preview || !String(location.hash).startsWith("#coach") || document.hidden) return;
+    if (document.querySelector(".sheet-bg") || document.activeElement?.matches?.("input,textarea,select") || document.body.classList.contains("rec-on")) return liveRender(); // espera a que termines
+    refresh();
+  }, 1500);
+}
+// "hace X min" avanza solo mientras el panel está abierto (sin leer nada nuevo)
+setInterval(() => { if (!document.hidden && S.role === "coach" && /^#coach(\/clientes)?$/.test(location.hash || "#coach")) liveRender(); }, 60000);
 // Pendientes de un cliente plegados: puntos con la cantidad por color (rojo / amarillo / gris, o verde si está al día); al tocar se despliega la lista
 const OPEN_P = new Set();
 function pendDrop(A, cid) {
@@ -71,7 +101,7 @@ export async function coachView() {
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
-  S.coachAlerts = { clients, ALL };
+  S.coachAlerts = { clients, ALL }; watchPresence(clients);
   let main;
   if (sec === "c" && cid) main = await clientPanel(cid, tab || "resumen", ALL[cid]);
   else if (sec === "lib") main = await library();
@@ -148,9 +178,24 @@ function ciTodayCard(clients) {
   return L.length ? `<div class="citoday">📋 <b>Hoy es día de check-in de:</b> ${L.map((c) => `<a class="chip" href="#coach/c/${c.id}/checkins">${esc((c.name || "").split(" ")[0])}</a>`).join("")}</div>` : "";
 }
 act("hoyGo", (el) => { const { clients, ALL } = S.coachAlerts || {}; const items = hoyItems(clients || [], ALL || {}); const i = +el.dataset.i; if (!items[i]) return; HOYQ = { items, i }; location.hash = `#coach/c/${items[i].cid}/${items[i].tab}`; });
-act("hoyNext", () => { if (!HOYQ) return; const cur = HOYQ.items[HOYQ.i]; let j = HOYQ.i + 1; while (j < HOYQ.items.length && HOYQ.items[j].cid === cur.cid && HOYQ.items[j].tab === cur.tab) j++; if (j >= HOYQ.items.length) { HOYQ = null; toast("¡Listo! No quedan pendientes en la lista 🎉"); location.hash = "#coach"; return; } HOYQ.i = j; const n = HOYQ.items[j]; location.hash = `#coach/c/${n.cid}/${n.tab}`; });
+// v1.105: "Listo · siguiente" vuelve a mirar los pendientes de ESE cliente antes de pasar (lo resuelto ya no vuelve a salir y lo nuevo se suma al final),
+// y la barra muestra cuántos quedan de verdad en vez de un número fijo de cuando entraste.
+const hoyKey = (x) => `${x.cid}|${x.tab}|${x.t}`;
+act("hoyNext", async () => {
+  if (!HOYQ) return; const cur = HOYQ.items[HOYQ.i]; const { clients } = S.coachAlerts || {};
+  resetAlerts(cur.cid); const ALL = await allAlerts(clients || []); S.coachAlerts = { clients, ALL };
+  const pos = (x) => { const k = HOYQ.items.findIndex((y) => hoyKey(y) === hoyKey(x)); return k < 0 ? 1e6 : k; };
+  const rest = hoyItems(clients || [], ALL).filter((x) => !(x.cid === cur.cid && x.tab === cur.tab)).sort((a, b) => pos(a) - pos(b));
+  const next = rest.find((x) => pos(x) > HOYQ.i) || rest[0];
+  if (!next) { HOYQ = null; toast("¡Listo! No quedan pendientes en la lista 🎉"); location.hash = "#coach"; return; }
+  HOYQ = { items: rest, i: rest.indexOf(next) }; location.hash = `#coach/c/${next.cid}/${next.tab}`;
+});
 act("hoyExit", () => { HOYQ = null; location.hash = "#coach"; });
-const hoyBar = (cid) => { if (!HOYQ || HOYQ.items[HOYQ.i]?.cid !== cid) return ""; const x = HOYQ.items[HOYQ.i]; return `<div class="hoybar"><span><b>Hoy ${HOYQ.i + 1}/${HOYQ.items.length}</b> · ${esc(x.t)}</span><span class="row gap"><button class="btn small ghost" data-a="hoyExit">Volver a Hoy</button><button class="btn small primary" data-a="hoyNext">Listo · siguiente →</button></span></div>`; };
+const hoyBar = (cid) => {
+  if (!HOYQ || HOYQ.items[HOYQ.i]?.cid !== cid) return ""; const x = HOYQ.items[HOYQ.i];
+  const live = hoyItems(S.coachAlerts?.clients || [], S.coachAlerts?.ALL || {}), done = !live.some((y) => hoyKey(y) === hoyKey(x)), left = live.filter((y) => hoyKey(y) !== hoyKey(x)).length;
+  return `<div class="hoybar"><span><b>Hoy · ${left ? `quedan ${left} más` : "es el último"}</b> · ${done ? `<span class="g">✓ ${esc(x.t)}</span>` : esc(x.t)}</span><span class="row gap"><button class="btn small ghost" data-a="hoyExit">Volver a Hoy</button><button class="btn small primary" data-a="hoyNext">Listo · siguiente →</button></span></div>`;
+};
 
 // ================================================================ RESUMEN GENERAL
 act("coachBell", () => {
@@ -638,7 +683,7 @@ async function routinesView(c) {
 act("rvSame", async (el) => { await db.set("clients/" + CW.cid, { rutReview: { week: el.dataset.w, same: true, at: Date.now() } }); resetAlerts(); toast("Listo: la rutina sigue igual"); refresh(); });
 act("rvUndo", async (el) => { await db.set("clients/" + CW.cid, { rutReview: null }); for (const r of await getRoutines(CW.cid)) if (r.review?.week === el.dataset.w) await db.set(`clients/${CW.cid}/routines/${r.id}`, { review: null }); resetAlerts(); refresh(); });
 // Una rutina sin cambios para la semana que viene; si ya están todas revisadas, la semana queda revisada
-async function reviewDone(w, cid = CW.cid) { const c = await getClient(cid), rv = reviewWindow(c, await getRoutines(cid), await getSessions(cid)); if (rv?.list?.every((x) => x.done)) await db.set("clients/" + cid, { rutReview: { week: w, same: rv.list.every((x) => x.same), at: Date.now() } }); resetAlerts(); }
+async function reviewDone(w, cid = CW.cid) { const c = await getClient(cid), rv = reviewWindow(c, await getRoutines(cid), await getSessions(cid)); if (rv?.list?.every((x) => x.done)) await db.set("clients/" + cid, { rutReview: { week: w, same: rv.list.every((x) => x.same), at: Date.now() } }); resetAlerts(cid); }
 act("rRevOk", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: { week: el.dataset.w, same: !!el.dataset.same, at: Date.now() } }); await reviewDone(el.dataset.w); toast("Revisada ✓"); refresh(); });
 act("rRevUndo", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: null }); await db.set("clients/" + CW.cid, { rutReview: null }); resetAlerts(); toast("Marcada como pendiente"); refresh(); });
 act("rSameUndo", async (el) => { await db.set(`clients/${CW.cid}/routines/${el.dataset.id}`, { review: null }); await db.set("clients/" + CW.cid, { rutReview: null }); resetAlerts(); toast("Deshecho"); refresh(); });

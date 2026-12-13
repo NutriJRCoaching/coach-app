@@ -734,6 +734,7 @@ body.rec-on #undobar { display: none; }
 [data-theme="light"] .badge:not(.y):not(.g):not(.r):not(.b):not(.extra):not(.cmt):not([class*="tech-"]) { background: #e2e4e9; color: #3d414a; }
 /* v1.56: video del coach por ejercicio */
 .exvid { font-size: 11.5px; color: var(--muted); margin-top: 5px; white-space: nowrap; } .exvid.on { color: var(--txt); } .exvid .lnk, .exvid a { font-size: 11.5px; }
+.exvid label.lnk { display: inline; margin: 0; } /* v1.105: "Subir" quedaba en otra línea (label es block) */
 .coachnote .btn { margin-top: 6px; }
 /* v1.57: otro gimnasio */
 .ogon { font-size: 12px; margin: 4px 0; }
