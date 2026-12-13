@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.105.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1236,3 +1236,10 @@ Pedido de Joaquín: los pendientes del panel se demoraban (a veces había que re
 ## v1.105.4 (13-dic) — Preparación: carbohidratos del día anterior
 - Pedido de Joaquín: "¿Qué tan preparado llegó?" (solo coach) suma el punto **Carbohidratos del día anterior**: lo registrado ese día vs su meta de CHO de ese día (`applyStage(c, día anterior).cho`, o sea la de su etapa; en solo entrenamiento, su calculadora). Al punto ≥ 90 %, a medias 75–89 %, lejos < 75 %; sin comidas anotadas = sin dato (no cuenta en el %). Se muestra "220 de 300 g (73 %)".
 - sessinfo.js ahora importa `applyStage` de data.js. Criterio agregado en "¿Cómo se calcula el %?".
+
+## v1.106.0 (13-dic) — Tabla semana a semana más legible + preparación visible para el cliente
+Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la sesión vs la última vez, la carga sugerida, la que hizo, lo que llame la atención, y que los comentarios resalten y se vean al pasar el mouse sin esperar". También: el nivel de preparación visible para los clientes.
+- **Tabla (coach.js `wkCell`, `dChip`, `sugChip`, `cellVerdict`)**: cada semana muestra arriba lo indicado (rojo si cambió) y la fecha; por serie "S1 45 × 8 RIR 1", el kg sugerido 🎯 (verde si lo alcanzó, amarillo si hizo menos), el cambio vs la semana anterior en una píldora (+2,5 kg / −1 rep / =, reps contando el RIR) y "!" ámbar si hay alerta (lados distintos, más peso y más reps que la serie anterior). Abajo un veredicto del ejercicio vs la semana anterior (▲ Progresó, = Se mantuvo, ▼ Bajó, ↕ Mixto, ⚠ Técnica peor; manda la 1ª serie), "técnica ↑" si la marcó mejor, "⇄ reemplazo". Los comentarios del cliente van en un recuadro amarillo visible (3 líneas, el resto al pasar el mouse). Se muestran las últimas 4 semanas (antes 5); la última va resaltada. La comparación de cada semana es con la semana anterior que tenga datos de esa rutina. Leyenda arriba de la tabla en vez del párrafo largo.
+- **Globo de ayuda instantáneo** (ui.js): todo elemento con `data-tip` muestra su texto al pasar el mouse, sin la espera del `title` del navegador, y no lo corta el scroll de la tabla. Usarlo de aquí en adelante en lugar de `title` para lo importante.
+- **Preparación para el cliente** (train.js `summaryView`): el resumen de cada sesión muestra "¿Qué tan preparado/a llegaste?" con su %, los puntos y "¿Cómo se calcula el %?" (`readyHtml(R, { client: true })`, sin la nota interna para el coach). Solo aparece si hay algún dato.
+- Pendiente conversado: Joaquín no está convencido del gris de fondo en general y quiere una estética más "aesthetic" en toda la app; por ahora solo se rehízo esta tabla.
