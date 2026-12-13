@@ -198,3 +198,20 @@ export function zoomImg(src) {
   document.body.appendChild(o);
 }
 document.addEventListener("click", (e) => { const im = e.target.closest?.("img[data-zoom]"); if (im) { e.preventDefault(); e.stopPropagation(); zoomImg(im.src); } }, true);
+// v1.106 (Joaquín: "con solo pasar el mouse pueda verlo, ahora hay que esperar"): globo de ayuda INSTANTÁNEO para todo lo que
+// tenga data-tip (el title del navegador tarda ~1 s). Se dibuja fijo sobre la página para que no lo corte el scroll de la tabla.
+let TIP = null;
+document.addEventListener("mouseover", (e) => {
+  const el = e.target.closest?.("[data-tip]");
+  if (!el) { if (TIP) TIP.hidden = true; return; }
+  const t = el.dataset.tip; if (!t) return;
+  if (!TIP) { TIP = document.createElement("div"); TIP.className = "tipbox"; document.body.appendChild(TIP); }
+  TIP.textContent = t; TIP.hidden = false;
+  const r = el.getBoundingClientRect(), w = Math.min(320, window.innerWidth - 16);
+  TIP.style.maxWidth = w + "px";
+  const tw = TIP.offsetWidth, th = TIP.offsetHeight;
+  let x = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, window.innerWidth - tw - 8)), y = r.top - th - 8;
+  if (y < 8) y = r.bottom + 8;
+  TIP.style.left = x + "px"; TIP.style.top = y + "px";
+});
+document.addEventListener("scroll", () => { if (TIP) TIP.hidden = true; }, true);

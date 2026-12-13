@@ -12,7 +12,7 @@ import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
 import { exVideoUrl, videoTag } from "./exvideos.js";
 import { reviewWeek, reviewHtml } from "./ownroutine.js";
-import { orderNote, lastOrderCard, orderHtml, PRE_MEAL, PRE_FOOD, PRE_WATER } from "./sessinfo.js";
+import { orderNote, lastOrderCard, orderHtml, PRE_MEAL, PRE_FOOD, PRE_WATER, readiness, readyHtml } from "./sessinfo.js";
 
 const P = () => "clients/" + S.cid;
 const head = (t, back, right = "") => `<header class="ch">${back ? `<a href="#${back}" class="icon-btn">${I.back}</a>` : "<span></span>"}<h2>${esc(t)}</h2><span class="right">${right}</span></header>`;
@@ -596,6 +596,9 @@ export async function summaryView(id) {
   const sr = await db.get(`${P()}/sretros/${s.id}`).catch(() => null);
   const feel = [["Fuerza", sv.fuerza, 5], ["Energía", sv.energia, 5], ["DOMS", sv.doms, 5], ["General", sv.general, 5]].filter((x) => x[1] != null);
   if (sr?.text && !sr.seen && !S.preview) db.set(`${P()}/sretros/${s.id}`, { seen: true, seenAt: Date.now() });
+  // v1.106 (Joaquín): el cliente también ve qué tan preparado llegó (antes solo el coach)
+  const [dS, dY] = await Promise.all([db.get(`${P()}/days/${s.date}`).catch(() => null), db.get(`${P()}/days/${addDays(s.date, -1)}`).catch(() => null)]);
+  const RD = readiness(S.client, s, dS, dY), fem = S.client?.sex === "F";
   return `${head("Resumen de la sesión", "entreno")}
   <div class="card"><h3>${esc(s.routineName)}</h3><div class="muted small">${fmtDate(s.date, true)}${mins ? ` · ${mins} min` : ""}</div>
   <div class="stats3 mt"><div><b>${s.exercises.filter((e) => e.sets.some((x) => x.w !== "" || x.done)).length}</b><small>Ejercicios</small></div><div><b>${sets}</b><small>Series</small></div><div><b>${sv.intensidad ?? sv.dureza ?? "—"}</b><small>Intensidad /10</small></div></div>
@@ -604,6 +607,7 @@ export async function summaryView(id) {
   ${feel.length || sv.articular === "si" ? `<div class="feelrow">${feel.map(([l, v, n]) => `<span class="pill">${l} ${v}/${n}</span>`).join("")}${sv.articular === "si" ? `<span class="pill r">Molestia: ${esc(sv.articularDet || "sí")}</span>` : ""}</div>` : ""}
   ${s.comment ? `<div class="note mt-s"><b>Tu comentario:</b> ${esc(s.comment)}</div>` : ""}
   <label class="card ogcli"><span><b>🏋️ Entrené en otro gimnasio</b><small class="muted">Con otras máquinas: estos pesos no se usan como referencia ni para tu progreso${s.otherGym && (s.otherGym.keep || []).length ? " (salvo los ejercicios que tu coach dejó)" : ""}.</small></span><input type="checkbox" ${s.otherGym ? "checked" : ""} data-a-change="ogCli"></label></div>
+  ${RD?.n ? `<div class="card">${readyHtml(RD, { title: fem ? "¿Qué tan preparada llegaste?" : "¿Qué tan preparado llegaste?", client: true })}</div>` : ""}
   ${orderHtml(s) ? `<div class="card">${orderHtml(s)}</div>` : ""}
   ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), ri = refInfo(prev, e.exId), cmp = !og || !!ri?.gym, xp = has("train_suggest") && cmp ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${og && ri?.gym ? `<small class="muted vsd">🏋️ vs ${fmtDate(ri.date)} en ${esc(ri.gym)}</small>` : og ? `<small class="muted vsd">🏋️ ${s.otherGym?.name ? `Primera vez en ${esc(s.otherGym.name)}` : "Otro gimnasio"}: no se compara</small>` : ri?.date ? `<small class="muted vsd">vs ${fmtDate(ri.date)}</small>` : ""}
     ${xp?.note ? `<div class="muted small" style="margin-top:4px">${esc(xp.note)}</div>` : ""}
