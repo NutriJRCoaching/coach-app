@@ -127,7 +127,7 @@ async function home() {
   ${date === today && c.paused ? `<div class="card"><div class="card-t">⏸ Asesoría en pausa</div><p class="small">Tu coach dejó tu asesoría en pausa${c.paused.note ? ` (${esc(c.paused.note)})` : ""}. Puedes seguir registrando si quieres; no se te pedirá check-in.</p></div>` : ""}
   ${date === today ? await annCards() : ""}
   ${date === today ? await streakCard(anyLog(day, date, new Set(sessions.filter((x) => x.status === "fin").map((x) => x.date)))) : ""}
-  ${date === today && (c.weeklyGoals || []).length && today >= appStart(c) ? focusCard(c) : ""}
+  ${date === today && liveGoals(c) && today >= appStart(c) ? focusCard(c) : ""}
   ${date === today ? await coachVideosCard() : ""}
   ${date === today ? await sretroCard() : ""}
   ${date === today ? await newGuidesCard() : ""}
@@ -135,7 +135,7 @@ async function home() {
   ${date === today && has("macro_guide") ? calcHomeCard(c) : ""}
   ${ps === "hoy" ? `<div class="card paycard">${payMsg(c, pay)}</div>` : ""}
   ${ps === "vencido" ? `<div class="card paycard late">${payMsg(c, pay, true)}</div>` : ""}
-  ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach respondió tu check-in · Semana ${+freshFb(c).week.slice(1)}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
+  ${date === today && has("feedback") && freshFb(c) ? `<a class="card fbmini" href="#progreso"><div class="card-t">${I.info}Tu coach te envió tu retroalimentación para la semana ${freshFb(c).forN}</div><div class="small muted">${freshFb(c).videoUrl ? "Tienes un video nuevo · toca para verlo" : "Toca para ver tu retroalimentación"}</div></a>` : ""}
   ${""/* v1.102.2: la lista de metas con la comparación semana a semana es solo para el panel del coach (Joaquín); el cliente ve "Tu foco de esta semana" */}
   <div class="grid2">
     ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${I.fire}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<i class="rico r">${I.fire}</i><b>${r0(c.kcal ? Math.abs(c.kcal - tot.kcal) : tot.kcal).toLocaleString("es-CL")}</b><small>${c.kcal ? (tot.kcal > c.kcal ? "sobre la meta" : "te quedan") : "kcal"}</small>`, { size: 86, stroke: 8, over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${r0(tot.kcal).toLocaleString("es-CL")} / ${(c.kcal || 0).toLocaleString("es-CL")} kcal</div></a>
@@ -926,16 +926,27 @@ function thumbUrl(u) {
   const d = (u || "").match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{20,})/); if (d) return `https://drive.google.com/thumbnail?id=${d[1]}&sz=w800`;
   const y = (u || "").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return y ? `https://img.youtube.com/vi/${y[1]}/hqdefault.jpg` : "";
 }
-// La última retroalimentación del coach se muestra durante 9 días desde que la publica
-export const freshFb = (c) => (c.feedback && (c.feedback.points?.length || c.feedback.text || c.feedback.videoUrl) && Date.now() - (c.feedback.at || 0) < 9 * 864e5 ? c.feedback : null);
+// v1.105.2 (Joaquín): la retro del check-in de la semana N es PARA la semana N+1. Se muestra mientras dura esa semana (o desde que la
+// publica, si la publica antes de que termine la semana N) y desaparece cuando termina, hasta que el coach publique la siguiente.
+// Antes se mostraba 9 días desde que se publicaba, así que la de la semana pasada seguía en el inicio.
+const fbFor = (wk) => (wk ? +String(wk).slice(1) + 1 : null); // semana para la que es la retro (o el foco)
+const nowN = (c) => weekInfo(c, ymd()).n;
+export const freshFb = (c) => { const f = c.feedback; if (!f || !(f.points?.length || f.text || f.videoUrl)) return null; const t = fbFor(f.week), n = nowN(c); return t && n >= t - 1 && n <= t ? { ...f, forN: t } : null; };
+// Foco de la semana: el que el coach publicó con la retro (goalsWeek = semana del check-in). Solo en la semana para la que es
+// (o como "para la semana N+1" si lo publica antes); terminada esa semana se oculta hasta que publique el nuevo, aunque sea igual.
+export function liveGoals(c) {
+  const L = c.weeklyGoals || []; if (!L.length) return null;
+  const t = fbFor(c.goalsWeek || c.feedback?.week); if (!t) return { L, next: false, t: null };
+  const n = nowN(c); return n === t ? { L, next: false, t } : n === t - 1 ? { L, next: true, t } : null;
+}
 // v1.96: foco de la semana por tema (Sueño, Alimentación…): título con ícono y sus metas debajo
 export const focusHtml = (lines) => `<div class="focus">${goalGroups(lines).map((g) => `<div class="fg">${g.t ? `<div class="fg-t"><span>${themeIcon(g.t)}</span>${esc(g.t)}</div>` : ""}<ul>${g.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul></div>`).join("")}</div>`;
 // v1.98 (Joaquín): el foco de la semana también en el inicio, como el aviso de video del coach. Cuando el coach lo cambia
 // aparece abierto con "Nuevo"; después de verlo queda plegado (se abre tocándolo).
 function focusCard(c) {
-  const sig = (c.weeklyGoals || []).join("|"), k = `ima-focus-seen-${S.cid}`, isNew = LS.get(k) !== sig, n = goalItems(c.weeklyGoals).length;
+  const G = liveGoals(c), sig = (c.goalsWeek || c.feedback?.week || "") + "|" + (c.weeklyGoals || []).join("|"), k = `ima-focus-seen-${S.cid}`, isNew = LS.get(k) !== sig, n = goalItems(c.weeklyGoals).length;
   if (isNew) setTimeout(() => LS.set(k, sig), 1500);
-  return `<details class="card focuscard ${isNew ? "fbmini" : ""}" ${isNew ? "open" : ""}><summary class="card-t">🎯 Tu foco de esta semana <small class="muted">· ${n} meta${n === 1 ? "" : "s"}</small>${isNew ? ' <span class="badge r">Nuevo</span>' : ""}</summary>${focusHtml(c.weeklyGoals)}</details>`;
+  return `<details class="card focuscard ${isNew ? "fbmini" : ""}" ${isNew ? "open" : ""}><summary class="card-t">🎯 ${G?.next ? `Tu foco para la semana ${G.t}` : "Tu foco de esta semana"} <small class="muted">· ${n} meta${n === 1 ? "" : "s"}</small>${isNew ? ' <span class="badge r">Nuevo</span>' : ""}</summary>${focusHtml(c.weeklyGoals)}</details>`;
 }
 // ================================================================ PROGRESO
 async function progress() {
@@ -944,12 +955,12 @@ async function progress() {
   const days = await getDays(addDays(ymd(), -60), ymd());
   const keys = Object.keys(days).sort(), wv = keys.map((k) => days[k].weight ?? null);
   return `${head("Progreso")}
-  ${has("feedback") && (fb || (c.weeklyGoals || []).length) ? `<div class="card fbcard">
-    ${fb ? `<div class="card-t">Tu retroalimentación · Semana ${+fb.week.slice(1)}</div>
+  ${has("feedback") && (fb || liveGoals(c)) ? `<div class="card fbcard">
+    ${fb ? `<div class="card-t">Tu retroalimentación para la semana ${fb.forN}</div>
     ${fb.videoUrl ? `<button class="fbthumb" data-a="openFeedback">${thumbUrl(fb.videoUrl) ? `<img src="${thumbUrl(fb.videoUrl)}" alt="" onerror="this.remove()">` : ""}<span>${I.play}</span></button>` : ""}
     ${fb.text ? `<p class="fbmsg">${esc(fb.text)}</p>` : ""}
     ${!fb.videoUrl ? `<button class="btn small" data-a="openFeedback">Ver y calificar</button>` : ""}` : ""}
-    ${(c.weeklyGoals || []).length ? `<div class="goals-t">Tu foco esta semana</div>${focusHtml(c.weeklyGoals)}` : ""}</div>` : ""}
+    ${liveGoals(c) ? `<div class="goals-t">${liveGoals(c).next ? `Tu foco para la semana ${liveGoals(c).t}` : "Tu foco esta semana"}</div>${focusHtml(c.weeklyGoals)}` : ""}</div>` : ""}
   <a class="card" href="#peso"><div class="card-t">${I.scale}Peso corporal</div>${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: trend(wv), color: "var(--acc)", area: true, noLine: true }, { vals: wv, color: "var(--dim)", dots: true, noLine: true, r: 2.5 }, { vals: trend(wv), color: "var(--acc)", w: 3 }], { h: 130 })}</a>
   <div class="list">${has("prog_timeline") ? `<a href="#timeline"><span>Timeline<small>Un resumen de tus estadísticas semana a semana</small></span>${I.chev}</a>` : ""}
   <a href="#sueno"><span>Sueño<small>Registro y estadísticas</small></span>${I.chev}</a>
