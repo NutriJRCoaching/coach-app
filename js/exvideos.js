@@ -24,6 +24,8 @@ export const EX_VIDEOS = [
   { name: "Extensión de Tríceps Unilateral en Polea", file: "videos/extension-triceps-unilateral-polea.mp4", poster: "videos/extension-triceps-unilateral-polea.jpg", secs: 16, also: ["Extensión de Tríceps Uni Polea", "Extensión de tríceps unilateral polea", "Pushdown unilateral en polea", "Extensión de tríceps en polea a una mano"] },
   { name: "Pantorrilla en Prensa Horizontal", file: "videos/pantorrilla-prensa-horizontal.mp4", poster: "videos/pantorrilla-prensa-horizontal.jpg", secs: 25, also: ["Pantorrilla Prensa Horizontal", "Pantorrilla en Prensa", "Calf press en prensa horizontal"] },
   { name: "Remo T con Apoyo de Pecho", file: "videos/remo-t-apoyo-pecho.mp4", poster: "videos/remo-t-apoyo-pecho.jpg", secs: 15, also: ["Remo T apoyo pecho", "Remo T Espalda Completa", "Remo T con apoyo", "Remo en T con apoyo de pecho", "T-Bar Row"] },
+  { name: "Press Militar con Mancuernas", file: "videos/press-militar-mancuernas.mp4", poster: "videos/press-militar-mancuernas.jpg", secs: 14, also: ["Press Militar con Mancuernas Sentado", "Press de hombros con mancuernas", "Press militar mancuernas", "Press Militar DB"] },
+  { name: "Peso Muerto Piernas Rígidas con Mancuernas", file: "videos/peso-muerto-piernas-rigidas-mancuernas.mp4", poster: "videos/peso-muerto-piernas-rigidas-mancuernas.jpg", secs: 28, also: ["Peso Muerto Rumano con Mancuernas", "RDL con Mancuernas", "RDL DB", "Peso muerto piernas rígidas mancuernas"] },
 ];
 
 const isFile = (u) => /\.(mp4|webm|m4v|mov)(\?|#|$)/i.test(u || "") || /^blob:|firebasestorage/i.test(u || "");

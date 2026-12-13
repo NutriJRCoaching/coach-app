@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1243,3 +1243,9 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 - **Globo de ayuda instantáneo** (ui.js): todo elemento con `data-tip` muestra su texto al pasar el mouse, sin la espera del `title` del navegador, y no lo corta el scroll de la tabla. Usarlo de aquí en adelante en lugar de `title` para lo importante.
 - **Preparación para el cliente** (train.js `summaryView`): el resumen de cada sesión muestra "¿Qué tan preparado/a llegaste?" con su %, los puntos y "¿Cómo se calcula el %?" (`readyHtml(R, { client: true })`, sin la nota interna para el coach). Solo aparece si hay algún dato.
 - Pendiente conversado: Joaquín no está convencido del gris de fondo en general y quiere una estética más "aesthetic" en toda la app; por ahora solo se rehízo esta tabla.
+
+## v1.106.1 (13-dic) — Videos de Martín que faltaban + tanda nueva de 12 videos en revisión
+- Joaquín mandó 12 videos (13-dic). Se sacaron 17 clips (inicio/setup + 3 repeticiones; los videos con varios ejercicios se separaron: 1000232387 = curl martillo sentado + curl de bíceps sentado + press militar con mancuernas; 1000232511 = curl martillo de pie + curl alternado con supinación + curl de bíceps de pie + peso muerto piernas rígidas).
+- Subidos ya (los que faltaban en la rutina de Martín): **Press Militar con Mancuernas** (`videos/press-militar-mancuernas.mp4`, toma frontal 1000232510, 0–13,6 s) y **Peso Muerto Piernas Rígidas con Mancuernas** (`videos/peso-muerto-piernas-rigidas-mancuernas.mp4`, 1000232511 77,6–106 s, incluye tomar las mancuernas; reps lentas). Con eso la rutina de Martín queda con video en todos sus ejercicios (verificar en "Ver como cliente").
+- Los otros 15 clips quedaron en una página de revisión (artifact "Revisión videos IMA 13-dic") para que Joaquín confirme nombres; aún NO están en `videos/` ni en `EX_VIDEOS`. Nombres tentativos: Extensión de Tríceps Unilateral en Polea (otra toma; ya existe uno), Curl de Bíceps en Polea Baja con Barra, Curl de Bíceps Unilateral en Polea (de frente a la polea), Press Militar con Mancuernas (toma lateral), Curl Martillo / Curl de Bíceps con Mancuernas Sentado (otras tomas), Press de Pecho en Máquina (1000232417, muy oscuro: se aclaró con `eq`; nombre dudoso), Curl Martillo de Pie, Curl Alternado con Supinación de Pie, Curl de Bíceps con Mancuernas de Pie, Press Militar en Máquina de Discos (2 tomas: 512 y 513), Curl Predicador Unilateral en Máquina, Leg Extension Unilateral (2 tomas, gimnasios distintos: 515 y 516).
+- Cortes (segundos del original) en el scratch de esa sesión: 507 0–14,6 · 508 0,5–18,6 · 509 0,5–19,9 · 387 56,5–81,8 / 21–34,8 / 37–55 · 417 12–25 · 511 0,8–13,4 / 25,5–44 / 53–70,3 · 512 0–9,8 · 513 0–14,8 · 514 0–15,8 · 515 0–16,3 · 516 0–15,1.
