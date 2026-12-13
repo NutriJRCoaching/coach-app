@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1261,3 +1261,9 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 - Subidos: **Press de Pecho en Máquina Sentado** (1000232417 12–25 s, aclarado con `eq`) y **Curl de Bíceps Bilateral en Polea de Espaldas** (1000232508 0,5–18,6 s, barra en polea baja). Fullbody queda sin video en: Tríceps con Espalda Apoyada, Elevaciones Laterales en Polea y Remo (no venían en la tanda o no se reconocieron).
 - Joaquín: 1000232516 es **Leg Extension Unilateral** y 1000232515 es **Leg Extension Unilateral Alternado** (clip completo 0–29,5 s, 3 por pierna). Curl alternado con supinación: pidió 3 por brazo, pero la serie grabada tiene 2 por brazo → clip con la serie completa (25,5–47,8 s).
 - 1000232512/513 (máquina de discos amarilla) NO son press militar según Joaquín: nombre pendiente.
+
+## v1.106.4 (13-dic) — Tanda de videos del 13-dic con los nombres de Joaquín (30 videos en total)
+- Nombres confirmados por Joaquín en la página de revisión. Nuevos en `EX_VIDEOS`: Extensión de Tríceps Bilateral en Polea · Curl de Bíceps Bilateral en Polea de Frente · Curl Martillo Bilateral con Mancuernas Parado · Curl Alternado con Supinación Parado · Curl de Bíceps Bilateral con Mancuernas Parado · Press de Pecho Sentado en Máquina con Discos (1000232512) · Press Clavicular Sentado en Máquina con Discos (1000232513) · Curl Predicador Unilateral en Máquina · Leg Extension Unilateral (1000232516) · Leg Extension Unilateral Alternado (1000232515).
+- El de Martín se llama ahora **Press de Pecho Sentado en Máquina con Peso Integrado** (con "Press de Pecho en Máquina Sentado" en `also`, el nombre de su rutina).
+- Curl Martillo Bilateral con Mancuernas Sentado y Curl de Bíceps Bilateral con Mancuernas Sentado: Joaquín les puso el mismo nombre que los videos que ya existían → se REEMPLAZARON por las tomas nuevas (`curl-martillo-sentado-2.mp4`, `curl-biceps-sentado-2.mp4`; se borraron `curl-martillo-inclinado` y `curl-biceps-sentado`).
+- Revisado con node que cada nombre calza con un solo video (`sameEx`). Fullbody de Martín sin video: Extensión de Tríceps Bilateral en Polea con Espalda Apoyada, Elevaciones Laterales en Polea y Remo.
