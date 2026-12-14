@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1349,3 +1349,8 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.111.4 (14-dic) — Nombre, video y tips del ejercicio se actualizan al tiro para el cliente
 - Joaquín cambió en la rutina de Martín "Press de Pecho…" por "Press Clavicular Sentado en Máquina con Discos" y en la vista cliente seguía el video de peso integrado: `routineFor` le mostraba la versión de la semana (`changes.base`) porque Martín ya había entrenado esa semana y los cambios esperan a la siguiente.
 - Ahora `routineFor` toma siempre de la versión actual lo FIJO del ejercicio: `name, libId, video, notes (tips), tempo, rest, alts` (además de `uni` y `pair`). Solo series/reps/RIR/kg sugerido y el comentario de la semana esperan a la semana siguiente. El aviso de "modificaciones" sigue saliendo la semana siguiente como antes.
+
+## v1.111.5 (14-dic) — Abductores tenía un video de leg curl
+- Joaquín: "Abductores en Máquina sigue teniendo el video de leg curl". `abductores.mp4` (VID_20261023, piernas elevadas hacia adelante, luces moradas) es otra toma de **Leg Curl Sentado** → queda sin enlazar como `videos/leg-curl-sentado-otra-toma-sin-uso.mp4` (el Leg Curl usa `leg-curl-sentado-2.mp4`, que mandó hoy).
+- **Abductores en Máquina** ahora usa el clip de la máquina "Piernas 04" con el torso inclinado hacia adelante (VID_20261201, 9 s): `videos/abductores-maquina-2.mp4`. Este es el que Joaquín reconoció hoy como abductores.
+- Historial de confusiones con estos tres videos (v1.103.4, v1.104.2–3, v1.111.1): ante la duda, preguntarle a Joaquín qué ejercicio es antes de enlazarlo.
