@@ -411,10 +411,12 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
   const outlier = (k, f, r) => { const v = f(r); if (v == null || v === 0) return null;
     const base = [...R, ...pR].filter((q) => q !== r).map(f).filter((x) => x != null && x !== 0); if (base.length < 4) return null; const m = med(base); if (!m) return null;
     if (k === "weight" || k === "wcorr") return Math.abs(v - m) >= 1.5 ? { m, v } : null;
+    // Pasos bajos NO se marcan (1.000–3.000 es normal si se quedó en la casa): solo menos de 1.000, que suele ser que olvidó anotarlos
+    if (k === "steps" && v < m) return v < 1000 ? { m, v, low1k: true } : null;
     const T = OUT[k]; if (!T) return null; const q = v / m; return q <= T[0] || q >= T[1] ? { m, v, q } : null; };
   const num = ([k, l, f0, goal, fmt]) => { const f = (r) => (revNo(r.x, k) ? null : f0(r)), a = agg(R, f), pa = agg(pR, f);
     const O = new Map(R.map((r) => [r, outlier(k, f, r)]).filter(([, o]) => o)), aClean = O.size ? agg(R.filter((r) => !O.has(r)), f) : null;
-    const otip = (o) => `Muy fuera de lo habitual: ${fmt(o.v)} vs ~${fmt(o.m)} de costumbre${o.q ? ` (${o.q >= 1 ? "×" + String(r1(o.q)).replace(".", ",") : String(Math.round(o.q * 100)) + " %"})` : ""}. Puede mover el promedio de toda la semana: ¿hizo algo distinto ese día o fue un error al anotar?`;
+    const otip = (o) => o.low1k ? `Menos de 1.000 pasos (${fmt(o.v)}): ¿se le olvidó anotarlos o no llevó el celular?` : `Muy fuera de lo habitual: ${fmt(o.v)} vs ~${fmt(o.m)} de costumbre${o.q ? ` (${o.q >= 1 ? "×" + String(r1(o.q)).replace(".", ",") : String(Math.round(o.q * 100)) + " %"})` : ""}. Puede mover el promedio de toda la semana: ¿hizo algo distinto ese día o fue un error al anotar?`;
     const cellO = (r) => { const h = cell(k, f0(r), goal, fmt, r.x), o = O.get(r); return o ? h.replace(/<\/td>$/, ` <span class="outl" data-tip="${esc(otip(o))}">⚠</span></td>`).replace(/^<td class="/, '<td class="hasout ') : h; };
     return `<tr><td><b>${l}</b></td>${R.map(cellO).join("")}<td class="sumc ${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b>${O.size && aClean != null ? ` <span class="outl" data-tip="${esc(`Sin ${O.size === 1 ? "el día fuera de lo habitual" : `los ${O.size} días fuera de lo habitual`} el promedio sería ${fmt(aClean)}`)}">⚠</span>` : ""}</td><td class="goalc">${goal ? fmt(goal) : ""}</td><td class="vsc">${cmp(a, pa, ["weight", "wcorr", "sleep"].includes(k), k === "weight" || k === "wcorr")}</td></tr>`; };
   // v1.66.3: el cardio es semanal y se define en UN solo lugar (Entrenamiento → Configuración, c.cardio): veces × minutos y días sugeridos.

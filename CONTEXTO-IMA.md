@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.5**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.6**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1270,3 +1270,6 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 
 ## v1.106.5 (13-dic) — Líneas entre Promedio / Objetivo / vs sem. ant.
 - Pedido de Joaquín: en "La semana en números" las 3 columnas del final llevan una línea entre ellas y un tono distinto cada una (Promedio azul más marcado, Objetivo azul suave, vs sem. ant. violeta suave). Solo CSS (`.tl .sumc/.goalc/.vsc`).
+
+## v1.106.6 (13-dic) — ⚠ de pasos bajos solo bajo 1.000
+- Joaquín: dar 1.000–3.000 pasos no es raro (un día en la casa), así que los pasos BAJOS ya no se marcan como fuera de lo habitual; solo menos de 1.000 ("¿se le olvidó anotarlos o no llevó el celular?"). Los pasos altos siguen marcándose desde el doble de lo habitual.
