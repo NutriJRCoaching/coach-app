@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.108.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.108.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1315,3 +1315,6 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - **Registro**: `medidaInfo` (voice.js) ahora entiende "¾ taza", "1 ½ taza", "2 ½ cdas", "3/4 de unidad", usa la 1ª alternativa de "3 cdas o ¼ taza" y pone la unidad en singular (`parseMedida`). `medidaInfo2` = 2ª medida, solo si no casi coincide con la del manual (±25 %). En "¿Cómo lo vas a registrar?" salen Gramos + medida del manual (+ 2ª medida). La voz también reconoce la 2ª medida ("1 pechuga").
 - **Panel · Alimentación**: vuelve a mostrarse "Porciones por grupo · según tu manual de intercambio" (la tabla `grpT` estaba calculada pero no se dibujaba). Usa la porción VIGENTE del manual por nombre del alimento (`basePor`) o por código del envasado (`OFF_POR`), no la guardada en el registro, así las semanas pasadas también cuentan con 200 ml = 1 porción de leche.
 - Probado en modo demo (Pixel 7): Timeline con 2 retros (abre la de la semana 3 con su título), registro de leche semidescremada ("taza (200 g)"), pechuga cocida, avena ("cda (7 g)"), queso chanco ("tajada laminada (40 g)"), lenteja cocida; panel Alimentación con la tabla por grupo; sin errores de consola.
+
+## v1.108.1 (14-dic) — Aviso de la retro anterior sin ver (pedido de Joaquín)
+- Si el cliente no vio (≥ 90 %) el video de la retro de la **semana inmediatamente anterior** (ya salió del inicio por la regla v1.105.2), ahora le aparece en el inicio la tarjeta "No alcanzaste a ver tu retroalimentación · La de la semana N · llevas el X %" (con barrita; abre ese video con `openFeedback` + `data-w`) y el pendiente rojo "Ver tu retroalimentación de la semana N" (lleva a `#timeline`). `prevUnseenFb()` en client.js usa `fbHistory()`; solo la semana N−1 y solo si tiene video, para no acumular avisos de semanas viejas. Desaparece al verla completa. Probado en demo (Pixel 7) sin errores.
