@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.6**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.7**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1273,3 +1273,10 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 
 ## v1.106.6 (13-dic) — ⚠ de pasos bajos solo bajo 1.000
 - Joaquín: dar 1.000–3.000 pasos no es raro (un día en la casa), así que los pasos BAJOS ya no se marcan como fuera de lo habitual; solo menos de 1.000 ("¿se le olvidó anotarlos o no llevó el celular?"). Los pasos altos siguen marcándose desde el doble de lo habitual.
+
+## v1.106.7 (13-dic) — Últimos 3 videos del Fullbody de Martín (33 videos en total)
+- **Extensión de Tríceps Bilateral en Polea con Espalda Apoyada** (archivo "Extensión_Bilateral_Agarre_V", agarre en V, espalda contra la columna; 0–11,8 s con el setup de tomar el agarre arriba).
+- **Elevación Lateral Unilateral en Polea** (VID_20260914, 0–14,5 s, recortado a la persona porque se veía chica; `also` "Elevaciones Laterales en Polea", el nombre de la rutina de Martín).
+- **Remo T con Apoyo de Pecho Agarre Neutro** (VID_20261205, máquina amarilla, 0–15,6 s; `also` "Remo" = nombre exacto en el Fullbody de Martín). Nombre puesto por Claude: confirmar con Joaquín.
+- Con esto el Fullbody de Martín tiene video en los 10 ejercicios.
+- Pendiente pedido por Joaquín (13-dic, "quizá mañana"): lista de todos los videos por grupo muscular, dejarlos como ejercicios de la biblioteca con su nombre, y ajustar los nombres en las rutinas de los clientes para que cada ejercicio tenga su video y sus tips.
