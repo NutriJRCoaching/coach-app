@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.112.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.113.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1365,3 +1365,9 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.112.1 (14-dic) — Ajuste de Joaquín a los criterios de preparación
 - "Comí más" vuelve a **amarillo** (pudo rendirle, o dejarlo hinchado/con distensión y no poder esforzarse).
 - Cuánto antes comió: opciones "2 a 2,5 h" (verde) y "2,5 a 3 h" (amarillo) en vez de "2 a 3 h" → **verde de 30 min a 2,5 h, amarillo desde 2,5 h**. Respuestas antiguas "2 a 3 h" se leen como amarillo. Menos de 30 min: verde solo con "Sí, lo que tocaba" (Joaquín lo aprobó, con el ojo de que el preentreno calculado puede ser mucho para digerir en < 30 min según el cliente).
+
+## v1.113.0 (14-dic) — Check-in: horas de dormir/despertar promedio y ⚠ de alimentación que lleva al día
+- "La semana en números" (weekTable), en Hidratación y descanso: filas **Hora de dormir** y **Hora de despertar** con la hora de cada día, el **promedio** (la de dormir cruza medianoche: 23:30 y 0:30 → 0:00), su horario ideal (`sleepBed`/`sleepWake`) en Objetivo y el promedio de la semana anterior en "vs sem. ant.".
+- En Alimentación (kcal, CHO, lípidos, proteína), el ⚠ de día fuera de lo habitual es clickeable (`goFoodDay`): baja a "2 · Alimentación · macros del día a día", abre ese día con lo que comió y lo destaca un momento (`tr.dayrow[data-d]`, clase `flash`).
+- Probado en demo.
+- Consulta de Joaquín sobre micronutrientes (calcio 448 mg/día con ~4 lácteos): los valores por 100 g (USDA) están bien, pero solo cuentan alimentos con nombre exacto en `MICROS`; los envasados de Open Food Facts traen solo fibra, azúcares, grasa saturada y sodio (calcio = 0) y los alimentos creados por el cliente/preparaciones no tienen micros → el calcio queda subestimado. Además la "cobertura" se calcula por kcal y cuenta los envasados como cubiertos aunque les falte el calcio. Mejora propuesta (pendiente de aprobación): cobertura por nutriente y completar micros de envasados con su equivalente genérico.
