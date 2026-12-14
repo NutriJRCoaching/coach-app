@@ -246,6 +246,13 @@ function paint(html) {
       // en vivo) y eso cerraba "Preparación" y otros desplegables a los segundos de abrirlos.
       if (from.tagName === "DETAILS" && from.open !== to.hasAttribute("open")) { if (from.open) to.setAttribute("open", ""); else to.removeAttribute("open"); }
       if (from.isEqualNode(to)) return false;
+      // v1.107.0 (Joaquín: "se me borró lo que había anotado"): en el panel, un campo que editaste y aún no se guarda no se pisa al
+      // redibujar (pendientes en vivo), mientras lo guardado en el servidor no haya cambiado. Antes solo se protegía el campo con el cursor.
+      if (root.classList.contains("coach") && /^(INPUT|TEXTAREA)$/.test(from.tagName) && !/^(checkbox|radio|file|range|button|submit|hidden)$/.test(from.type) && from.value !== from.defaultValue) {
+        const sameField = from.id ? from.id === to.id : ["rid", "k", "j", "f", "aChange", "aInput"].every((k) => from.dataset[k] === to.dataset[k]);
+        const toDefault = to.tagName === "TEXTAREA" ? to.textContent : to.getAttribute("value") || "";
+        if (sameField && toDefault === from.defaultValue) return false;
+      }
       if ((from.tagName === "AUDIO" || from.tagName === "VIDEO") && !from.paused && from.getAttribute("src") === to.getAttribute("src")) return false;
       // El campo donde se escribe no se toca… salvo que ahora sea otro campo (otra rutina u otro dato): ahí se actualiza (v1.68)
       if (from === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) && from.type !== "checkbox" && from.type !== "radio") {
@@ -286,9 +293,20 @@ setRefresher(render);
 // v1.105: si el servidor trajo algo nuevo de un cliente, el panel recalcula al tiro los pendientes de ESE cliente (antes quedaban viejos hasta recargar)
 db.onStale = (keys = []) => {
   if (S.role === "coach") { const ids = new Set(keys.map((k) => (k.match(/^[dc]:clients\/([^/]+)\//) || [])[1]).filter(Boolean)); for (const id of ids) window.dispatchEvent(new CustomEvent("ima-alerts", { detail: id })); }
-  if (!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select")) render();
+  if (!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select") && !document.body.classList.contains("rec-on")) render();
 };
-addEventListener("hashchange", () => { if (document.querySelector(".sheet-bg")) closeSheet(); render(); });
+// v1.107.0 (Joaquín: "me movía dentro del panel y me llevaba a otro lado mientras grababa la retro"): mientras grabas no se puede salir
+// de la ficha del cliente (sí moverse entre sus pestañas). Un gesto de "atrás" del navegador o del trackpad queda anulado.
+let REC_BASE = null;
+addEventListener("hashchange", () => {
+  const recOn = document.body.classList.contains("rec-on");
+  if (!recOn) REC_BASE = null;
+  else {
+    if (!REC_BASE) { const m = (root.dataset.route || "").match(/^#coach\/c\/[^/]+/); REC_BASE = m ? m[0] : root.dataset.route || ""; }
+    if (REC_BASE && !location.hash.startsWith(REC_BASE)) { history.replaceState(null, "", root.dataset.route || REC_BASE); toast("Estás grabando: termina la grabación para salir de este cliente"); return; }
+  }
+  if (document.querySelector(".sheet-bg")) closeSheet(); render();
+});
 
 // ---------------------------------------------------------- BOOT
 (async () => {

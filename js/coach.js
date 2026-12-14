@@ -28,6 +28,7 @@ import { REAL_FOODS } from "./realfoods.js";
 import { menusEditor } from "./menus.js";
 import { undoSource, track, forget } from "./undo.js";
 import { afterActs } from "./ui.js";
+import { duo } from "./duo.js";
 import { BUILTIN_TEMPLATES } from "./templates.js";
 import { loadCtx, alertsFor, levelOf, SERVICES, SERVICE_GROUPS, emailKey, checkinDayTxt, recoveryFlags } from "./alerts.js";
 
@@ -341,6 +342,37 @@ act("cwShift", (el) => { CW.n += +el.dataset.n; refresh(); });
 const diffDaysC = (a, b) => Math.round((new Date(a + "T12:00") - new Date(b + "T12:00")) / 86400000);
 
 // ---------- Resumen (v1.72, idea de tracked.gg): lo esencial del cliente en tarjetas, sin cambiar de pestaña
+// v1.107.0 (Joaquín): en el Resumen, sueño con hora promedio de acostarse y despertar, el cardio con su tipo, y la digestión con sus molestias
+const toMinC = (t) => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const minToC = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const avgClock = (L, night) => { const v = L.map(toMinC).filter((x) => x != null).map((x) => (night && x < 12 * 60 ? x + 1440 : x)); return v.length ? minToC(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+function sleepCard(c, days, today) {
+  const L = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => [d, days[d]?.sleep]).filter(([, s]) => s?.bed || s?.wake);
+  if (!L.length) return "";
+  const bed = avgClock(L.map(([, s]) => s.bed), true), wake = avgClock(L.map(([, s]) => s.wake)), hrs = L.map(([d]) => sleepHours(days[d]?.sleep)).filter((x) => x != null);
+  const lateBed = toMinC(c.sleepBed), isLate = (b) => { const m = toMinC(b); if (m == null || lateBed == null) return false; const n = (x) => (x < 12 * 60 ? x + 1440 : x); return n(m) - n(lateBed) >= 30; };
+  return `<div class="card sumc"><div class="card-t">${duo("sueno")}Sueño <span class="muted">· últimos 7 días</span></div>
+  <div class="sstats"><div class="sstat"><small>Se acuesta</small><b>${bed || "—"}</b>${c.sleepBed ? `<span>ideal ${esc(c.sleepBed)}</span>` : ""}</div><div class="sstat"><small>Despierta</small><b>${wake || "—"}</b>${c.sleepWake ? `<span>ideal ${esc(c.sleepWake)}</span>` : ""}</div><div class="sstat"><small>Duerme</small><b>${hrs.length ? String(Math.round((hrs.reduce((a, b) => a + b, 0) / hrs.length) * 10) / 10).replace(".", ",") + " h" : "—"}</b>${c.sleep ? `<span>meta ${String(c.sleep).replace(".", ",")} h</span>` : ""}</div></div>
+  <div class="slp7 mt"><span class="h">DÍA</span><span class="h">SE ACOSTÓ</span><span class="h">DESPERTÓ</span><span class="h">HORAS</span>${L.map(([d, s]) => { const h = sleepHours(s); return `<span class="muted">${fmtDate(d).split(" ").slice(0, 2).join(" ")}</span><span class="${isLate(s.bed) ? "late" : ""}">${esc(s.bed || "—")}</span><span>${esc(s.wake || "—")}</span><span>${h != null ? String(Math.round(h * 10) / 10).replace(".", ",") : "—"}</span>`; }).join("")}</div>
+  ${lateBed != null && L.some(([, s]) => isLate(s.bed)) ? `<p class="small muted mt">En amarillo: se acostó 30 min o más después de su hora ideal.</p>` : ""}</div>`;
+}
+function cardioCard(c, days, now, today) {
+  const L = now.days.filter((d) => d <= today).flatMap((d) => (days[d]?.cardio || []).map((x) => ({ d, ...x })));
+  const pl = c.cardio || {};
+  if (!L.length && !pl.perWeek) return "";
+  return `<div class="card sumc"><div class="card-t">${duo("cardio")}Cardio <span class="muted">· semana ${now.n}</span>${pl.perWeek ? ` <span class="badge ${L.length >= pl.perWeek ? "g" : ""}">${L.length} de ${pl.perWeek}</span>` : ""}</div>
+  ${L.length ? L.map((x) => `<div class="mol"><b>${esc(x.type || "Cardio")}</b> · ${x.min ? x.min + " min" : "—"}${x.int ? " · " + esc(String(x.int).toLowerCase()) : ""}<small>${fmtDate(x.d)}${x.note ? " · " + esc(x.note) : ""}</small></div>`).join("") : `<p class="small muted">Aún no registra cardio esta semana.</p>`}
+  ${pl.perWeek || pl.type ? `<p class="small muted mt">Programado: ${[pl.perWeek ? pl.perWeek + " por semana" : "", pl.type ? esc(pl.type) : "", pl.minutes ? pl.minutes + " min" : "", pl.intensity ? esc(String(pl.intensity).toLowerCase()) : ""].filter(Boolean).join(" · ")}</p>` : ""}</div>`;
+}
+function digestCard(days, now, today) {
+  const wd = now.days.filter((d) => d <= today), reg = wd.filter((d) => days[d]?.depos != null || days[d]?.bristol || days[d]?.gut);
+  if (!reg.length) return "";
+  const dep = wd.filter((d) => days[d]?.depos != null), br = wd.map((d) => days[d]?.bristol).filter(Boolean), mode = br.length ? [...br].sort((a, b) => br.filter((x) => x === b).length - br.filter((x) => x === a).length)[0] : null;
+  const mol = wd.filter((d) => days[d]?.gut);
+  return `<div class="card sumc"><div class="card-t">${duo("digestion")}Digestión <span class="muted">· semana ${now.n}</span></div>
+  <div class="sstats"><div class="sstat"><small>Deposiciones/día</small><b>${dep.length ? String(Math.round((dep.reduce((t, d) => t + (+days[d].depos || 0), 0) / dep.length) * 10) / 10).replace(".", ",") : "—"}</b><span>${dep.length} días anotados</span></div><div class="sstat"><small>Bristol más frecuente</small><b>${mode ? "Tipo " + mode : "—"}</b><span>${br.length ? br.length + " días" : "sin datos"}</span></div><div class="sstat ${mol.length ? "y" : "g"}"><small>Días con molestias</small><b>${mol.length}</b></div></div>
+  ${mol.map((d) => `<div class="mol"><b>${esc(days[d].gutSx?.list?.filter((x) => x !== "Ninguna").join(", ") || "Molestias")}</b>${days[d].gutSx?.int ? " · " + esc(days[d].gutSx.int.toLowerCase()) : ""}<small>${fmtDate(d)}${days[d].gutSx?.when ? " · " + esc(days[d].gutSx.when.toLowerCase()) : ""}${days[d].gutSx?.note ? " · " + esc(days[d].gutSx.note) : !days[d].gutSx ? " · " + esc(days[d].gut) : ""}</small></div>`).join("")}</div>`;
+}
 async function summaryView(c0) {
   const c = applyStage(c0), cid = c0.id, today = ymd(), now = weekInfo(c0, today);
   const [days, sessions, routines, cis, fbs, pains] = await Promise.all([getDays(addDays(today, -41), today, cid), getSessions(cid), getRoutines(cid), db.list(`clients/${cid}/checkins`).catch(() => []), db.list(`clients/${cid}/feedbacks`).catch(() => []), db.list(`clients/${cid}/pains`).catch(() => [])]);
@@ -379,6 +411,7 @@ async function summaryView(c0) {
     ${lims.length ? `<p class="small">🩹 ${lims.map((l) => `${esc(l.title || l.target)} · ${LIMIT_MODE[l.mode]}`).join(" · ")}</p>` : '<p class="small muted">Sin limitaciones activas</p>'}${newP.length ? `<p class="small r">Le molestó: ${newP.map((p) => esc(p.exName)).join(", ")}</p>` : ""}
     ${recoveryFlags({ days28: days, sessions }).map((t) => `<p class="small y">⚠ ${esc(t)}</p>`).join("")}</a>
   ${c0.service === "entrenamiento" ? "" : `<a class="card sumc" href="#coach/c/${cid}/etapas"><div class="card-t">🎯 Etapa</div><div class="big2" style="color:${phaseColor(c.phase)}">${esc(c.phase || "Sin etapa")}</div><p class="small muted">${c.kcal ? `${(+c.kcal).toLocaleString("es-CL")} kcal · C ${c.cho ?? "–"} · L ${c.fat ?? "–"} · P ${c.prot ?? "–"}` : "Sin metas"}</p></a>`}
+  ${sleepCard(c0, days, today)}${cardioCard(c0, days, now, today)}${digestCard(days, now, today)}
   <div class="card sumc"><div class="card-t">📝 Tus notas <small class="muted">(solo tú)</small></div><textarea rows="4" data-a-change="sumNote" placeholder="Lo que quieres recordar de este cliente">${esc(c0.notes || "")}</textarea>
     ${c0.payDate ? `<p class="small muted">Próximo pago: ${fmtDate(c0.payDate)}</p>` : ""}
     ${c0.paused ? "" : `<button class="btn tiny ghost" data-a="pauseOn">⏸ Pausar asesoría</button>`}</div>
@@ -1632,24 +1665,43 @@ async function fbBlock(c, w) {
     ${driveReady() ? `<button class="btn primary block" data-a="recUpload">Subir a mi Drive y poner el link</button>` : `<p class="small"><span class="badge y">Falta conectar Google Drive</span> Mientras, descárgalo y súbelo tú (o pídeme que te guíe para conectarlo).</p>`}
     <button class="btn block" data-a="recDownload">Descargar video</button><button class="btn ghost block" data-a="recDiscard">Descartar</button><div id="upP" class="small muted"></div></div></div>
     <details class="small"><summary class="muted">Transcripción automática (de Chrome; se usa para los subtítulos y puede tener errores)</summary><textarea id="fbTr" rows="5">${esc(L.transcript || "")}</textarea></details>` : ""}</div>`;
+  FBK = `ima-fbdraft-${c.id}-${w.key}`; const dr = fbDraftGet(FBK);
   return `${rec}<div class="card coach-only"><div class="card-t">Publicar tu retro · Semana ${w.n}</div><p class="muted small">Le aparece en el inicio como “Tu coach te envió tu retroalimentación para la semana ${w.n + 1}” hasta que termine esa semana, junto con su foco.</p>
-  <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(fb.videoUrl || L?.link || "")}"></label>
-  <label>Resumen del video (opcional, uno por línea · el cliente lo ve debajo del video)<textarea id="fbP" rows="5">${esc((fb.points || []).join("\n"))}</textarea></label>
-  <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(chaptersTxt(fb, L))}</textarea></label>
-  <label>Mensaje tuyo (opcional · aparece arriba en su Progreso)<textarea id="fbT" rows="4">${esc(fb.text || "")}</textarea></label>
+  ${dr ? `<div class="fbdraft small"><span>📝 Tienes un borrador sin publicar de esta retro (se guarda solo mientras escribes).</span><button class="btn tiny ghost" data-a="fbDraftDrop">Descartar borrador</button></div>` : ""}
+  <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(dr?.fbV ?? (fb.videoUrl || L?.link || ""))}"></label>
+  <label>Resumen del video (opcional, uno por línea · el cliente lo ve debajo del video)<textarea id="fbP" rows="5">${esc(dr?.fbP ?? (fb.points || []).join("\n"))}</textarea></label>
+  <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(dr?.fbCh ?? chaptersTxt(fb, L))}</textarea></label>
+  <label>Mensaje tuyo (opcional · aparece arriba en su Progreso)<textarea id="fbT" rows="4">${esc(dr?.fbT ?? (fb.text || ""))}</textarea></label>
   ${ciW?.foco ? `<p class="small">Foco que propuso en su check-in: <b>${esc(ciW.foco)}</b></p>` : ""}
-  ${(GE = goalGroups(goals).map((g) => ({ t: g.t, items: g.items.join("\n") })), "")}<div class="ge"><div class="small"><b>Foco de la semana por tema</b> <span class="muted">· una meta por línea · en el próximo check-in le preguntamos por cada una</span></div><div id="geBox">${geHtml()}</div><textarea id="fbG" hidden>${esc(goals.join("\n"))}</textarea></div>
+  ${(geInit(FBK, dr, goals), "")}<div class="ge"><div class="small"><b>Foco de la semana por tema</b> <span class="muted">· una meta por línea · en el próximo check-in le preguntamos por cada una</span></div><div id="geBox">${geHtml()}</div><textarea id="fbG" hidden>${esc(geLinesTxt())}</textarea></div>
   <button class="btn primary" data-a="fbSave" data-w="${w.key}">Publicar al cliente</button></div>`;
 }
 // v1.96: editor del foco por tema (Sueño, Alimentación…). Se guarda como líneas "Tema:" / "- meta" en #fbG (lo lee fbSave)
-let GE = [];
+let GE = [], GE_KEY = null, FBK = null;
+// v1.107.0 (Joaquín: "anoté el foco por tema de Marian y de repente se me borró todo"): el panel se redibuja solo (pendientes en vivo)
+// y cada redibujo volvía a cargar el foco desde lo PUBLICADO, borrando lo que estabas escribiendo. Ahora lo que escribes en la retro
+// (link, resumen, capítulos, mensaje y foco por tema) queda en un borrador en este navegador hasta que publiques o lo descartes.
+function fbDraftGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }
+function fbDraftSave() {
+  if (!FBK || !document.getElementById("fbV")) return;
+  const v = (id) => document.getElementById(id)?.value ?? "";
+  try { localStorage.setItem(FBK, JSON.stringify({ fbV: v("fbV"), fbP: v("fbP"), fbCh: v("fbCh"), fbT: v("fbT"), GE, at: Date.now() })); } catch {}
+}
+function geInit(key, dr, goals) {
+  if (GE_KEY === key) return; // mismo cliente y semana: se queda lo que estás escribiendo
+  GE_KEY = key;
+  GE = dr?.GE?.length ? dr.GE.map((g) => ({ t: g.t || "", items: g.items || "" })) : goalGroups(goals).map((g) => ({ t: g.t, items: g.items.join("\n") }));
+}
+const geLinesTxt = () => goalLines(GE.map((g) => ({ t: g.t, items: String(g.items).split("\n").map((x) => x.replace(/^\s*[-•*–]\s*/, "")) }))).join("\n");
+document.addEventListener("input", (e) => { if (e.target?.matches?.("#fbV,#fbP,#fbCh,#fbT")) fbDraftSave(); });
+act("fbDraftDrop", async () => { if (!(await confirmBox("¿Descartar el borrador y volver a lo publicado?", "Descartar"))) return; try { localStorage.removeItem(FBK); } catch {} GE_KEY = null; refresh(); });
 function geHtml() {
   if (!GE.length) GE = [{ t: "", items: "" }];
   return `<datalist id="gthemes">${GOAL_THEMES.map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>${GE.map((g, k) => `<div class="ge-b"><div class="row gap"><span class="ge-ic">${themeIcon(g.t)}</span><input class="grow" list="gthemes" value="${esc(g.t)}" placeholder="Tema (Sueño, Alimentación…)" data-a-input="geT" data-k="${k}"><button class="icon-btn" data-a="geDel" data-k="${k}" title="Quitar tema">✕</button></div>
     <textarea rows="${Math.max(2, String(g.items).split("\n").length)}" placeholder="Una meta por línea" data-a-input="geI" data-k="${k}">${esc(g.items)}</textarea></div>`).join("")}
   <button class="btn tiny ghost" data-a="geAdd">＋ Tema</button>`;
 }
-const geSync = () => { const t = $("#fbG"); if (t) t.value = goalLines(GE.map((g) => ({ t: g.t, items: String(g.items).split("\n").map((x) => x.replace(/^\s*[-•*–]\s*/, "")) }))).join("\n"); };
+const geSync = () => { const t = $("#fbG"); if (t) t.value = geLinesTxt(); fbDraftSave(); };
 act("geT", (el) => { GE[+el.dataset.k].t = el.value; const ic = el.parentElement.querySelector(".ge-ic"); if (ic) ic.textContent = themeIcon(el.value); geSync(); });
 act("geI", (el) => { GE[+el.dataset.k].items = el.value; el.rows = Math.max(2, el.value.split("\n").length); geSync(); });
 act("geAdd", () => { GE.push({ t: "", items: "" }); $("#geBox").innerHTML = geHtml(); geSync(); });
@@ -1784,6 +1836,7 @@ act("fbSave", async (el) => {
   resetAlerts();
   await db.set("clients/" + CW.cid, { feedback: fb, goalsWeek: fb.week, weeklyGoals: $("#fbG").value.split("\n").map((x) => x.trim()).filter(Boolean) });
   if (L && fb.videoUrl) recPut(null); // ya publicada CON su video: la copia guardada en el navegador ya no hace falta
+  try { localStorage.removeItem(FBK); } catch {} GE_KEY = null; // v1.107.0: publicado, el borrador ya no hace falta
   toast("Publicado ✓");
 });
 
@@ -1839,7 +1892,7 @@ async function dataView(c) {
   ${byPlan ? `<p class="small muted">Calorías, macros y pauta se definen en <a href="#coach/c/${c.id}/plan"><b>Plan alimentación</b></a> (un plan por etapa) y las etapas en <a href="#coach/c/${c.id}/etapas"><b>Etapas</b></a>. Los pasos van en <b>Etapas</b>. Aquí quedan agua y sueño.</p>` : ""}
   <div class="grid3">${c.service === "entrenamiento" || validSt(c).length ? "" : `<label>Etapa (si no hay etapas definidas)<select name="phase">${Object.keys(PHASES).map((p) => `<option ${c.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>`}
   ${byPlan ? "" : `${f("kcal", "Calorías", "number")}${f("cho", "CHO (g)", "number")}${f("fat", "Lípidos (g)", "number")}${f("prot", "Proteína (g)", "number")}`}
-  ${c.service === "entrenamiento" ? f("steps", "Pasos", "number") : ""}${f("water", "Agua (ml)", "number")}${f("sleep", "Sueño (h)", "number", 'step="0.5"')}</div>
+  ${c.service === "entrenamiento" ? f("steps", "Pasos", "number") : ""}${f("water", "Agua (ml)", "number")}${f("sleep", "Sueño (h)", "number", 'step="0.5"')}${f("sleepBed", "Hora ideal para acostarse", "time")}${f("sleepWake", "Hora ideal para despertar", "time")}</div>
   <p class="muted small">Agua: si la dejas en blanco es <b>automática</b> (40 ml por kg del último peso registrado): hoy sería <b id="wSug">—</b>.</p>
   ${c.service === "entrenamiento" ? `<div class="card-t mt">Alimentación</div><label>Indicaciones de alimentación (las ve en su calculadora de macros; vacío = nada)<textarea name="planNotes" rows="2">${esc(c.plan?.notes || "")}</textarea></label>` : ""}
   ${c.service === "entrenamiento" ? `<div class="card-t mt">Calculadora de macros del cliente (solo entrenamiento)</div>

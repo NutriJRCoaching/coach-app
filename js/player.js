@@ -53,6 +53,8 @@ export async function openFeedbackPlayer(fb) {
     ${(fb.points || []).length ? `<div class="goals-t">Resumen del video</div><ul class="fbpts">${fb.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
     <div id="fbSurvey">${done ? thanks() : isFile(u) && P.max < 90 ? `<p class="muted small center">Al terminar el video te haré 3 preguntas cortas 🙌</p>` : survey()}</div>`, { wide: true, onClose: saveViewed });
   const v = $("#fbVid");
+  // v1.107.0: si el video no se puede medir (YouTube, link externo) o no hay video, abrirlo cuenta como visto (para que no quede pendiente)
+  if (!v && !S.preview) { P.max = 100; saveViewed(); }
   if (v) {
     v.playbackRate = sp;
     resumeSetup(v, fb, prev);
