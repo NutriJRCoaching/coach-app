@@ -395,7 +395,7 @@ const dayVal = (x, k) => { if (!x || revNo(x, k)) return null; if (["kcal", "cho
 const ma7 = (vals) => vals.map((_, i) => { const w = vals.slice(Math.max(0, i - 6), i + 1).filter((v) => v != null); return w.length >= 2 ? avg(w) : null; });
 // Tabla de la semana día a día (Timeline y Check-in). v1.66: cada dato junto a lo suyo — pesaje bajo el peso, cardio bajo los pasos,
 // calidad de sueño y cafeína bajo el sueño.
-function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
+function weekTable(c, w, days, pdays, prevW, plan, extra = "", hist = null) {
   const ph = c.phase || "";
   const R = w.days.map((d) => { const x = days[d] || {}; return { d, x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
   const pR = prevW.days.map((d) => { const x = pdays[d] || {}; return { x, t: dayTotals(x), sl: sleepHours(x.sleep), water: sum(x.water || [], (y) => y.ml), cardio: sum(x.cardio || [], (y) => y.min) }; });
@@ -418,7 +418,16 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "") {
     const O = new Map(R.map((r) => [r, outlier(k, f, r)]).filter(([, o]) => o)), aClean = O.size ? agg(R.filter((r) => !O.has(r)), f) : null;
     const otip = (o) => o.low1k ? `Menos de 1.000 pasos (${fmt(o.v)}): ¿se le olvidó anotarlos o no llevó el celular?` : `Muy fuera de lo habitual: ${fmt(o.v)} vs ~${fmt(o.m)} de costumbre${o.q ? ` (${o.q >= 1 ? "×" + String(r1(o.q)).replace(".", ",") : String(Math.round(o.q * 100)) + " %"})` : ""}. Puede mover el promedio de toda la semana: ¿hizo algo distinto ese día o fue un error al anotar?`;
     const cellO = (r) => { const h = cell(k, f0(r), goal, fmt, r.x), o = O.get(r); return o ? h.replace(/<\/td>$/, ` <span class="outl" data-tip="${esc(otip(o))}">⚠</span></td>`).replace(/^<td class="/, '<td class="hasout ') : h; };
-    return `<tr><td><b>${l}</b></td>${R.map(cellO).join("")}<td class="sumc ${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b>${O.size && aClean != null ? ` <span class="outl" data-tip="${esc(`Sin ${O.size === 1 ? "el día fuera de lo habitual" : `los ${O.size} días fuera de lo habitual`} el promedio sería ${fmt(aClean)}`)}">⚠</span>` : ""}</td><td class="goalc">${goal ? fmt(goal) : ""}</td><td class="vsc">${cmp(a, pa, ["weight", "wcorr", "sleep"].includes(k), k === "weight" || k === "wcorr")}</td></tr>`; };
+    return `<tr><td><b>${l}</b></td>${R.map(cellO).join("")}<td class="sumc ${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b>${O.size && aClean != null ? ` <span class="outl" data-tip="${esc(`Sin ${O.size === 1 ? "el día fuera de lo habitual" : `los ${O.size} días fuera de lo habitual`} el promedio sería ${fmt(aClean)}`)}">⚠</span>` : ""}</td><td class="goalc">${goal ? fmt(goal) : ""}</td><td class="vsc">${k === "weight" || k === "wcorr" ? wVs(a, pa, f) : cmp(a, pa, ["sleep"].includes(k))}</td></tr>`; };
+  // v1.106.7 (Joaquín): en el peso, "vs sem. ant." muestra el promedio de la semana anterior y cuánto cambió (en g si es menos de 1 kg).
+  // Si la semana anterior no tuvo pesajes, usa la última semana con pesajes de las 4 anteriores (y lo dice).
+  function wVs(a, pa, f) {
+    let ref = pa, lbl = "sem. ant.";
+    if (ref == null && hist) for (let i = 2; i <= 5 && ref == null; i++) { const ds = Array.from({ length: 7 }, (_, j) => addDays(w.first, -7 * i + j)), v = avg(ds.map((d) => (hist[d] ? f({ x: hist[d] }) : null)).filter((x) => x != null && x !== 0)); if (v != null) { ref = v; lbl = `hace ${i} sem.`; } }
+    if (a == null || ref == null) return ref != null ? `<small class="muted">${lbl} ${r1(ref)}</small>` : "";
+    const d = a - ref, ad = Math.abs(d), t = ad < 0.05 ? "=" : `${d > 0 ? "+" : "−"}${ad < 1 ? Math.round(ad * 100) * 10 + " g" : String(r1(ad)).replace(".", ",") + " kg"}`;
+    return `<div class="wvs"><small class="muted">${lbl} ${String(r1(ref)).replace(".", ",")}</small><b>${t}</b></div>`;
+  }
   // v1.66.3: el cardio es semanal y se define en UN solo lugar (Entrenamiento → Configuración, c.cardio): veces × minutos y días sugeridos.
   // Cada día: minutos hechos; un día sugerido que pasó sin cardio sale en rojo. Promedio → total de la semana; objetivo → lo indicado.
   const cardioRow = () => { const C = c.cardio || {}, sug = (C.days || []).map(Number), today = ymd(), per = +C.perWeek || 0, mins = +C.minutes || 0;
@@ -1427,7 +1436,7 @@ async function checkinsView(c0, w) {
   const nextW = weekInfo(c, addDays(w.last, 1));
   // v1.101.0: tabla de 4 columnas (Meta · Semana N · Logrado · Semana N+1 con el ajuste editable); el editor completo está en Progreso
   const mg = isNutCi(c) ? `<div class="card" id="mgtab">${mtHtml(c0, w, nextW, ci)}</div>` : "";
-  return head + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet)
+  return head + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet, allDays)
     + sec(2, "Alimentación · macros del día a día") + `<div class="card">${macroTable(c, days, regDays, foodPh)}${(() => { const L = (c.supps || []).filter((x) => x.name); if (!L.length) return ""; const ds = w.days.filter((d) => d <= ymd()); return `<p class="small">💊 Suplementos: ${L.map((x) => `${esc(x.name)} <b>${ds.filter((d) => days[d]?.supps?.[x.id]).length}/${ds.length}</b> días`).join(" · ")}</p>`; })()}</div>`
     + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
     + sec(4, "Fotos") + `<div class="card">${fotos}</div>`
