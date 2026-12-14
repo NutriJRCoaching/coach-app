@@ -378,7 +378,11 @@ export function routineFor(r, weekKey, sessions) {
   const wk = changesWeek(r, sessions); if (!wk || wk <= weekKey) return r;
   let ex; try { ex = JSON.parse(ch.base); } catch (e) { return r; }
   // Lo fijo del ejercicio (unilateral) se toma siempre de la versión actual
-  ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); return cur ? { ...o, ...(cur.uni != null ? { uni: cur.uni } : {}), pair: !!cur.pair } : o; });
+  // v1.111.4 (Joaquín: "le cambié el nombre al press de Martín y en la vista cliente sigue el video anterior"): nombre, video,
+  // tips, tempo, descanso y reemplazos son lo fijo del ejercicio → se ven al tiro; solo series/reps/RIR/kg esperan a la semana siguiente.
+  const FIX = ["name", "libId", "video", "notes", "tempo", "rest", "alts"];
+  ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); if (!cur) return o; const fx = {}; for (const k of FIX) if (cur[k] !== undefined) fx[k] = cur[k];
+    return { ...o, ...fx, ...(cur.uni != null ? { uni: cur.uni } : {}), pair: !!cur.pair }; });
   return { ...r, exercises: ex, note: ch.baseNote ?? r.note, changes: null, pending: wk };
 }
 export function routineMods(r, weekKey, sessions) {

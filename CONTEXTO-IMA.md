@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1345,3 +1345,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.111.3 (14-dic) — Video real de Leg Curl Sentado
 - Joaquín mandó VID_20261104_122748319_2 (leg curl sentado, máquina de piernas elevadas, mismo gimnasio de luces moradas). Clip 0–19,6 s (posición de inicio con piernas estiradas + 3 reps, termina estirado), recortado al 62 % izquierdo para que la persona se vea más grande, sin audio: `videos/leg-curl-sentado-2.mp4` (152 KB). Vuelve "Leg Curl Sentado" a `EX_VIDEOS` con sus `also`.
 - El clip anterior de abductores inclinado quedó como `videos/abductores-inclinado-sin-uso.mp4` (sin enlazar; preguntar a Joaquín si lo quiere como ejercicio propio).
+
+## v1.111.4 (14-dic) — Nombre, video y tips del ejercicio se actualizan al tiro para el cliente
+- Joaquín cambió en la rutina de Martín "Press de Pecho…" por "Press Clavicular Sentado en Máquina con Discos" y en la vista cliente seguía el video de peso integrado: `routineFor` le mostraba la versión de la semana (`changes.base`) porque Martín ya había entrenado esa semana y los cambios esperan a la siguiente.
+- Ahora `routineFor` toma siempre de la versión actual lo FIJO del ejercicio: `name, libId, video, notes (tips), tempo, rest, alts` (además de `uni` y `pair`). Solo series/reps/RIR/kg sugerido y el comentario de la semana esperan a la semana siguiente. El aviso de "modificaciones" sigue saliendo la semana siguiente como antes.
