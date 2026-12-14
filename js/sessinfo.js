@@ -60,15 +60,15 @@ export function orderHtml(s, { coach = false } = {}) {
 
 // ---------------------------------------------------------------- ANTES DE ENTRENAR (preguntas al terminar)
 // Lo ideal está definido aquí, en un solo lugar (Joaquín puede cambiarlo): g = al punto · y = a medias · r = lejos
-// v1.112.0 (criterios de Joaquín, 14-dic): "comí más" en verde (pudo ser algo que le ayudó a rendir); 2 a 3 h en amarillo;
+// v1.112.0–1 (criterios de Joaquín, 14-dic): "comí más" sigue en amarillo (pudo rendirle o dejarlo hinchado); verde de 30 min a 2,5 h, amarillo desde 2,5 h;
 // menos de 30 min en verde SOLO si comió lo que le tocaba (ej. un preentreno rápido o lo primero al despertar, si eso le indicaste),
 // si no, amarillo (ver mealSt). Agua antes de entrenar: 600 ml es el mínimo.
-export const PRE_MEAL = [["lt15", "Menos de 15 min", "y"], ["15_30", "15 a 30 min", "y"], ["30_60", "30 min a 1 h", "g"], ["1_2", "1 a 2 h", "g"], ["2_3", "2 a 3 h", "y"], ["gt3", "Más de 3 h", "y"], ["ayuno", "No comí (en ayunas)", "r"]];
-export const PRE_FOOD = [["todo", "Sí, lo que tocaba", "g"], ["menos", "Comí menos", "y"], ["mas", "Comí más", "g"], ["nada", "No comí", "r"]];
+export const PRE_MEAL = [["lt15", "Menos de 15 min", "y"], ["15_30", "15 a 30 min", "y"], ["30_60", "30 min a 1 h", "g"], ["1_2", "1 a 2 h", "g"], ["2_25", "2 a 2,5 h", "g"], ["25_3", "2,5 a 3 h", "y"], ["gt3", "Más de 3 h", "y"], ["ayuno", "No comí (en ayunas)", "r"]];
+export const PRE_FOOD = [["todo", "Sí, lo que tocaba", "g"], ["menos", "Comí menos", "y"], ["mas", "Comí más", "y"], ["nada", "No comí", "r"]];
 export const PRE_WATER = [["lt600", "Menos de 600 ml", "y"], ["600_1", "600 ml a 1 L", "g"], ["1_15", "1 a 1,5 L", "g"], ["gt15", "1,5 L o más", "g"]];
 // Respuestas guardadas con las opciones antiguas de agua (antes de v1.112.0)
-const OLD = [["lt500", "Menos de 500 ml", "y"], ["500_1", "500 ml a 1 L", "g"]];
-const lab = (L, v) => L.find((x) => x[0] === v) || (L === PRE_WATER ? OLD.find((x) => x[0] === v) : undefined);
+const OLD = [["lt500", "Menos de 500 ml", "y"], ["500_1", "500 ml a 1 L", "g"]], OLD_MEAL = [["2_3", "2 a 3 h", "y"]];
+const lab = (L, v) => L.find((x) => x[0] === v) || (L === PRE_WATER ? OLD : L === PRE_MEAL ? OLD_MEAL : []).find((x) => x[0] === v);
 const SHORT = ["lt15", "15_30"];
 const mealSt = (m, food) => (!m ? "" : SHORT.includes(m[0]) ? (food === "todo" ? "g" : "y") : m[2]);
 
@@ -122,7 +122,7 @@ function critHtml(R, client = false) {
     ["Pasos del día anterior", `<span class="rdot g"></span> 90 % de su meta o más<br><span class="rdot y"></span> 80 a 89 %<br><span class="rdot r"></span> menos de 80 %`],
     ["Carbohidratos del día anterior", `<span class="rdot g"></span> 90 % de su meta o más<br><span class="rdot y"></span> 75 a 89 %<br><span class="rdot r"></span> menos de 75 %`],
     ["Sueño de la noche anterior", `<span class="rdot g"></span> hasta 30 min menos que su meta (o más)<br><span class="rdot y"></span> entre 30 min y 1 h 30 min menos<br><span class="rdot r"></span> más de 1 h 30 min menos`],
-    ["Comida antes de entrenar", lst(PRE_FOOD)], ["Cuánto antes comió", `<span class="rdot g"></span> 30 min a 2 h; menos de 30 min si comió lo que le tocaba (ej. preentreno rápido)<br><span class="rdot y"></span> menos de 30 min sin comer lo que tocaba, 2 a 3 h, más de 3 h<br><span class="rdot r"></span> no comió (en ayunas)`], ["Agua antes de entrenar", lst(PRE_WATER)],
+    ["Comida antes de entrenar", lst(PRE_FOOD)], ["Cuánto antes comió", `<span class="rdot g"></span> 30 min a 2,5 h; menos de 30 min si comió lo que le tocaba (ej. preentreno rápido)<br><span class="rdot y"></span> menos de 30 min sin comer lo que tocaba, 2,5 h o más<br><span class="rdot r"></span> no comió (en ayunas)`], ["Agua antes de entrenar", lst(PRE_WATER)],
   ];
   const K = R.items.filter((x) => x.st), cnt = (c) => K.filter((x) => x.st === c).length, pts = K.reduce((a, x) => a + PTS[x.st], 0);
   return `<details class="rcrit"><summary class="small">¿Cómo se calcula el %?</summary>

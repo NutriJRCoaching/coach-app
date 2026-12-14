@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.112.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.112.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1361,3 +1361,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - **Agua antes de entrenar**: opciones nuevas "Menos de 600 ml" (amarillo) · "600 ml a 1 L" · "1 a 1,5 L" · "1,5 L o más" (verdes). Las respuestas antiguas (lt500 / 500_1) se siguen leyendo.
 - **Pasos del día anterior**: verde desde 90 % (antes 95 %), amarillo 80–89 %, rojo < 80 %.
 - Agua y carbohidratos del día anterior y sueño: sin cambios. Pendiente de confirmar con Joaquín: menos de 600 ml quedó en amarillo (¿rojo?); 2–3 h quedó en amarillo completo (él dudó entre 2 h o 2,5 h).
+
+## v1.112.1 (14-dic) — Ajuste de Joaquín a los criterios de preparación
+- "Comí más" vuelve a **amarillo** (pudo rendirle, o dejarlo hinchado/con distensión y no poder esforzarse).
+- Cuánto antes comió: opciones "2 a 2,5 h" (verde) y "2,5 a 3 h" (amarillo) en vez de "2 a 3 h" → **verde de 30 min a 2,5 h, amarillo desde 2,5 h**. Respuestas antiguas "2 a 3 h" se leen como amarillo. Menos de 30 min: verde solo con "Sí, lo que tocaba" (Joaquín lo aprobó, con el ojo de que el preentreno calculado puede ser mucho para digerir en < 30 min según el cliente).
