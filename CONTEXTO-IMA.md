@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.7**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.8**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1281,5 +1281,5 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 - Con esto el Fullbody de Martín tiene video en los 10 ejercicios.
 - Pendiente pedido por Joaquín (13-dic, "quizá mañana"): lista de todos los videos por grupo muscular, dejarlos como ejercicios de la biblioteca con su nombre, y ajustar los nombres en las rutinas de los clientes para que cada ejercicio tenga su video y sus tips.
 
-## v1.106.7 (13-dic) — Peso: promedio de la semana anterior y cuánto cambió
+## v1.106.8 (13-dic) — Peso: promedio de la semana anterior y cuánto cambió
 - Joaquín: en "La semana en números", la columna "vs sem. ant." del peso (y del peso corregido) muestra el promedio de la semana anterior ("sem. ant. 73,8") y la diferencia: en gramos si es menos de 1 kg (redondeado a 10 g, ej. "−590 g") y en kg si es más ("+1,2 kg"). Antes quedaba vacío si faltaba algo. Si la semana anterior no tuvo pesajes, usa la última semana con pesajes de hasta 5 semanas atrás y lo indica ("hace 3 sem."). `wVs()` dentro de `weekTable`, que ahora recibe `hist` (los 120 días que ya carga el check-in).
