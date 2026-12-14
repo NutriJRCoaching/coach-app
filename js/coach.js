@@ -1459,9 +1459,16 @@ function ciAnswers(ci, c) {
       // v1.66.1: el color solo sale si Joaquín definió lo ideal para ESE cliente (c.freqGoals), porque depende de su plan
       // (ej. el jamón de pavo es embutido pero está en el plan de Felipe). Sin ideal, el número va neutro.
       const goalTxt = (g) => (g ? (g[0] === ">" ? `ideal: ${g[1] === 7 ? "todos los días" : "al menos " + g[1] + "×"}` : `ideal: ${g[1] === 0 ? "nunca" : "máx. " + g[1] + "×"}`) : "");
-      return `<div class="cisec" style="--sc:${col}"><div class="row between"><h4>${esc(sec.t)}</h4><button class="btn tiny ghost coach-only" data-a="fgEdit">${CI_FG ? "Listo" : "⚙ Definir lo ideal"}</button></div><div class="freq">${qs.map(([k, l]) => { const n = freqN(ci[k]), g = FG[l], j = !g ? "" : g[0] === ">" ? (n >= g[1] ? "g" : n >= g[1] - 2 ? "y" : "r") : n <= g[1] ? "g" : n <= g[1] + 2 ? "y" : "r";
+      // v1.115.0 (Joaquín): "◐ vs semana anterior" superpone la respuesta de la semana anterior (barra fantasma + cambio), sin recargar
+      // Sin check-in de la semana anterior (ej. su primera semana, como Martín) → se compara con su FORMULARIO DE INGRESO (c.freqIntake),
+      // que Joaquín carga una vez desde el panel ("Cargar formulario de ingreso").
+      const wk = CW?.ciW?.key, prevCi = wk ? CW.cis?.[wkPrev(wk)] : null, usePrev = !!prevCi && qs.some(([k]) => show(prevCi[k]));
+      const intake = c.freqIntake && Object.keys(c.freqIntake).length ? c.freqIntake : null, pci = usePrev ? prevCi : intake, hasP = !!pci && qs.some(([k]) => show(pci[k]));
+      const pLbl = usePrev ? "Semana anterior" : "Formulario de ingreso";
+      const dlt = (n, pn) => { if (pn == null) return `<span class="fd muted">sin dato</span>`; const d = n - pn; return `<span class="fd ${d ? (d > 0 ? "up" : "dn") : "eq"}">${d ? `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}` : "="}<small>${usePrev ? "antes" : "al ingresar"} ${pn === 7 ? "todos" : pn + "×"}</small></span>`; };
+      return `<div class="cisec" style="--sc:${col}"><div class="row between"><h4>${esc(sec.t)}</h4><span class="row gap">${hasP ? `<button class="btn tiny ghost fcmpb${CI_FCMP ? " on" : ""}" data-a="fCmp" title="Superponer ${usePrev ? "lo que respondió la semana anterior" : "lo que contestó en su formulario de ingreso"}">⇄ vs ${usePrev ? "semana anterior" : "formulario de ingreso"}</button>` : ""}${!usePrev ? `<button class="btn tiny ghost coach-only" data-a="fIntake" title="Cuántas veces por semana comía cada cosa según su formulario de ingreso">${intake ? "✎ Ingreso" : "＋ Cargar formulario de ingreso"}</button>` : ""}<button class="btn tiny ghost coach-only" data-a="fgEdit">${CI_FG ? "Listo" : "⚙ Definir lo ideal"}</button></span></div><div class="freq${hasP && CI_FCMP ? " fcmp" : ""}">${hasP ? `<div class="flegend"><span><i class="lc"></i>Esta semana</span><span><i class="lp"></i>${pLbl}</span></div>` : ""}${qs.map(([k, l]) => { const n = freqN(ci[k]), g = FG[l], pn = hasP && show(pci[k]) ? freqN(pci[k]) : null, j = !g ? "" : g[0] === ">" ? (n >= g[1] ? "g" : n >= g[1] - 2 ? "y" : "r") : n <= g[1] ? "g" : n <= g[1] + 2 ? "y" : "r";
         const ed = CI_FG ? `<span class="fged"><select data-a-change="fgSet" data-g="${esc(l)}" data-f="op"><option value="">sin ideal</option><option value=">" ${g?.[0] === ">" ? "selected" : ""}>al menos</option><option value="<" ${g?.[0] === "<" ? "selected" : ""}>como mucho</option></select><select data-a-change="fgSet" data-g="${esc(l)}" data-f="n">${[0, 1, 2, 3, 4, 5, 6, 7].map((x) => `<option value="${x}" ${g && g[1] === x ? "selected" : ""}>${x === 7 ? "todos los días" : x + "×/sem"}</option>`).join("")}</select></span>` : "";
-        return `<div class="fr" style="--fc:${FOOD_COL[l] || "#888"}"><span class="fn"><i></i>${esc(l)}${g && !CI_FG ? ` <small class="muted">${goalTxt(g)}</small>` : ""}</span><span class="fbar">${[1, 2, 3, 4, 5, 6, 7].map((x) => `<b class="${x <= n ? "on" : ""}"></b>`).join("")}</span><span class="fv ${j}">${n === 7 ? "Todos los días" : n === 0 ? "0" : n + "×/sem"}</span>${ed}</div>`; }).join("")}</div></div>`; }
+        return `<div class="fr" style="--fc:${FOOD_COL[l] || "#888"}"><span class="fn"><i></i>${esc(l)}${g && !CI_FG ? ` <small class="muted">${goalTxt(g)}</small>` : ""}</span><span class="fstack"><span class="fbar">${[1, 2, 3, 4, 5, 6, 7].map((x) => `<b class="${x <= n ? "on" : ""}"></b>`).join("")}</span>${hasP ? `<span class="fbar fprev">${[1, 2, 3, 4, 5, 6, 7].map((x) => `<b class="${pn != null && x <= pn ? "on" : ""}"></b>`).join("")}</span>` : ""}</span><span class="fv ${j}">${n === 7 ? "Todos los días" : n === 0 ? "0" : n + "×/sem"}${hasP ? dlt(n, pn) : ""}</span>${ed}</div>`; }).join("")}</div></div>`; }
     const qs = sec.q.flatMap((x) => (x[2] === "list3" ? [[x[0], x[1], "list3"]] : [x])).filter(([k, , t]) => (t === "list3" ? [1, 2, 3].some((n) => show(ci[k + n])) : show(ci[k])));
     if (!qs.length) return "";
     return `<div class="cisec" style="--sc:${col}"><h4>${esc(sec.metas ? "Sobre sus metas" : sec.t)}</h4>${qs.map(([k, label, t]) => t === "list3" ? `<div class="qt"><div class="ql">${esc(label)}</div><ol class="qa2 top3">${[1, 2, 3].filter((n) => show(ci[k + n])).map((n) => `<li>${esc(ci[k + n])}</li>`).join("")}</ol></div>`
@@ -1503,6 +1510,17 @@ async function ciTraining(c, w, sessions, routines) {
     ${rows ? `<div class="cits">${rows}</div>` : '<p class="muted small">Sin entrenamientos esta semana.</p>'}${adj}</div>`;
 }
 let CI_FG = false; // editando lo ideal de la tendencia de consumo
+let CI_FCMP = false; // v1.115.0: superponer la semana anterior en la tendencia de consumo
+act("fIntake", async () => {
+  const c = await getClient(CW.cid), ci = CW.cis?.[CW.ciW?.key] || {}, sec = ciFormFor(c, ci).find((x) => x.freq); if (!sec) return;
+  const I = c.freqIntake || {}, opts = ["", "0", "1", "2", "3", "4", "5", "6", "Todos los días"];
+  sheet("Tendencia de consumo · formulario de ingreso", `<p class="muted small">Cuántas veces por semana comía cada cosa según su formulario de ingreso. Sirve para comparar su primer check-in (o cuando no hay check-in de la semana anterior).</p>
+    <div class="fin">${sec.q.map(([k, l]) => `<label class="row between"><span>${esc(l)}</span><select data-k="${esc(k)}">${opts.map((o) => `<option value="${o}" ${String(I[k] ?? "") === o ? "selected" : ""}>${o === "" ? "—" : o === "Todos los días" ? o : o + "×/sem"}</option>`).join("")}</select></label>`).join("")}</div>
+    <button class="btn primary big" data-a="fIntakeOk">Guardar</button>`);
+});
+act("fIntakeOk", async () => { const o = {}; document.querySelectorAll(".fin select").forEach((x) => { if (x.value !== "") o[x.dataset.k] = x.value; });
+  await db.set("clients/" + CW.cid, { freqIntake: o }); closeSheet(); CI_FCMP = true; toast("Formulario de ingreso guardado ✓"); refresh(); });
+act("fCmp", (el) => { CI_FCMP = !CI_FCMP; el.classList.toggle("on", CI_FCMP); el.closest(".cisec")?.querySelector(".freq")?.classList.toggle("fcmp", CI_FCMP); });
 act("fgEdit", () => { CI_FG = !CI_FG; refresh(); });
 act("fgSet", async (el) => {
   const c = await getClient(CW.cid), G = { ...(c.freqGoals || {}) }, g = el.dataset.g, cur = G[g] || [">", 3];
@@ -1517,7 +1535,8 @@ async function checkinsView(c0, w) {
   const c = applyStage(c0, w.first), prevW = weekInfo(c, addDays(w.first, -7)), cid = c.id;
   const [ci, fbs, days, pdays, allDays, sessions, routines, photosAll] = await Promise.all([db.get(`clients/${cid}/checkins/${w.key}`), db.list(`clients/${cid}/feedbacks`), getDays(w.first, w.last, cid), getDays(prevW.first, prevW.last, cid), getDays(addDays(ymd(), -120), ymd(), cid), getSessions(cid), getRoutines(cid), db.list(`clients/${cid}/photos`).catch(() => [])]);
   // v1.100.0: check-ins por semana, para comparar cada meta con la semana anterior
-  if (isNutCi(c)) { CW.cis = {}; for (const x of await db.list(`clients/${cid}/checkins`).catch(() => [])) CW.cis[x.id] = x; }
+  // v1.115.0: los check-ins de todas las semanas se cargan siempre (la tendencia de consumo se compara con la semana anterior)
+  { CW.cis = {}; for (const x of await db.list(`clients/${cid}/checkins`).catch(() => [])) CW.cis[x.id] = x; }
   const done = fbs.find((f) => f.id === w.key && (f.at || f.answered));
   const regDays = w.days.filter((d) => Object.values(days[d]?.meals || {}).some((m) => m.length));
   const foodPh = photosAll.filter((p) => p.kind === "comida" && p.week === w.key);

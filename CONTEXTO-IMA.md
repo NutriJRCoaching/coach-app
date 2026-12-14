@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.114.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.115.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1375,3 +1375,9 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.114.0 (14-dic) — Micronutrientes: equivalente genérico para envasados y cobertura por nutriente (aprobado por Joaquín)
 - Alimentos sin micros propios (envasados de Open Food Facts, productos sin nombre exacto en `MICROS`) toman los micros de su **equivalente genérico** de `REAL_FOODS` con micros: mismo grupo de intercambio (`it.cat`) o misma primera palabra (yoghurt/yogur → yogurt), con macros por 100 g parecidos (kcal ±35 %, proteína y lípidos ±6 g, CHO ±10 g), el más cercano. Lo que trae la etiqueta (fibra, azúcares, saturada, sodio) manda sobre el genérico. Probado sobre los lácteos de offchile.js: 661 de 1.325 encuentran equivalente (leches descremadas/semidescremadas → leche, kéfir → kéfir…).
 - Tabla de micros: columna **"dato en X %"** por nutriente (kcal de lo comido que tiene ese dato); bajo 70 % el valor sale con badge "bajo-estimado" y sin color de juicio. Desplegable con la lista "alimento → equivalente usado".
+
+## v1.115.0 (14-dic) — Tendencia de consumo del check-in: comparar con la semana anterior (o con el formulario de ingreso)
+- En "Su check-in" → Encuesta de tendencia de consumo: botón **"⇄ vs semana anterior"** que superpone (sin recargar, con transición) una 2ª barra rayada con lo que respondió la semana anterior, debajo de la barra de esta semana, más el cambio (▲/▼ n, "antes N×") y una leyenda. Estado `CI_FCMP` (queda activo al cambiar de semana).
+- Si no hay check-in de la semana anterior (ej. primera semana de Martín), compara con su **formulario de ingreso**: `c.freqIntake` ({clave f_…: "0".."6" | "Todos los días"}), que Joaquín carga una vez con "＋ Cargar formulario de ingreso" (hoja con cada alimento de la encuesta y un selector); después el botón dice "⇄ vs formulario de ingreso" y el cambio "al ingresar N×". Editable con "✎ Ingreso".
+- La pantalla de check-in ahora carga siempre todos los check-ins del cliente (`CW.cis`), no solo para los de solo nutrición.
+- Ojo: la clase CSS es `.freq.fcmp` (`.cmp` ya existía para el comparador de fotos y rompía el diseño). Probado en demo con ambos casos.
