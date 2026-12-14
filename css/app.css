@@ -1497,3 +1497,19 @@ html { overflow-x: hidden; } body { max-width: 100%; } @supports (overflow-x: cl
 tr.dayrow.flash td { animation: dayflash 1.8s ease-out; }
 @keyframes dayflash { 0%, 30% { background: var(--y-s); } 100% { background: transparent; } }
 tr.dayrow { scroll-margin-top: 90px; }
+/* v1.115.0: tendencia de consumo vs semana anterior (superpuesta) */
+.fcmpb.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+.freq .fstack { display: grid; gap: 0; }
+.freq .fprev { max-height: 0; opacity: 0; margin-top: 0; overflow: hidden; transition: max-height .35s ease, opacity .35s ease, margin-top .35s ease; }
+.freq .fprev b { height: 6px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.freq .fprev b.on { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fc) 55%, transparent) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 70%, transparent); }
+.freq.fcmp .fprev { max-height: 12px; opacity: 1; margin-top: 4px; }
+.freq .fd { display: block; max-height: 0; opacity: 0; overflow: hidden; font-size: 11px; font-weight: 700; transition: max-height .35s ease, opacity .35s ease; }
+.freq.fcmp .fd { max-height: 30px; opacity: 1; }
+.freq .fd small { display: block; font-weight: 400; color: var(--muted); font-size: 10.5px; }
+.freq .fd.up { color: var(--acc2, #60a5fa); } .freq .fd.dn { color: #f59e0b; } .freq .fd.eq { color: var(--muted); }
+.freq .flegend { display: flex; gap: 14px; font-size: 11px; color: var(--muted); max-height: 0; opacity: 0; overflow: hidden; transition: max-height .35s ease, opacity .35s ease; }
+.freq.fcmp .flegend { max-height: 24px; opacity: 1; padding-bottom: 6px; }
+.freq .flegend i { display: inline-block; width: 18px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.freq .flegend .lc { background: var(--muted); } .freq .flegend .lp { background: repeating-linear-gradient(135deg, var(--muted) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--muted); }
+.fin label { padding: 6px 0; border-bottom: 1px solid var(--line); gap: 10px; font-size: 13px; } .fin select { width: auto; min-width: 130px; }
