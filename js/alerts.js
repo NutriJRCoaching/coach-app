@@ -3,7 +3,7 @@ import { db } from "./db.js";
 import { S } from "./state.js";
 import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS, emptyAnswer, sleepHours } from "./util.js";
 import { getRoutines, getSessions, getDays } from "./data.js";
-import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, ciSkip, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
+import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, ciSkip, ciDeadline, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
 import { GROUPS, pautaExtras, pautaMac } from "./foods.js";
 
 export const SERVICES = { completa: "Coaching 1-1", entrenamiento: "Entrenamiento", nutricion: "Nutrición" };
@@ -85,7 +85,7 @@ function planChecks(c, x, plans, add) {
 }
 export function alertsFor(c, x) {
   const A = [], add = (lvl, t, tab = "datos") => A.push({ c: lvl, t, tab });
-  if (c.paused) { add("i", `En pausa desde el ${fmtDate(c.paused.since)}${c.paused.note ? " · " + c.paused.note : ""}`, "resumen"); return A; } // v1.72: asesoría en pausa
+  if (c.paused) { add("i", `En pausa desde el ${fmtDate(c.paused.since)}${c.paused.note ? " · " + c.paused.note : ""}`, "resumen"); return hideDismissed(c, A); } // v1.72: asesoría en pausa
   const today = ymd();
   const active = !!(x.access?.ok || c.id === S.user?.uid || c.example); // ya usa la app
   // ---------- Configuración
@@ -170,7 +170,9 @@ export function alertsFor(c, x) {
     const prev = weekInfo(c, addDays(w.first, -7));
     for (const k of [w.key, prev.n >= 1 ? prev.key : null]) if (k && ci[k] && !answered(k)) { add("r", `Check-in de la semana ${+k.slice(1)} sin responder`, "checkins"); if (ci[k].llamada === "Sí") add("r", `📞 Pide una llamada rápida${ci[k].llamadaDet ? ": " + ci[k].llamadaDet : ""}`, "checkins"); }
     const due = ciOverdue(c, today); // si su check-in es al inicio de la semana, cubre la anterior: se avisa recién pasado ese día
-    if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key]) add("y", `No ha enviado el check-in de la semana ${due.n}`, "checkins");
+    // v1.110.0 (Joaquín, caso Marian): si ya mandó el de una semana posterior, o pasó el plazo de 3 días, el atrasado ya no se pide
+    const later = x.checkins.some((k) => +String(k.id).slice(1) > due.n);
+    if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key] && !later && today <= ciDeadline(c, due)) add("y", `No ha enviado el check-in de la semana ${due.n}`, "checkins");
     if (c.checkinForm && c.checkinDay != null && new Date().getDay() === +c.checkinDay) add("i", "Hoy le toca el check-in por formulario", "checkins");
     if (active && trains(c)) {
       const plan = weekPlan(c, x.routines, x.sessions);
@@ -199,7 +201,13 @@ export function alertsFor(c, x) {
     }
   }
   const order = { r: 0, y: 1, i: 2 };
-  return A.sort((a, b) => order[a.c] - order[b.c]);
+  return hideDismissed(c, A.sort((a, b) => order[a.c] - order[b.c]));
+}
+// v1.110.0 (Joaquín: "dame la opción de descartar pendientes"): los descartados (c.dismissed = [{t, at}]) no se muestran,
+// pero quedan en A.hidden para poder restaurarlos. Si el texto del pendiente cambia (ej. otra semana), vuelve a salir.
+function hideDismissed(c, A) {
+  const dis = new Set((c.dismissed || []).map((d) => d.t)), out = A.filter((a) => !dis.has(a.t));
+  out.hidden = A.filter((a) => dis.has(a.t)); return out;
 }
 export const levelOf = (A) => (A.some((a) => a.c === "r") ? "r" : A.some((a) => a.c === "y") ? "y" : "g");
 export const checkinDayTxt = (c) => (c.checkinDay != null && c.checkinDay !== "" ? DAYS[+c.checkinDay] : "—");

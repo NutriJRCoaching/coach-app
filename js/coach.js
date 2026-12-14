@@ -91,7 +91,22 @@ function pendDrop(A, cid) {
   return `<details class="pdrop" ${OPEN_P.has(cid) ? "open" : ""} data-cid="${cid}"><summary data-a="pdTog" data-cid="${cid}">${dots}<span class="muted small">ver</span></summary><div class="pdlist">${A.map((a) => chip(a, cid)).join(" ")}</div></details>`;
 }
 act("pdTog", (el) => { const id = el.dataset.cid; el.parentElement.open ? OPEN_P.delete(id) : OPEN_P.add(id); });
-const chip = (a, cid) => `<a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`;
+const pdx = (cid, t) => `<button class="pdx" data-a="pendX" data-cid="${cid}" data-t="${esc(t)}" title="Descartar este pendiente (ya no aplica)" aria-label="Descartar">✕</button>`;
+const chip = (a, cid) => `<span class="pchip"><a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>${pdx(cid, a.t)}</span>`;
+// v1.110.0 (Joaquín: "dame la opción de descartar pendientes", ej. el check-in de la semana 2 de Marian cuando ya va en la 4):
+// ✕ junto a cada pendiente lo esconde (c.dismissed = [{t, at}]); "Descartados" en la ficha permite restaurarlo. Se limpian solos a los 60 días.
+async function setDismissed(cid, fn) {
+  const c = await getClient(cid), cut = addDays(ymd(), -60), list = fn((c.dismissed || []).filter((d) => d.at >= cut));
+  await db.set("clients/" + cid, { dismissed: list });
+  const cl = S.coachAlerts?.clients?.find((x) => x.id === cid); if (cl) cl.dismissed = list;
+  resetAlerts(cid); refresh();
+}
+act("pendX", async (el) => { const { cid, t } = el.dataset; await setDismissed(cid, (L) => [...L.filter((d) => d.t !== t), { t, at: ymd() }]); toast("Pendiente descartado"); });
+act("pendBack", async (el) => { const { cid, t } = el.dataset; closeSheet(); await setDismissed(cid, (L) => L.filter((d) => d.t !== t)); toast("Pendiente restaurado"); });
+act("pendHidden", (el) => {
+  const cid = el.dataset.cid, H = S.coachAlerts?.ALL?.[cid]?.A?.hidden || [];
+  sheet("Pendientes descartados", H.length ? `<p class="muted small">No se muestran en Hoy, en la campana ni en la ficha. Si el pendiente cambia (ej. otra semana), vuelve a salir solo.</p>${H.map((a) => `<div class="row between pdhid"><span class="badge ${a.c === "i" ? "" : a.c}">${esc(a.t)}</span><button class="btn tiny" data-a="pendBack" data-cid="${cid}" data-t="${esc(a.t)}">Restaurar</button></div>`).join("")}` : `<p class="muted center">No hay pendientes descartados.</p>`);
+});
 
 const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
 let CW = null; // semana que está viendo el coach
@@ -146,7 +161,7 @@ function hoyView(clients, ALL) {
   ${ciTodayCard(clients)}
   ${(() => { const L = clients.filter((c) => !c.paused && !c.example); return L.length ? `<div class="pvquick"><span class="muted small">👁 Ver como cliente:</span>${L.map((c) => `<button class="chip" data-a="previewClient" data-id="${c.id}">${esc((c.name || "").split(" ")[0])}</button>`).join("")}</div>` : ""; })()}
   ${items.length ? `<div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row" href="#coach/c/${cid}/resumen">${avatar(c)}<b>${esc(c.name || "")}</b></a><span class="row gap"><small class="muted">${esc(SERVICES[c.service] || "")}</small><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>${cMeta(c, ALL[cid]?.x)}
-    ${xs.map((x) => `<button class="hoyi ${x.c}" data-a="hoyGo" data-i="${items.indexOf(x)}"><span class="dot"></span><span>${esc(x.t)}</span>›</button>`).join("")}</div>`; }).join("")}</div>`
+    ${xs.map((x) => `<div class="hoyrow"><button class="hoyi ${x.c}" data-a="hoyGo" data-i="${items.indexOf(x)}"><span class="dot"></span><span>${esc(x.t)}</span>›</button>${pdx(cid, x.t)}</div>`).join("")}</div>`; }).join("")}</div>`
     : `<div class="card center pad"><div class="big">🎉</div><p>No hay nada pendiente. Buen momento para revisar planes o grabar contenido.</p></div>`}
   ${ayerCard(clients, ALL)}
   ${paused.length ? `<p class="muted small">En pausa (sin pendientes ni check-ins): ${paused.map((c) => esc(c.name)).join(", ")}</p>` : ""}
@@ -182,7 +197,7 @@ act("hoyGo", (el) => { const { clients, ALL } = S.coachAlerts || {}; const items
 // v1.105: "Listo · siguiente" vuelve a mirar los pendientes de ESE cliente antes de pasar (lo resuelto ya no vuelve a salir y lo nuevo se suma al final),
 // y la barra muestra cuántos quedan de verdad en vez de un número fijo de cuando entraste.
 const hoyKey = (x) => `${x.cid}|${x.tab}|${x.t}`;
-act("hoyNext", async () => {
+const hoyNextFn = async () => {
   if (!HOYQ) return; const cur = HOYQ.items[HOYQ.i]; const { clients } = S.coachAlerts || {};
   resetAlerts(cur.cid); const ALL = await allAlerts(clients || []); S.coachAlerts = { clients, ALL };
   const pos = (x) => { const k = HOYQ.items.findIndex((y) => hoyKey(y) === hoyKey(x)); return k < 0 ? 1e6 : k; };
@@ -190,12 +205,14 @@ act("hoyNext", async () => {
   const next = rest.find((x) => pos(x) > HOYQ.i) || rest[0];
   if (!next) { HOYQ = null; toast("¡Listo! No quedan pendientes en la lista 🎉"); location.hash = "#coach"; return; }
   HOYQ = { items: rest, i: rest.indexOf(next) }; location.hash = `#coach/c/${next.cid}/${next.tab}`;
-});
+};
+act("hoyNext", hoyNextFn);
+act("hoyDis", async () => { if (!HOYQ) return; const x = HOYQ.items[HOYQ.i]; await setDismissed(x.cid, (L) => [...L.filter((d) => d.t !== x.t), { t: x.t, at: ymd() }]); toast("Pendiente descartado"); return hoyNextFn(); });
 act("hoyExit", () => { HOYQ = null; location.hash = "#coach"; });
 const hoyBar = (cid) => {
   if (!HOYQ || HOYQ.items[HOYQ.i]?.cid !== cid) return ""; const x = HOYQ.items[HOYQ.i];
   const live = hoyItems(S.coachAlerts?.clients || [], S.coachAlerts?.ALL || {}), done = !live.some((y) => hoyKey(y) === hoyKey(x)), left = live.filter((y) => hoyKey(y) !== hoyKey(x)).length;
-  return `<div class="hoybar"><span><b>Hoy · ${left ? `quedan ${left} más` : "es el último"}</b> · ${done ? `<span class="g">✓ ${esc(x.t)}</span>` : esc(x.t)}</span><span class="row gap"><button class="btn small ghost" data-a="hoyExit">Volver a Hoy</button><button class="btn small primary" data-a="hoyNext">Listo · siguiente →</button></span></div>`;
+  return `<div class="hoybar"><span><b>Hoy · ${left ? `quedan ${left} más` : "es el último"}</b> · ${done ? `<span class="g">✓ ${esc(x.t)}</span>` : esc(x.t)}</span><span class="row gap"><button class="btn small ghost" data-a="hoyExit">Volver a Hoy</button>${done ? "" : `<button class="btn small ghost" data-a="hoyDis" title="Ya no aplica: se descarta y pasas al siguiente">Descartar</button>`}<button class="btn small primary" data-a="hoyNext">Listo · siguiente →</button></span></div>`;
 };
 
 // ================================================================ RESUMEN GENERAL
@@ -332,7 +349,8 @@ async function clientPanel(cid, tab, AA) {
   <span class="row gap">${recSupported() ? `<button class="btn small" data-a="recFree" data-cid="${cid}" title="Graba un video cuando quieras (pantalla + tu cara) y mándaselo a este cliente">🎥 Grabar video</button>` : ""}<label class="btn small" title="Mándale un video que ya tienes en el computador (ej. uno que grabaste y descargaste)">⬆ Mandar un video<input type="file" accept="video/*" hidden data-a-change="frFile" data-cid="${cid}"></label><button class="btn small" data-a="previewClient" data-id="${cid}">Ver como cliente</button></span></div>
   ${AA?.x?.access?.ok ? `<p class="small lastopen ${lastOpenCls(AA.x.presence?.at)}">📱 ${AA.x.presence?.at ? `Abrió la app por última vez: <b>${lastOpenTxt(AA.x.presence.at)}</b> <span class="muted">· ${esc(AA.x.presence.ua || "")} · v${esc(AA.x.presence.ver || "?")}</span>` : "Aún no hay registro de cuándo abrió la app (se registra desde la v1.43)"}</p>` : ""}
   ${c.archived ? `<div class="note warnbox row between"><span><b>Cliente archivado.</b> No aparece en tus listas ni tiene acceso a la app; sus datos están intactos.</span><button class="btn small" data-a="unarchive">Reactivar</button></div>` : ""}
-  ${A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span></div>`}
+  ${(() => { const nh = (AA?.A?.hidden || []).length, hb = nh ? `<button class="pdhb" data-a="pendHidden" data-cid="${cid}">${nh} descartado${nh > 1 ? "s" : ""}</button>` : "";
+    return A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}${hb}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span>${hb}</div>`; })()}
   <div class="row between">
   ${weekNav ? `<div class="row gap wknav"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><span class="wkrel ${w.n === now.n ? "cur" : w.n === now.n - 1 ? "prev" : "old"}">${w.n === now.n ? "Semana actual" : w.n === now.n - 1 ? "Semana anterior" : `Hace ${now.n - w.n} semanas`}</span><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first, true)} – ${fmtDate(w.last, true)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button>${w.n !== now.n ? `<button class="btn tiny ghost" data-a="cwShift" data-n="${now.n - w.n}">Ir a la actual</button>` : now.n > 1 ? `<button class="btn tiny ghost" data-a="cwShift" data-n="-1">Ver la anterior</button>` : ""}</div>` : "<span></span>"}</div>
   <nav class="ctabs">${TABS.filter(([k]) => !(k === "plan" && !has("plan_menus", c)) && !(k === "etapas" && c.service === "entrenamiento")).map(([k, l]) => `<a href="#coach/c/${cid}/${k}" class="${k === tab ? "on" : ""}">${k === "rutinas" && c.service === "nutricion" ? "Rutinas (las arma el cliente)" : l}</a>`).join("")}</nav>
