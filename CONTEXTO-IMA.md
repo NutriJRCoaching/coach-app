@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.4**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.5**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1267,3 +1267,6 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 - El de Martín se llama ahora **Press de Pecho Sentado en Máquina con Peso Integrado** (con "Press de Pecho en Máquina Sentado" en `also`, el nombre de su rutina).
 - Curl Martillo Bilateral con Mancuernas Sentado y Curl de Bíceps Bilateral con Mancuernas Sentado: Joaquín les puso el mismo nombre que los videos que ya existían → se REEMPLAZARON por las tomas nuevas (`curl-martillo-sentado-2.mp4`, `curl-biceps-sentado-2.mp4`; se borraron `curl-martillo-inclinado` y `curl-biceps-sentado`).
 - Revisado con node que cada nombre calza con un solo video (`sameEx`). Fullbody de Martín sin video: Extensión de Tríceps Bilateral en Polea con Espalda Apoyada, Elevaciones Laterales en Polea y Remo.
+
+## v1.106.5 (13-dic) — Líneas entre Promedio / Objetivo / vs sem. ant.
+- Pedido de Joaquín: en "La semana en números" las 3 columnas del final llevan una línea entre ellas y un tono distinto cada una (Promedio azul más marcado, Objetivo azul suave, vs sem. ant. violeta suave). Solo CSS (`.tl .sumc/.goalc/.vsc`).
