@@ -1479,3 +1479,15 @@ html { overflow-x: hidden; } body { max-width: 100%; } @supports (overflow-x: cl
 .nx-b { flex: 1; min-width: 0; } .nx-b b { display: block; font-size: 14px; } .nx-b small { display: block; color: var(--muted); font-size: 12px; }
 .nx-r > .ic, .nx-r > svg { color: var(--dim); width: 16px; }
 .card.ex { background: var(--surf); }
+/* v1.110.0: descartar pendientes (✕ junto a cada uno) */
+.pchip { display: inline-flex; align-items: center; margin: 2px 3px 2px 0; }
+.pchip .badge { margin: 0 !important; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.pdx { background: var(--surf2); border: 0; color: var(--muted); font: inherit; font-size: 10px; line-height: 1; padding: 4px 6px; border-radius: 0 99px 99px 0; cursor: pointer; align-self: stretch; }
+.pdx:hover { color: var(--r); background: var(--r-s); }
+.hoyrow { display: flex; align-items: stretch; gap: 6px; } .hoyrow .hoyi { flex: 1; min-width: 0; }
+.hoyrow .pdx { margin-top: 8px; border-radius: 12px; padding: 0 11px; font-size: 12px; border: 1px solid var(--line); }
+.pdhb { background: none; border: 1px dashed var(--line); color: var(--muted); font: inherit; font-size: 11px; border-radius: 99px; padding: 2px 9px; margin: 2px 0; cursor: pointer; }
+.pdhb:hover { color: var(--txt); border-color: var(--muted); }
+.pdhid { padding: 8px 0; border-bottom: 1px solid var(--line); gap: 10px; } .pdhid .badge { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: normal; }
+.pchip .badge.y + .pdx { background: var(--y-s); color: var(--y); } .pchip .badge.r + .pdx { background: var(--r-s); color: var(--r); }
+.pchip .badge.y + .pdx:hover, .pchip .badge.r + .pdx:hover { filter: brightness(1.3); }
