@@ -1492,3 +1492,8 @@ html { overflow-x: hidden; } body { max-width: 100%; } @supports (overflow-x: cl
 .pchip .badge.y + .pdx { background: var(--y-s); color: var(--y); } .pchip .badge.r + .pdx { background: var(--r-s); color: var(--r); }
 .pchip .badge.y + .pdx:hover, .pchip .badge.r + .pdx:hover { filter: brightness(1.3); }
 .wlast { font-size: 11px; margin-left: 4px; }
+/* v1.113.0: ⚠ de alimentación que lleva al día */
+.outl.go { cursor: pointer; text-decoration: underline dotted; }
+tr.dayrow.flash td { animation: dayflash 1.8s ease-out; }
+@keyframes dayflash { 0%, 30% { background: var(--y-s); } 100% { background: transparent; } }
+tr.dayrow { scroll-margin-top: 90px; }
