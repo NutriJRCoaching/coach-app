@@ -49,7 +49,7 @@ export async function openFeedbackPlayer(fb) {
     ${fb.chapters?.length ? `<div class="fbch static">${fb.chapters.map((c) => `<span><b>${mmss(c.s)}</b> ${esc(c.t)}</span>`).join("")}</div>` : ""}`;
   } else if (u) video = `<a class="btn primary" target="_blank" href="${esc(u)}">Abrir video</a>`;
   const done = prev.rating || prev.duda || prev.falto;
-  sheet("Tu retroalimentación", `${video}
+  sheet(`Tu retroalimentación${fb.forN ? " · semana " + fb.forN : ""}`, `${video}
     ${(fb.points || []).length ? `<div class="goals-t">Resumen del video</div><ul class="fbpts">${fb.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
     <div id="fbSurvey">${done ? thanks() : isFile(u) && P.max < 90 ? `<p class="muted small center">Al terminar el video te haré 3 preguntas cortas 🙌</p>` : survey()}</div>`, { wide: true, onClose: saveViewed });
   const v = $("#fbVid");

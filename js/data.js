@@ -80,8 +80,10 @@ export const resetFoodCache = () => { foodCache = null; libP = null; baseOnly = 
 let offCache = null;
 export async function getOffCL() {
   if (offCache) return offCache;
-  const { OFF_CL } = await import("./offchile.js");
-  return (offCache = OFF_CL.map(([code, name, brand, kcal, cho, fat, prot, sq]) => ({ id: "cl-" + code, code, name, brand, kcal, cho, fat, prot, portion: null, medida: sq ? "1 porción (etiqueta)" : "", medidaG: sq || null, src: "offcl", fuente: "Open Food Facts (etiqueta)" })));
+  const [{ OFF_CL }, { OFF_POR }] = await Promise.all([import("./offchile.js"), import("./offporc.js").catch(() => ({ OFF_POR: {} }))]);
+  // v1.108: productos simples (leches blancas, arroz, avena, atún…) con grupo, porción y medida casera del manual de intercambio
+  return (offCache = OFF_CL.map(([code, name, brand, kcal, cho, fat, prot, sq]) => { const ip = OFF_POR[code];
+    return { id: "cl-" + code, code, name, brand, kcal, cho, fat, prot, portion: ip ? ip[1] : null, ...(ip ? { cat: ip[0], icPor: true } : {}), medida: sq ? "1 porción (etiqueta)" : ip ? ip[2] : "", medidaG: sq || (ip ? ip[1] : null), ...(sq && ip ? { medida2: ip[2], medida2G: ip[1] } : {}), src: "offcl", fuente: "Open Food Facts (etiqueta)" }; }));
 }
 // ¿Los datos tienen sentido? Calorías vs macros y proteína razonable para el grupo
 // Alimento sin datos: todo en 0 por 100 g (típico de un producto de Open Food Facts sin tabla nutricional). zeroOk = de verdad es 0 (agua, bebida zero)

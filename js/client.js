@@ -17,7 +17,7 @@ import { GROUPS } from "./foods.js";
 import { maybeOnboard } from "./onboarding.js";
 import { helpBtn } from "./manual.js";
 import { pushReady, enablePush, pushOn, refreshPush } from "./push.js";
-import { parseMeal, describe, medidaInfo, estimateGrams, speechSupported, listen } from "./voice.js";
+import { parseMeal, describe, medidaInfo, medidaInfo2, estimateGrams, speechSupported, listen } from "./voice.js";
 import { menusHtml, shoppingView, homeMeasure as homeMeasureC, legPauta, legHtml, mealColor } from "./menus.js";
 import { duo, themeDuo, flame } from "./duo.js";
 
@@ -615,8 +615,9 @@ function pickFood(f, grams) {
 act("selFood", (el) => pickFood(FS.results.find((f) => String(f.id) === el.dataset.id)));
 // Sin "porción de intercambio" (20-nov): el aporte real no calza con la porción y confunde. Sí queda la porción propia
 // de un producto creado o escaneado (ej. 1 scoop de 30 g), que no es de intercambio.
-const ownPor = (f) => (f.portion && f.src !== "base" && !medidaInfo(f) ? f.portion : null);
-const unitOpts = (f) => { const mi = medidaInfo(f), op = ownPor(f); return [["g", "Gramos", 1], ...(mi ? [["med", `${mi.label} (${r0(mi.each)} g)`, mi.each]] : []), ...(op ? [["por", `Porción (${r0(op)} g)`, op]] : [])]; };
+const ownPor = (f) => (f.portion && f.src !== "base" && !f.icPor && !medidaInfo(f) ? f.portion : null);
+// v1.108: medida casera del manual de porciones (ej. "Trozo 6x6x1cm") + la medida que ya tenía el alimento (ej. "pechuga")
+const unitOpts = (f) => { const mi = medidaInfo(f), m2 = medidaInfo2(f), op = ownPor(f); return [["g", "Gramos", 1], ...(mi ? [["med", `${mi.label} (${r0(mi.each)} g)`, mi.each]] : []), ...(m2 ? [["med2", `${m2.label} (${r0(m2.each)} g)`, m2.each]] : []), ...(op ? [["por", `Porción (${r0(op)} g)`, op]] : [])]; };
 function foodDetail(f) {
   const opts = unitOpts(f), u = opts.find((o) => o[0] === FS.unit) || opts[0];
   return `<button class="btn ghost small" data-a="foodBack">‹ Volver</button><div class="row between"><h3>${esc(f.name)}</h3>${f.src !== "base" ? `<button class="btn tiny" data-a="foodRename">✎ Nombre</button>` : ""}</div><div class="muted small">${f.brand ? esc(f.brand) + " · " : ""}${f.cat ? `Grupo: ${esc(f.cat)} · ` : ""}por 100 g: ${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)}${f.fuente ? `<br>Fuente: ${esc(f.fuente)}` : ""}</div>
@@ -1049,8 +1050,8 @@ async function progress() {
   ${has("prog_measures") ? `<a href="#medidas"><span>Medidas<small>${MEASURES_SOON ? "Próximamente" : "Cada 4 semanas"}</small></span>${I.chev}</a>` : ""}
   ${has("checkin") ? `<a href="#checkin"><span>Check-in semanal<small>Semana ${ciWeek(S.client).w.n}</small></span>${I.chev}</a>` : ""}</div>`;
 }
-act("openFeedback", async () => {
-  const fb = S.client.feedback; if (!fb) return;
+act("openFeedback", async (el) => {
+  const w = el?.dataset?.w, fb = w ? FBH.find((f) => f.id === w) : S.client.feedback; if (!fb) return;
   const { openFeedbackPlayer } = await import("./player.js");
   openFeedbackPlayer(fb);
 });
@@ -1960,6 +1961,25 @@ async function timelineView() {
   : `<div class="card"><div class="card-t">Calendario nutricional</div>${monthCal(raw, { month: TLM.m || today.slice(0, 7), nav: "tlMonth" })}
   ${curStage ? `<div class="note"><b style="color:${phaseColor(curStage.phase)}">${esc(curStage.phase)}</b> · semanas ${curStage.from} a ${curStage.to}${curStage.note ? ` · ${esc(curStage.note)}` : ""}</div>` : ""}
   ${next ? `<div class="small muted">Próxima etapa: <b style="color:${phaseColor(next.phase)}">${esc(next.phase)}</b> desde la semana ${next.from}</div>` : ""}</div>`}
+  ${has("feedback") ? await fbHistoryCard() : ""}
   <div class="card" style="padding:8px">${weeksTable(raw, days, routines, sessions, today)}</div>
 `;
+}
+// v1.108 (Joaquín, caso Vicente): todas las retroalimentaciones que te mandó tu coach, semana a semana, para verlas aunque
+// ya haya pasado la semana para la que eran (en el inicio solo aparece la de la semana en curso).
+let FBH = [];
+async function fbHistory() {
+  const [fbs, reps] = await Promise.all([db.list(`${P()}/feedbacks`).catch(() => []), db.list(`${P()}/fbreplies`).catch(() => [])]);
+  const R = Object.fromEntries(reps.map((r) => [r.id, r]));
+  return (FBH = fbs.filter((f) => f.at && (f.videoUrl || f.points?.length || f.text || f.videoDeleted))
+    .map((f) => { const r = R[f.id], v = Math.round(Math.max(+r?.viewed || 0, r?.rating || r?.duda || r?.falto ? 100 : 0)); return { ...f, week: f.week || f.id, forN: fbFor(f.week || f.id), v }; })
+    .sort((a, b) => (b.forN || 0) - (a.forN || 0)));
+}
+async function fbHistoryCard() {
+  const L = await fbHistory(); if (!L.length) return "";
+  const n = nowN(S.raw || {}), pend = L.filter((f) => f.videoUrl && f.v < 90).length;
+  return `<div class="card fbhist"><div class="card-t">${duo("retro")} Mi retroalimentación${pend ? ` <span class="badge r">${pend} sin ver</span>` : ""}</div>
+    <p class="muted small">Los videos que te mandó tu coach, semana a semana. Si alguno no lo alcanzaste a ver, puedes verlo acá.</p>
+    <div class="list">${L.map((f) => { const st = f.videoDeleted && !f.videoUrl ? "El video ya no está disponible" : !f.videoUrl ? "Toca para leerla" : f.v >= 90 ? "✓ Vista" : f.v ? `Llevas el ${f.v} %` : "Sin ver";
+      return `<a role="button" tabindex="0" data-a="openFeedback" data-w="${esc(f.id)}"><span>${f.forN === n ? "Para esta semana" : "Semana " + f.forN} <small>${f.forN === n ? "Semana " + f.forN + " · " : ""}${fmtDate(ymd(new Date(f.at)))} · ${st}</small>${f.videoUrl && f.v < 90 ? `<div class="vbar"><i style="width:${Math.max(3, f.v)}%"></i></div>` : ""}</span>${f.videoUrl && f.v < 90 ? `<span class="badge ${f.v ? "y" : "r"}">${f.v ? "A medias" : "Nuevo"}</span>` : I.chev}</a>`; }).join("")}</div></div>`;
 }

@@ -1174,6 +1174,8 @@ act("fixGo", async () => {
   }
   closeSheet(); toast(`Listo: ${n} alimento${n === 1 ? "" : "s"} con sus macros ✓`); refresh();
 });
+let BASE_POR = null;
+const basePor = (name) => { if (!BASE_POR) { BASE_POR = new Map(); for (const r of REAL_FOODS) if (r[1] && r[6]) BASE_POR.set(String(r[0]).toLowerCase().trim(), [r[1], r[6]]); } return BASE_POR.get(String(name || "").toLowerCase().trim()); };
 async function foodView(c0, w) {
   const c = applyStage(c0, w.first);
   const days = await getDays(w.first, w.last, c.id);
@@ -1181,26 +1183,30 @@ async function foodView(c0, w) {
   // Resumen de la semana (19-nov): macros del día a día vs meta, cuánto comió de cada grupo en la semana,
   // lo más consumido y lo que comió que NO está en su plan (para ver si es habitual y ajustar el plan)
   const regDays = w.days.filter((d) => Object.values(days[d]?.meals || {}).some((m) => m.length));
+  const OFFP = (await import("./offporc.js").catch(() => ({ OFF_POR: {} }))).OFF_POR;
   const grp = {}, freq = {};
   const stripN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
   const planItems = []; for (const mn of c.menus || []) for (const m of mn.meals || []) for (const it of m.items || []) planItems.push({ n: stripN(it.name), cat: it.cat || "" });
   const inPlan = (it) => { const n = stripN(it.name), w0 = n.split(" ")[0]; return planItems.some((p) => p.n === n || n.startsWith(p.n + " ") || p.n.startsWith(n + " ") || (p.cat && p.cat === it.cat && p.n.split(" ")[0] === w0)); };
   for (const d of regDays) for (const items of Object.values(days[d].meals || {})) for (const it of items) {
     const f = (freq[it.name] ||= { n: 0, days: new Set(), g: 0, kcal: 0, it }); f.n++; f.days.add(d); f.g += +it.g || 0; f.kcal += itemMacros(it).kcal;
-    if (it.cat && GROUPS[it.cat]?.[4]) { const x = (grp[it.cat] ||= { g: 0, por: 0 }); x.g += +it.g || 0; if (it.por) x.por += (+it.g || 0) / it.por; }
+    // v1.108: grupo y porción del manual de intercambio vigente (los registros viejos guardaron la porción de antes)
+    const bp = basePor(it.name) || (String(it.fid || "").startsWith("cl-") ? OFFP[String(it.fid).slice(3)] : null), cat = bp ? bp[0] : it.cat, por = bp ? bp[1] : it.por;
+    if (cat && GROUPS[cat]?.[4]) { const x = (grp[cat] ||= { g: 0, por: 0 }); x.g += +it.g || 0; if (por) x.por += (+it.g || 0) / por; }
   }
   const n = regDays.length || 1;
   const macroT = macroTable(c, days, regDays, photos);
   const groups = Object.keys(GROUPS).filter((g) => GROUPS[g][4] && (grp[g] || c.pauta?.[g]));
   const grpT = `<table class="tbl"><tr><th>Grupo</th><th>En la semana</th><th>≈ Porc./día</th><th>Pauta/día</th></tr>${groups.map((g) => { const x = grp[g] || { g: 0, por: 0 }, v = x.por / n, pp = +(c.pauta?.[g] || 0), dd = v - pp;
     return `<tr><td>${esc(g)}</td><td>${x.g >= 1000 ? r1(x.g / 1000).toLocaleString("es-CL") + " kg" : r0(x.g) + " g"}</td><td class="${pp ? (Math.abs(dd) <= 0.5 ? "okc" : Math.abs(dd) <= 1.5 ? "lowc" : "hic") : ""}">${r1(v)}</td><td class="muted">${pp || "—"}</td></tr>`; }).join("")}</table>
-    <p class="muted small">Gramos reales registrados. Las porciones son aproximadas (el aporte real no siempre calza con la porción de intercambio). El cliente no ve esto.</p>`;
+    <p class="muted small">Gramos reales registrados. Las porciones se cuentan con los gramos de tu manual de porciones de intercambio (ej. leche semidescremada 200 ml = 1 porción). El cliente no ve esto.</p>`;
   const fl = Object.entries(freq).map(([k, v]) => ({ k, ...v, d: v.days.size }));
   const top = fl.sort((a, b) => b.d - a.d || b.n - a.n).slice(0, 12);
   const out = fl.filter((x) => !inPlan(x.it)).sort((a, b) => b.d - a.d || b.kcal - a.kcal).slice(0, 15);
   const nFix = regDays.reduce((t, d) => t + Object.values(days[d].meals || {}).flat().filter(noMacros).length, 0);
   const summary = regDays.length ? `<div class="card"><div class="row between"><div class="card-t">Resumen de la semana · ${regDays.length} días con registro</div><button class="btn small ${nFix ? "primary" : "ghost"}" data-a="fixOpen">🛠 Completar macros faltantes${nFix ? ` (${nFix} esta semana)` : ""}</button></div><div class="fsum">
-    <div class="fsum-wide"><h4>Macros del día a día</h4>${macroT}</div></div>
+    <div class="fsum-wide"><h4>Macros del día a día</h4>${macroT}</div>
+    ${groups.length ? `<div class="fsum-wide mt"><h4>Porciones por grupo · según tu manual de intercambio</h4>${grpT}</div>` : ""}</div>
     <div class="fsum mt">
     <div><h4>Lo más consumido</h4>${top.map((x) => `<div class="li row between small"><span>${esc(x.k)}</span><b>${x.d} día${x.d === 1 ? "" : "s"}</b></div>`).join("")}</div>
     <div><h4>No está en su plan${(c.menus || []).length ? "" : " (aún no tiene opciones)"}</h4>${out.map((x) => `<div class="li row between small"><span>${esc(x.k)}${x.d >= 3 ? ' <span class="badge y">habitual</span>' : ""}</span><b>${x.d} día${x.d === 1 ? "" : "s"} · ${r0(x.kcal / x.d)} kcal/día</b></div>`).join("") || '<p class="muted small">Todo lo que registró está en su plan.</p>'}
