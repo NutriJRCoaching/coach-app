@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.108.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.109.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1318,3 +1318,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 
 ## v1.108.1 (14-dic) — Aviso de la retro anterior sin ver (pedido de Joaquín)
 - Si el cliente no vio (≥ 90 %) el video de la retro de la **semana inmediatamente anterior** (ya salió del inicio por la regla v1.105.2), ahora le aparece en el inicio la tarjeta "No alcanzaste a ver tu retroalimentación · La de la semana N · llevas el X %" (con barrita; abre ese video con `openFeedback` + `data-w`) y el pendiente rojo "Ver tu retroalimentación de la semana N" (lleva a `#timeline`). `prevUnseenFb()` en client.js usa `fbHistory()`; solo la semana N−1 y solo si tiene video, para no acumular avisos de semanas viejas. Desaparece al verla completa. Probado en demo (Pixel 7) sin errores.
+
+## v1.109.0 (14-dic) — Sesión con el diseño de la propuesta Carbón + hojas de RIR/técnica que se iban hacia abajo
+- **Bug** (Joaquín, captura en Android: "se me va para abajo lo de RIR y técnica"): la regla `.sug` de la insignia "🎯 kg sugerido" del panel (v1.10x) tenía `white-space: nowrap` y pisaba la sugerencia de la sesión: el texto largo (p. ej. "Serie 1 derecha: mismo peso que la izquierda…") se salía por la derecha, la página quedaba más ancha que la pantalla y las hojas (RIR, técnica) se abrían corridas hacia abajo/derecha. La del panel ahora es `.sugk`. Además `html { overflow-x: hidden }` + `overflow-x: clip` como respaldo: nada puede ensanchar la página. Revisado a 360 px de ancho en todas las pantallas del cliente: ninguna se sale.
+- **Sesión** (Joaquín: "me había gustado el diseño que me propusiste en entrenamiento"): encabezado con "Ejercicio X de N"; los ejercicios terminados quedan arriba en una línea (✓, series hechas, 🏆 si hubo récord, se tocan para volver); la tarjeta lleva el nombre grande, el plan en etiquetas (series, reps, RIR, tempo, descanso) y las herramientas (📈 Progreso, Reemplazos SOS, Izq/Der) abajo; el recuadro rojo "Lo que tienes que hacer hoy" pasó a una tabla **"Hoy toca · La última vez"** por serie (con ambos lados si es unilateral) donde va el peso sugerido (🎯 tu coach, o IMA si no dejaste); las series en cuadros de 48 px; abajo "Lo que sigue" con el resto de ejercicios (💬 si tienen comentario tuyo). Se mantienen la técnica y el RIR por serie, las notas, aproximación, lados, SOS, dolor y la barra de descanso. La "última vez" ya no se repite bajo cada serie (está en la tabla); bajo la serie queda "Hoy: …", la nota de la última vez y los avisos de rango.

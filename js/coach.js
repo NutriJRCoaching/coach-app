@@ -898,7 +898,7 @@ function sugChip(y, t) {
   if (isNaN(+String(t.w).replace(",", "."))) return `<span class="sug" data-tip="${esc(`Lo que le sugeriste en kg: ${t.w}`)}">🎯 ${esc(t.w)}</span>`;
   if (y.w === "" || y.w == null) return "";
   const ok = +y.w >= +String(t.w).replace(",", ".");
-  return `<span class="sug ${ok ? "ok" : "low"}" data-tip="${esc(`Kg sugerido: ${fW(t.w)} · hizo ${fW(y.w)} kg${ok ? "" : " (menos de lo sugerido)"}`)}">🎯 ${fW(t.w)}</span>`;
+  return `<span class="sugk ${ok ? "ok" : "low"}" data-tip="${esc(`Kg sugerido: ${fW(t.w)} · hizo ${fW(y.w)} kg${ok ? "" : " (menos de lo sugerido)"}`)}">🎯 ${fW(t.w)}</span>`;
 }
 function cellVerdict(cl, pv) {
   if (!cl?.sets?.length) return null;

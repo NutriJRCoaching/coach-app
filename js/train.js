@@ -196,18 +196,21 @@ export async function sessionView(id) {
   if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
   const lims = limitsFor(S.client, ex.name, S.lib);
   const hasTips = exVideoUrl(ex.name, ex.video) || ex.notes || sosOptions(ex).length || exNote.text || exNote.photos?.length;
-  return `<header class="ch sess"><a href="${editing ? "#resumen/" + s.id : "#entreno"}" ${editing ? 'data-a="editDone"' : ""} class="icon-btn">${I.back}</a><h2>${esc(s.routineName)}</h2><span class="row">${editing ? `<span class="badge y">Editando · ${fmtDate(s.date)}</span>` : `<span class="clock" id="clock">${timeSince(s.startedAt)}</span>`}${helpBtn("sesion")}${editing ? `<button class="btn tiny primary" data-a="editDone">Guardar cambios</button>` : `<button class="btn tiny primary" data-a="finishAsk">Terminar</button>`}</span></header>
+  return `<header class="ch sess"><a href="${editing ? "#resumen/" + s.id : "#entreno"}" ${editing ? 'data-a="editDone"' : ""} class="icon-btn">${I.back}</a><div class="sess-t"><h2>${esc(s.routineName)}</h2><small>Ejercicio ${i + 1} de ${s.exercises.length}</small></div><span class="row">${editing ? `<span class="badge y">Editando · ${fmtDate(s.date)}</span>` : `<span class="clock" id="clock">${timeSince(s.startedAt)}</span>`}${helpBtn("sesion")}${editing ? `<button class="btn tiny primary" data-a="editDone">Guardar cambios</button>` : `<button class="btn tiny primary" data-a="finishAsk">Terminar</button>`}</span></header>
   ${s.coachNote && i === 0 ? `<div class="coachnote rnote"><b>Tu coach para hoy:</b> ${esc(s.coachNote)}</div>` : ""}
   ${i === 0 ? lastOrderCard(S.allSess || [], s) : ""}
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
+  ${exDoneHtml(s, i)}
   <div class="card ex ${ex.extra ? "extra" : ""}" style="--exc:${exCol(s.exercises, i)}">
-    <div class="ex-h"><h3>${esc(ex.name)}${ex.changed ? ' <span class="badge r">Modificado</span>' : ""}${ex.extra ? ' <span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.alt ? ' <span class="badge b">Alternado</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<br><span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}</h3><span class="row gap">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈</button>${has("train_self") ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></span></div>
+    <h3 class="ex-name">${esc(ex.name)}</h3>
+    <div class="exbadges">${ex.changed ? '<span class="badge r">Modificado</span>' : ""}${ex.extra ? '<span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.alt ? '<span class="badge b">Alternado</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}${planBadges(ex)}</div>
+    <div class="extools">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈 Progreso</button>${has("train_self") ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></div>
     ${orderNote(S.allSess || [], s, i)}
     ${lims.map((l) => `<div class="limwarn ${l.mode}">🩹 <b>${l.mode === "evitar" ? "Joacoach te pidió evitar este ejercicio" : "Hazlo con precaución"}</b>${l.title ? ` · ${esc(l.title)}` : ""}${l.notes ? `<br>${esc(l.notes)}` : ""}${l.mode === "evitar" && !ex.extra ? `<br><button class="btn tiny" data-a="sosOpen">Ver reemplazos</button>` : ""}</div>`).join("")}
     ${ex.weekNote || ex.weekVideo?.url ? `<div class="cbub"><span class="cav">JR</span><div><small>Tu coach te comentó</small>${ex.weekNote ? esc(ex.weekNote) : ""}${ex.weekVideo?.url ? `${ex.weekNote ? "<br>" : ""}<button class="btn tiny mt-s" data-a="exCoachVid">🎥 Ver video de Joacoach</button>` : ""}</div></div>` : ""}
     ${vtipsHtml(ex)}
     ${setupHtml(exNote)}
-    ${!has("train_targets") && !has("train_self") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}${pairHint(s.exercises, i)}<div class="goal"><small>Lo que tienes que hacer hoy${ex.sides ? " · cada lado" : ""}</small><div>${(ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target).map((t, j) => `<span><b>Serie ${j + 1}</b>${planTxt(t)}</span>`).join("")}</div>${tempoTxt(ex.tempo) || ex.rest ? `<small class="muted">${tempoTxt(ex.tempo) ? `Tempo ${esc(tempoTxt(ex.tempo))} (bajada-pausa-subida${tempoTxt(ex.tempo).split("-").length > 3 ? "-pausa" : ""})` : ""}${tempoTxt(ex.tempo) && ex.rest ? " · " : ""}${ex.rest ? `Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}` : ""}</small>` : ""}</div>` : `<div class="goal"><small>Series libres</small></div>`}
+    ${!has("train_targets") && !has("train_self") ? `<div class="goal"><small>Registra el peso y las repeticiones de cada serie</small></div>` : ex.target.length ? `${chgHtml(ex.chg)}${pairHint(s.exercises, i)}${planTable(ex)}` : `<div class="goal"><small>Series libres</small></div>`}
     <div class="sets"><div class="sh"><span>Serie</span><span>Peso kg</span><span>Reps</span><span>RIR</span>${has("train_tech") ? "<span>Técnica</span>" : ""}</div>
     ${ex.sets.map((st, j) => setRow(ex, i, j)).join("")}</div>
     <div class="row gap"><button class="btn tiny" data-a="addSet">${I.plus} Serie</button>${ex.extra ? "" : `<button class="btn tiny ghost" data-a="warmOpen">Aproximación</button>`}${ex.sets.length > (ex.target.length || 0) ? `<button class="btn tiny ghost" data-a="delSet">Quitar serie</button>` : ""}<span class="grow"></span>${has("train_tech") ? '<span class="muted small">Técnica vs. semana pasada</span>' : ""}</div>
@@ -215,10 +218,49 @@ export async function sessionView(id) {
     <div id="sug-${i}">${sugHtml(ex)}</div>
     ${painHtml(ex)}
   </div>
+  ${exNextHtml(s, i)}
   <div class="row gap pad-x"><button class="btn ghost small grow" data-a="addExtra">${I.plus} Ejercicio extra</button><button class="btn ghost small grow" data-a="sessComment">${I.note} Comentario${s.comment ? " ●" : ""}</button></div>
   <div class="sessbar"><button class="btn" data-a="exGo" data-i="${i - 1}" ${i === 0 ? "disabled" : ""}>${I.back} Anterior</button>
     <button class="rest-btn ${S.rest ? (S.rest.fired ? "over" : "running") : ""}" data-a="${S.rest ? "restStop" : "restStart"}">${I.timer}<span id="restT">${S.rest ? fmtRest() : "Descanso " + fmtSec(restSec())}</span></button>
     <button class="btn" data-a="exGo" data-i="${i + 1}" ${i >= s.exercises.length - 1 ? "disabled" : ""}>Siguiente ${I.chev}</button></div>`;
+}
+// ---------- v1.109.0 · Diseño de la sesión según la propuesta Carbón que eligió Joaquín: ejercicios hechos arriba en una línea,
+// la tarjeta del ejercicio con su plan en etiquetas, una tabla "Hoy toca · La última vez" con el peso sugerido, las series en
+// cuadros grandes, y abajo "Lo que sigue". Se mantiene todo lo de antes: técnica y RIR por serie, lados, notas, aproximación, SOS.
+const allSame = (L, k) => L.length && L.every((t) => String(t[k] ?? "") === String(L[0][k] ?? "")) ? L[0][k] : null;
+function planBadges(ex, plain = false) {
+  const T = ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target, out = [];
+  if (T.length) out.push(`${T.length} ${T.length === 1 ? "serie" : "series"}${ex.sides ? " por lado" : ""}`);
+  const r = allSame(T, "reps"), ri = allSame(T, "rir");
+  if (r) out.push(`${esc(r)} reps`); if (ri != null && ri !== "") out.push(ri === "F" ? "al fallo" : `RIR ${ri}`);
+  const tp = tempoTxt(ex.tempo); if (tp) out.push(`Tempo ${esc(tp)}`);
+  if (ex.rest) out.push(`Descanso ${Math.floor(ex.rest / 60)}:${String(ex.rest % 60).padStart(2, "0")}`);
+  return plain ? out.join(" · ") : out.map((x) => `<span class="badge">${x}</span>`).join("");
+}
+function planTable(ex) {
+  const ri = refInfo(prev, ex.exId), step = ex.sides ? 2 : 1, rows = [];
+  for (let j = 0; j < ex.target.length; j += step) {
+    const t = ex.target[j] || {}, ref = refSet(prev, ex.exId, j), ref2 = ex.sides ? refSet(prev, ex.exId, j + 1) : null;
+    const rf = (x) => x && (x.w !== "" || x.r !== "") ? `<b>${esc(kgTxt(x.w) || "–")} × ${x.r || "–"}</b>${x.rir !== "" && x.rir != null ? ` · ${x.rir === "F" ? "fallo" : "RIR " + x.rir}` : ""}${x.tech ? ` <span class="tc ${x.tech}">${x.tech === "peor" ? "↓" : x.tech === "mejor" ? "↑" : "="}</span>` : ""}` : "";
+    const last = ex.sides ? [ref ? `I ${rf(ref)}` : "", ref2 ? `D ${rf(ref2)}` : ""].filter(Boolean).join("<br>") : rf(ref);
+    const cw = t.w != null && t.w !== "" ? t.w : ex.wSug;
+    let sug = "";
+    if (cw != null && cw !== "") sug = `<span class="sugc">🎯 ${esc(kgTxt(cw))}${/^[\d.,]+$/.test(String(cw)) ? " kg" : ""} <small>tu coach</small></span>`;
+    else if (has("train_suggest") && ref) { const hn = nextHint(ref, t); if (hn) sug = `<span class="sugc ima">${esc(hn.t)} <small>IMA</small></span>`; }
+    rows.push(`<div class="pt-r"><span class="pt-s">${ex.sides ? `Serie ${j / 2 + 1}` : `Serie ${j + 1}`}</span><span class="pt-h">${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != null ? ` · ${t.rir === "F" ? "al fallo" : "RIR " + t.rir}` : ""}${sug ? `<br>${sug}` : ""}</span><span class="pt-l">${last || '<span class="muted">primera vez</span>'}</span></div>`);
+  }
+  const tp = tempoTxt(ex.tempo);
+  return `<div class="plant"><div class="pt-r pt-hd"><span></span><span>HOY TOCA${ex.sides ? " · cada lado" : ""}</span><span>LA ÚLTIMA VEZ${ri?.date ? ` · ${fmtDate(ri.date).toUpperCase()}` : ""}${ri?.gym ? ` · ${esc(ri.gym)}` : ""}</span></div>${rows.join("")}${tp ? `<div class="pt-f">Tempo ${esc(tp)} = bajada-pausa-subida${tp.split("-").length > 3 ? "-pausa" : ""} (segundos)</div>` : ""}</div>`;
+}
+const setsTxt = (e) => e.sets.filter((x) => x.w !== "" || x.r !== "").map((x) => `${kgTxt(x.w) || "–"}×${x.r || "–"}${x.rir !== "" && x.rir != null ? ` ${x.rir === "F" ? "F" : "RIR " + x.rir}` : ""}`).join(" · ");
+function exDoneHtml(s, i) {
+  const L = s.exercises.map((e, k) => ({ e, k })).filter(({ e, k }) => k < i && e.sets.length && e.sets.every((x) => x.done));
+  return L.length ? `<div class="exdone">${L.map(({ e, k }) => `<button class="exd-r" data-a="exGo" data-i="${k}"><span class="exd-c">${I.check || "✓"}</span><span class="exd-b"><b>${esc(e.name)}</b><small>${esc(setsTxt(e))}</small></span>${s.exercises[k].sets.some((x, j) => prOf(s, e, j)) ? `<span class="exd-pr">🏆 Récord</span>` : ""}</button>`).join("")}</div>` : "";
+}
+function exNextHtml(s, i) {
+  const L = s.exercises.map((e, k) => ({ e, k })).filter(({ e, k }) => k > i && !(e.sets.length && e.sets.every((x) => x.done)));
+  if (!L.length) return "";
+  return `<div class="card nextl"><div class="card-t">Lo que sigue</div>${L.map(({ e, k }) => `<button class="nx-r" data-a="exGo" data-i="${k}" style="--exc:${exCol(s.exercises, k)}"><span class="nx-n">${e.extra ? "+" : exNum(s.exercises, k)}</span><span class="nx-b"><b>${esc(e.name)}</b><small>${planBadges(e, true)}</small></span>${e.weekNote ? `<span class="nx-c" title="Tu coach te dejó un comentario">💬</span>` : ""}${I.chev}</button>`).join("")}</div>`;
 }
 // v1.107.0 (Joaquín): "Video y tips de ejecución" en un solo desplegable (el video arriba y los tips abajo), y aparte "Tu setup",
 // grande, para que siempre lo pueda replicar igual (asiento, agarre, máquina). Los tips son del coach; el setup es de cada persona.
@@ -291,15 +333,11 @@ function setInfo(ex, j) {
   const okRef = ref && (ref.w !== "" || ref.r !== "");
   let h = "";
   const pr = st.done && S.session ? prOf(S.session, ex, j) : null; if (pr) h += `<div class="prtag">🏆 ${esc(pr.t)}</div>`;
-  if (okRef) {
-    h += `<div class="lastv">Última vez${ri?.gym ? ` en ${esc(ri.gym)}` : ""}${ri?.date ? " (" + fmtDate(ri.date) + (ri.otherR ? ", otra rutina" : "") + ")" : ""}: <b>${ref.w || "–"} × ${ref.r || "–"}</b>${ref.rir !== "" && ref.rir != null ? ` · ${ref.rir === "F" ? "Fallo" : "RIR " + ref.rir}` : ""}${ref.tech ? ` · <span class="tc ${ref.tech}">téc. ${ref.tech}</span>` : ""}</div>`;
+  void ri;
+  if (okRef) { // la última vez y el peso sugerido están en la tabla "Hoy toca · La última vez" (v1.109.0); aquí queda cómo te fue hoy
     if (st.w !== "" && st.r !== "" && has("train_suggest")) { const pg = setProgress(st, ref); if (pg && pg.k !== "new") h += `<div class="prog ${pg.k}">Hoy: ${esc(pg.t.charAt(0).toLowerCase() + pg.t.slice(1))}</div>`; }
-    // v1.107.0 (Joaquín): manda el peso que deja el coach; si no dejó, IMA sugiere solo si la técnica de la última vez no fue peor
-    else if (has("train_suggest") && !(ex.sides && j % 2) && (t.w == null || t.w === "") && !ex.wSug) { const hn = nextHint(ref, t); if (hn) h += `<div class="sugc ima">Sugerido por IMA: ${esc(hn.t.charAt(0).toLowerCase() + hn.t.slice(1))}</div>`; }
-    if (ref.note) h += `<div class="lastnote">Tu nota: ${esc(ref.note)}</div>`;
+    if (ref.note) h += `<div class="lastnote">Tu nota de la última vez: ${esc(ref.note)}</div>`;
   }
-  const cw = t.w != null && t.w !== "" ? t.w : j === 0 || !ex.sides ? ex.wSug : null;
-  if (cw != null && cw !== "" && !(st.w !== "" && st.r !== "")) h += `<div class="sugc">🎯 Sugerido por tu coach: ${esc(String(cw).replace(".", ","))}${/^[\d.,]+$/.test(String(cw)) ? " kg" : ""}</div>`;
   h += rangeWarn(ex, j);
   if (st.rir === "F" && t.rir !== "F" && t.rir != null && t.rir !== "" && !h.includes("rangew")) h += `<div class="hint">→ Tu plan no pedía fallo: la próxima deja 1 rep en reserva</div>`;
   h += `<button class="notebtn ${st.note ? "on" : ""}" data-a="setNote" data-j="${j}">${st.note ? "✎ " + esc(st.note) : "+ nota"}</button>`;
