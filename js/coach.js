@@ -1436,7 +1436,9 @@ async function checkinsView(c0, w) {
   const nextW = weekInfo(c, addDays(w.last, 1));
   // v1.101.0: tabla de 4 columnas (Meta · Semana N · Logrado · Semana N+1 con el ajuste editable); el editor completo está en Progreso
   const mg = isNutCi(c) ? `<div class="card" id="mgtab">${mtHtml(c0, w, nextW, ci)}</div>` : "";
-  return head + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet, allDays)
+  // v1.106.9 (Joaquín): si la clienta marcó en el check-in que está con su periodo (o lo registró en "Mi ciclo" y lo comparte), aviso arriba
+  const inCi = ci && (ci.ciclo === "Sí" || ci.nMenst === "Sí"), cyBan = inCi || cyP.length ? `<div class="cyban">🩸 <b>Está con su periodo esta semana</b>${inCi ? " (lo marcó en el check-in)" : ""}${cyP.length ? ` · ${cyP.map((p) => `${fmtDate(p.start)}${p.end ? " – " + fmtDate(p.end) : " (en curso)"}`).join(" · ")}` : ""}<small>Puede explicar más peso por retención, más hambre o antojos, menos energía o cambios en la digestión.${(ci?.nCiclo || []).length ? " Notó: " + esc([].concat(ci.nCiclo).join(", ")) + "." : ""}</small></div>` : "";
+  return head + cyBan + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet, allDays)
     + sec(2, "Alimentación · macros del día a día") + `<div class="card">${macroTable(c, days, regDays, foodPh)}${(() => { const L = (c.supps || []).filter((x) => x.name); if (!L.length) return ""; const ds = w.days.filter((d) => d <= ymd()); return `<p class="small">💊 Suplementos: ${L.map((x) => `${esc(x.name)} <b>${ds.filter((d) => days[d]?.supps?.[x.id]).length}/${ds.length}</b> días`).join(" · ")}</p>`; })()}</div>`
     + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
     + sec(4, "Fotos") + `<div class="card">${fotos}</div>`
