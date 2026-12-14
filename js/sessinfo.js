@@ -60,22 +60,30 @@ export function orderHtml(s, { coach = false } = {}) {
 
 // ---------------------------------------------------------------- ANTES DE ENTRENAR (preguntas al terminar)
 // Lo ideal está definido aquí, en un solo lugar (Joaquín puede cambiarlo): g = al punto · y = a medias · r = lejos
-export const PRE_MEAL = [["lt15", "Menos de 15 min", "y"], ["15_30", "15 a 30 min", "y"], ["30_60", "30 min a 1 h", "g"], ["1_2", "1 a 2 h", "g"], ["2_3", "2 a 3 h", "g"], ["gt3", "Más de 3 h", "y"], ["ayuno", "No comí (en ayunas)", "r"]];
-export const PRE_FOOD = [["todo", "Sí, lo que tocaba", "g"], ["menos", "Comí menos", "y"], ["mas", "Comí más", "y"], ["nada", "No comí", "r"]];
-export const PRE_WATER = [["lt500", "Menos de 500 ml", "y"], ["500_1", "500 ml a 1 L", "g"], ["1_15", "1 a 1,5 L", "g"], ["gt15", "1,5 L o más", "g"]];
-const lab = (L, v) => L.find((x) => x[0] === v);
+// v1.112.0 (criterios de Joaquín, 14-dic): "comí más" en verde (pudo ser algo que le ayudó a rendir); 2 a 3 h en amarillo;
+// menos de 30 min en verde SOLO si comió lo que le tocaba (ej. un preentreno rápido o lo primero al despertar, si eso le indicaste),
+// si no, amarillo (ver mealSt). Agua antes de entrenar: 600 ml es el mínimo.
+export const PRE_MEAL = [["lt15", "Menos de 15 min", "y"], ["15_30", "15 a 30 min", "y"], ["30_60", "30 min a 1 h", "g"], ["1_2", "1 a 2 h", "g"], ["2_3", "2 a 3 h", "y"], ["gt3", "Más de 3 h", "y"], ["ayuno", "No comí (en ayunas)", "r"]];
+export const PRE_FOOD = [["todo", "Sí, lo que tocaba", "g"], ["menos", "Comí menos", "y"], ["mas", "Comí más", "g"], ["nada", "No comí", "r"]];
+export const PRE_WATER = [["lt600", "Menos de 600 ml", "y"], ["600_1", "600 ml a 1 L", "g"], ["1_15", "1 a 1,5 L", "g"], ["gt15", "1,5 L o más", "g"]];
+// Respuestas guardadas con las opciones antiguas de agua (antes de v1.112.0)
+const OLD = [["lt500", "Menos de 500 ml", "y"], ["500_1", "500 ml a 1 L", "g"]];
+const lab = (L, v) => L.find((x) => x[0] === v) || (L === PRE_WATER ? OLD.find((x) => x[0] === v) : undefined);
+const SHORT = ["lt15", "15_30"];
+const mealSt = (m, food) => (!m ? "" : SHORT.includes(m[0]) ? (food === "todo" ? "g" : "y") : m[2]);
 
 // ---------------------------------------------------------------- PREPARACIÓN
 // Mira lo que anotó el día anterior (agua, pasos), su sueño de esa noche y lo que contestó al terminar (comida y agua antes de entrenar).
 // Cada punto: g (al punto) / y (a medias) / r (lejos) / "" (sin dato). Nota = promedio de los que tienen dato.
 const pct = (v, goal) => (goal ? v / goal : null);
 const byPct = (p) => (p == null ? "" : p >= 0.95 ? "g" : p >= 0.8 ? "y" : "r");
+const byPct90 = (p) => (p == null ? "" : p >= 0.9 ? "g" : p >= 0.8 ? "y" : "r"); // pasos (v1.112.0): 90 % ya está bien
 export function readiness(c, s, day, yday) {
   const sv = s.survey || {}, it = [];
   const wY = sum(yday?.water || [], (x) => x.ml), wGoal = c.water || 2500;
   it.push({ k: "aguaY", l: "Agua del día anterior", v: yday?.water?.length ? `${(wY / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} de ${(wGoal / 1000).toLocaleString("es-CL", { maximumFractionDigits: 1 })} L` : "Sin registro", st: yday?.water?.length ? byPct(pct(wY, wGoal)) : "" });
   const stG = c.steps || 8000;
-  it.push({ k: "pasosY", l: "Pasos del día anterior", v: yday?.steps != null ? `${(+yday.steps).toLocaleString("es-CL")} de ${stG.toLocaleString("es-CL")}` : "Sin registro", st: yday?.steps != null ? byPct(pct(+yday.steps, stG)) : "" });
+  it.push({ k: "pasosY", l: "Pasos del día anterior", v: yday?.steps != null ? `${(+yday.steps).toLocaleString("es-CL")} de ${stG.toLocaleString("es-CL")}` : "Sin registro", st: yday?.steps != null ? byPct90(pct(+yday.steps, stG)) : "" });
   // v1.105.4 (Joaquín): carbohidratos del día anterior vs su meta de ese día (la de su etapa). Al punto ≥ 90 %, a medias 75–89 %, lejos < 75 %
   const ate = Object.values(yday?.meals || {}).some((L) => (L || []).length), choG = s.date ? +applyStage(c, addDays(s.date, -1)).cho || 0 : 0, choY = ate ? Math.round(dayTotals(yday).cho || 0) : null;
   if (choG) it.push({ k: "choY", l: "Carbohidratos del día anterior", v: choY != null ? `${choY} de ${choG} g (${Math.round((choY / choG) * 100)} %)` : "Sin registro", st: choY == null ? "" : choY / choG >= 0.9 ? "g" : choY / choG >= 0.75 ? "y" : "r" });
@@ -83,7 +91,7 @@ export function readiness(c, s, day, yday) {
   it.push({ k: "sueno", l: "Sueño de la noche anterior", v: sl != null ? `${Math.floor(sl)} h ${pad(Math.round((sl % 1) * 60))} min de ${slG} h` : "Sin registro", st: sl == null ? "" : sl >= slG - 0.5 ? "g" : sl >= slG - 1.5 ? "y" : "r" });
   const f = lab(PRE_FOOD, sv.preComida), m = lab(PRE_MEAL, sv.preHora), a = lab(PRE_WATER, sv.preAgua);
   it.push({ k: "comida", l: "Comida antes de entrenar", v: f ? f[1] : "Sin responder", st: f ? f[2] : "" });
-  it.push({ k: "hora", l: "Cuánto antes comió", v: m ? m[1] : "Sin responder", st: m ? m[2] : "" });
+  it.push({ k: "hora", l: "Cuánto antes comió", v: m ? m[1] : "Sin responder", st: mealSt(m, sv.preComida) });
   it.push({ k: "aguaH", l: "Agua antes de entrenar", v: a ? a[1] : "Sin responder", st: a ? a[2] : "" });
   const known = it.filter((x) => x.st), score = known.length ? Math.round((sum(known, (x) => (x.st === "g" ? 1 : x.st === "y" ? 0.5 : 0)) / known.length) * 100) : null;
   // Lo registrado en la app antes de la hora de inicio (solo como dato: a veces se anota más tarde de lo que se come)
@@ -111,10 +119,10 @@ const lst = (L) => ["g", "y", "r"].map((c) => { const o = L.filter((x) => x[2] =
 function critHtml(R, client = false) {
   const C = [
     ["Agua del día anterior", `<span class="rdot g"></span> 95 % de su meta o más<br><span class="rdot y"></span> 80 a 94 %<br><span class="rdot r"></span> menos de 80 %`],
-    ["Pasos del día anterior", `<span class="rdot g"></span> 95 % de su meta o más<br><span class="rdot y"></span> 80 a 94 %<br><span class="rdot r"></span> menos de 80 %`],
+    ["Pasos del día anterior", `<span class="rdot g"></span> 90 % de su meta o más<br><span class="rdot y"></span> 80 a 89 %<br><span class="rdot r"></span> menos de 80 %`],
     ["Carbohidratos del día anterior", `<span class="rdot g"></span> 90 % de su meta o más<br><span class="rdot y"></span> 75 a 89 %<br><span class="rdot r"></span> menos de 75 %`],
     ["Sueño de la noche anterior", `<span class="rdot g"></span> hasta 30 min menos que su meta (o más)<br><span class="rdot y"></span> entre 30 min y 1 h 30 min menos<br><span class="rdot r"></span> más de 1 h 30 min menos`],
-    ["Comida antes de entrenar", lst(PRE_FOOD)], ["Cuánto antes comió", lst(PRE_MEAL)], ["Agua antes de entrenar", lst(PRE_WATER)],
+    ["Comida antes de entrenar", lst(PRE_FOOD)], ["Cuánto antes comió", `<span class="rdot g"></span> 30 min a 2 h; menos de 30 min si comió lo que le tocaba (ej. preentreno rápido)<br><span class="rdot y"></span> menos de 30 min sin comer lo que tocaba, 2 a 3 h, más de 3 h<br><span class="rdot r"></span> no comió (en ayunas)`], ["Agua antes de entrenar", lst(PRE_WATER)],
   ];
   const K = R.items.filter((x) => x.st), cnt = (c) => K.filter((x) => x.st === c).length, pts = K.reduce((a, x) => a + PTS[x.st], 0);
   return `<details class="rcrit"><summary class="small">¿Cómo se calcula el %?</summary>

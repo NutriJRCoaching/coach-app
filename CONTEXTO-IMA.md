@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.5**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.112.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1354,3 +1354,10 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - Joaquín: "Abductores en Máquina sigue teniendo el video de leg curl". `abductores.mp4` (VID_20261023, piernas elevadas hacia adelante, luces moradas) es otra toma de **Leg Curl Sentado** → queda sin enlazar como `videos/leg-curl-sentado-otra-toma-sin-uso.mp4` (el Leg Curl usa `leg-curl-sentado-2.mp4`, que mandó hoy).
 - **Abductores en Máquina** ahora usa el clip de la máquina "Piernas 04" con el torso inclinado hacia adelante (VID_20261201, 9 s): `videos/abductores-maquina-2.mp4`. Este es el que Joaquín reconoció hoy como abductores.
 - Historial de confusiones con estos tres videos (v1.103.4, v1.104.2–3, v1.111.1): ante la duda, preguntarle a Joaquín qué ejercicio es antes de enlazarlo.
+
+## v1.112.0 (14-dic) — Criterios de "¿Qué tan preparado llegó?" ajustados por Joaquín (sessinfo.js)
+- **Comida antes de entrenar**: "Comí más" pasa a verde (pudo comer algo que le ayudó a rendir; depende de qué y de cuánto antes).
+- **Cuánto antes comió** (`mealSt`): 30 min–2 h verde · **menos de 30 min verde solo si respondió "Sí, lo que tocaba"** (preentreno rápido o lo primero al despertar, si eso le indicó Joaquín), si no amarillo · 2–3 h amarillo (antes verde) · más de 3 h amarillo · en ayunas rojo. Se descartó preguntar gramos de carbohidratos ("es mucho preguntar").
+- **Agua antes de entrenar**: opciones nuevas "Menos de 600 ml" (amarillo) · "600 ml a 1 L" · "1 a 1,5 L" · "1,5 L o más" (verdes). Las respuestas antiguas (lt500 / 500_1) se siguen leyendo.
+- **Pasos del día anterior**: verde desde 90 % (antes 95 %), amarillo 80–89 %, rojo < 80 %.
+- Agua y carbohidratos del día anterior y sueño: sin cambios. Pendiente de confirmar con Joaquín: menos de 600 ml quedó en amarillo (¿rojo?); 2–3 h quedó en amarillo completo (él dudó entre 2 h o 2,5 h).
