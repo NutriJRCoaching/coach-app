@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1336,3 +1336,8 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.111.1 (14-dic) — El video de "Leg Curl Sentado" era de abductores
 - Joaquín vio en el Fullbody de Martín que el video del Leg Curl Sentado muestra abductores. `videos/leg-curl-sentado.mp4` (original VID_20261201, máquina "Piernas 04", inclinado hacia adelante) es en realidad **abductores**: en v1.103.4 se identificó mal como Leg Curl. Se quitó de `EX_VIDEOS` (el archivo queda en el repo sin uso). **Falta el video real de Leg Curl Sentado.**
 - Ojo: el tip "mantén el torso neutro" del Leg Curl (12-dic) se cambió porque en ese video "se inclinaba hacia adelante"; ese criterio venía del video equivocado.
+
+## v1.111.2 (14-dic) — Los videos de la app entran solos a la biblioteca (pedido de Joaquín)
+- Los videos (EX_VIDEOS) se enlazan por nombre, pero sus nombres no estaban en `library/exercises`, así que no aparecían para elegirlos al editar rutinas (caso Martín: tiene Press de Pecho Sentado en Máquina **con Discos** y le salía el video de **Peso Integrado**, porque su nombre genérico "Press de Pecho en Máquina Sentado" es alias del de peso integrado).
+- `libAddVideos()`: al abrir Biblioteca, cada video sin un ejercicio que calce (`ownVideo`) se agrega con su nombre exacto y grupo adivinado (`guessMuscle`); avisa cuántos agregó. No toca nada si no pudo leer la biblioteca.
+- El autocompletado de nombres en las rutinas (`#exlib`) incluye además todos los nombres de video, marcados "🎥 con video".

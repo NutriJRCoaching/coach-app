@@ -762,7 +762,7 @@ async function routinesView(c) {
   <div class="row gap small">Días sugeridos de cardio: ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="ck"><input type="checkbox" ${(c.cardio?.days || []).includes(d) ? "checked" : ""} data-a-change="cardioDay" data-d="${d}">${DAYS[d].slice(0, 3)}</label>`).join("")}</div></div>
 </details></section>
 
-  <datalist id="exlib">${lib.map((e) => `<option value="${esc(e.name)}">`).join("")}</datalist>`;
+  <datalist id="exlib">${[...lib.map((e) => e.name), ...EX_VIDEOS.map((v) => v.name).filter((n) => !lib.some((e) => e.name === n))].map((n) => `<option value="${esc(n)}">${ownVideo(n) ? "🎥 con video" : ""}</option>`).join("")}</datalist>`;
 }
 act("rvSame", async (el) => { await db.set("clients/" + CW.cid, { rutReview: { week: el.dataset.w, same: true, at: Date.now() } }); resetAlerts(); toast("Listo: la rutina sigue igual"); refresh(); });
 act("rvUndo", async (el) => { await db.set("clients/" + CW.cid, { rutReview: null }); for (const r of await getRoutines(CW.cid)) if (r.review?.week === el.dataset.w) await db.set(`clients/${CW.cid}/routines/${r.id}`, { review: null }); resetAlerts(); refresh(); });
@@ -2076,7 +2076,17 @@ act("exampleMake", async (el) => {
 });
 
 // ================================================================ BIBLIOTECA
+// v1.111.2 (Joaquín: "¿los videos que les asignamos nombre no los subiste a la biblioteca?"): cada video de la app (EX_VIDEOS)
+// entra solo a la biblioteca con su nombre exacto (y grupo muscular adivinado) si no hay un ejercicio que ya calce con él.
+async function libAddVideos() {
+  const doc = await db.get("library/exercises"); if (!doc) return 0; // si no se pudo leer, no se toca nada
+  const items = doc.items || [], miss = EX_VIDEOS.filter((v) => !items.some((e) => ownVideo(e.name) === v));
+  if (!miss.length) return 0;
+  for (const v of miss) items.push({ id: uid(), name: v.name, group: guessMuscle(v.name) || "", video: "", alts: [] });
+  await libSave("exercises", items); return miss.length;
+}
 async function library() {
+  const nv = await libAddVideos().catch(() => 0); if (nv) setTimeout(() => toast(`${nv} ejercicio${nv > 1 ? "s" : ""} con video agregado${nv > 1 ? "s" : ""} a la biblioteca`, 4000), 300);
   const ex = (await db.get("library/exercises"))?.items || [], gd = (await db.get("library/guides"))?.items || [], fd = await db.get("library/foods");
   CLS = (await db.list("clients")).filter((c) => !c.archived && !c.example).sort((a, b) => (a.name || "").localeCompare(b.name || "", "es"));
   const MXc = await loadMatrix(true);
