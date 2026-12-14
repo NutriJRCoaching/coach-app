@@ -1244,8 +1244,8 @@ body.rec-on .mtt .mtn::-webkit-inner-spin-button, body.rec-on .mtt .mtn::-webkit
 .blk-t .sr.up .sv b { color: var(--g); } .blk-t .sr.down .sv b { color: var(--r); }
 .dch { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px; cursor: help; white-space: nowrap; }
 .dch.up { background: rgba(34,197,94,.14); color: #4ade80; } .dch.down { background: rgba(239,68,68,.14); color: #f87171; } .dch.eq { background: rgba(255,255,255,.07); color: var(--muted); }
-.sug { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 99px; cursor: help; white-space: nowrap; border: 1px solid; }
-.sug.ok { border-color: rgba(34,197,94,.5); color: #4ade80; } .sug.low { border-color: rgba(245,158,11,.6); color: #fbbf24; }
+.sugk { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 99px; cursor: help; white-space: nowrap; border: 1px solid; } /* v1.109.0: antes se llamaba .sug y pisaba la sugerencia de la sesión (la estiraba fuera de la pantalla) */
+.sugk.ok { border-color: rgba(34,197,94,.5); color: #4ade80; } .sugk.low { border-color: rgba(245,158,11,.6); color: #fbbf24; }
 .blk-t .flag { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #f59e0b; color: #111; font-size: 11px; font-weight: 900; cursor: help; }
 .blk-t .vrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .verd { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 8px; }
@@ -1446,3 +1446,36 @@ details.vtips .vbody { padding: 10px 2px 2px; } details.vtips .vbody video { wid
 .fbhist .list a > span:first-child { flex: 1; min-width: 0; }
 .fbhist .vbar { height: 5px; border-radius: 5px; background: var(--ring-track); margin-top: 6px; overflow: hidden; max-width: 220px; }
 .fbhist .vbar i { display: block; height: 100%; border-radius: 5px; background: var(--acc); }
+
+/* ================= v1.109.0 · Sesión con el diseño de la propuesta Carbón ================= */
+html { overflow-x: hidden; } body { max-width: 100%; } @supports (overflow-x: clip) { html, body { overflow-x: clip; } } /* nada se puede salir por el lado: si algo se estira, las hojas (RIR, técnica) ya no se van hacia abajo/derecha */
+.ch.sess .sess-t { flex: 1; min-width: 0; } .ch.sess .sess-t h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ch.sess .sess-t small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.extabs button { height: 30px; min-width: 34px; font-size: 13px; background: var(--surf2); border-color: transparent; color: var(--muted); }
+.extabs .done { background: var(--g-s); color: var(--g); border-color: transparent; }
+.exdone { display: flex; flex-direction: column; gap: 6px; padding: 2px 14px 0; }
+.exd-r { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surf); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; color: var(--txt); font: inherit; cursor: pointer; opacity: .85; }
+.exd-c { width: 28px; height: 28px; border-radius: 14px; background: var(--g); color: #fff; display: grid; place-items: center; flex: none; } .exd-c .ic, .exd-c svg { width: 15px; height: 15px; }
+.exd-b { flex: 1; min-width: 0; } .exd-b b { display: block; font-size: 14px; } .exd-b small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exd-pr { font-size: 12px; font-weight: 800; color: var(--fire); white-space: nowrap; }
+.card.ex h3.ex-name { font-size: 19px; line-height: 1.2; margin: 0 0 8px; font-weight: 800; }
+.exbadges { display: flex; flex-wrap: wrap; gap: 6px; } .exbadges .badge { font-size: 11.5px; }
+.extools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.plant { background: var(--surf2); border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
+.plant .pt-r { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.35; }
+.plant .pt-hd { border-top: 0; padding-top: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: var(--muted); }
+.plant .pt-s { font-weight: 700; color: var(--muted); font-size: 12.5px; } .plant .pt-h { font-weight: 700; } .plant .pt-l { font-size: 13px; }
+.plant .sugc { display: inline-block; margin-top: 3px; font-size: 12.5px; } .plant .sugc small { font-weight: 600; color: var(--muted); font-size: 11px; }
+.plant .pt-f { font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px solid var(--line); }
+.plant .tc { font-weight: 800; } .plant .tc.peor { color: var(--r); } .plant .tc.mejor { color: var(--g); }
+/* series en cuadros grandes (se tocan con la mano sudada) */
+.sets .sh { font-size: 10.5px; letter-spacing: .06em; }
+.set input, .set .repbox, .set .rirb, .set .techb { min-height: 48px; height: 48px; border-radius: 12px; }
+.set input { font-size: 18px; } .set .repbox input { font-size: 18px; } .set .rirb { font-size: 16px; }
+.set.done input, .set.done .repbox { border-color: var(--g); }
+.setinfo { margin-top: 2px; }
+.nextl { margin-top: 12px; } .nx-r { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 11px 0; color: var(--txt); font: inherit; cursor: pointer; }
+.nextl .card-t + .nx-r { border-top: 0; }
+.nx-n { width: 30px; height: 30px; border-radius: 15px; border: 2px solid var(--exc, var(--line)); display: grid; place-items: center; font-size: 12.5px; font-weight: 800; color: var(--muted); flex: none; }
+.nx-b { flex: 1; min-width: 0; } .nx-b b { display: block; font-size: 14px; } .nx-b small { display: block; color: var(--muted); font-size: 12px; }
+.nx-r > .ic, .nx-r > svg { color: var(--dim); width: 16px; }
+.card.ex { background: var(--surf); }
