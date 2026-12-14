@@ -123,10 +123,12 @@ async function home() {
   if (date === today) { setTimeout(maybeOnboard, 400); setTimeout(async () => { if (!(await askSleep())) askYesterdaySteps(); }, 900); }
   // v1.107.0 (Joaquín): el nombre de la app en una línea larga; abajo el saludo con la ayuda y la campana a la misma altura
   const fb = date === today && has("feedback") ? freshFb(c) : null, fbV = fb ? await fbViewed(fb) : 100, fbDone = fbV >= 90;
+  const pfb = date === today && has("feedback") ? await prevUnseenFb() : null;
   const hello = (() => { const h = new Date().getHours(), n = (c.name || "").trim().split(" ")[0]; return `${h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 20 ? "Buenas tardes" : "Buenas noches"}${n ? ", " + esc(n) : ""}`; })();
   return `<header class="topbar ima2"><div class="brandrow"><img src="icons/logo.png?v=ima2" class="hdr-logo" alt="IMA"><div class="brand-t">INTELIGENCIA MUSCULAR <b>APLICADA</b></div></div>
   <div class="hirow"><h1>${hello}</h1>${helpBtn("inicio")}${bellBtn(pend)}</div></header>${dayStrip()}
   ${fb && !fbDone ? fbNewCard(fb, fbV) : ""}
+  ${pfb ? fbPrevCard(pfb) : ""}
   ${date === today && today < appStart(c) ? `<div class="card startcard"><div class="card-t">${I.info}Tu plan parte ${diffDays(appStart(c), today) === 1 ? "mañana" : "el " + fmtDate(appStart(c), true)}</div><p class="small">Ese día empieza tu semana 1. Mientras, puedes recorrer la app: revisa <a href="#plan">Mi plan</a>, tus rutinas en <a href="#entreno">Entreno</a> y ajusta tus recordatorios en Más → Ajustes.</p></div>` : ""}
   ${date === today ? `<details class="pendbox ${pend.length ? "" : "ok"}"><summary>${pend.length ? I.info : I.check}${pend.length ? `Tienes ${pend.length} pendiente${pend.length > 1 ? "s" : ""}` : "Todo al día"}${pend.length ? I.chevDown : ""}</summary>
     ${pend.length ? `<div class="pendlist">${pend.map((p) => `<a class="pend ${p.c}" href="#${p.to}"><span class="dot"></span>${esc(p.t)}${I.chev}</a>`).join("")}</div>` : ""}</details>` : ""}
@@ -166,6 +168,13 @@ async function fbViewed(fb) {
   if (!fb) return 100; const r = await db.get(`${P()}/fbreplies/${fb.week}`).catch(() => null);
   return Math.round(Math.max(+r?.viewed || 0, r?.rating || r?.duda || r?.falto ? 100 : 0));
 }
+// v1.108.1 (Joaquín): si no vio el video de la retro de la semana anterior (ya terminó y salió del inicio), se le recuerda
+// en el inicio y en pendientes hasta que lo vea (≥ 90 %). Solo la semana inmediatamente anterior, para no acumular avisos.
+async function prevUnseenFb() {
+  const n = nowN(S.client || {}); if (!n) return null;
+  const L = await fbHistory(); return L.find((f) => f.forN === n - 1 && f.videoUrl && f.v < 90) || null;
+}
+const fbPrevCard = (f) => `<a class="card fbnew" role="button" tabindex="0" data-a="openFeedback" data-w="${esc(f.id)}">${duo("retro", "lg")}<div class="fbn-b"><b>No alcanzaste a ver tu retroalimentación</b><small>La de la semana ${f.forN}${f.v ? ` · llevas el ${f.v} % del video` : " · toca para verla"}</small><div class="vbar"><i style="width:${Math.max(3, f.v)}%"></i></div></div>${I.chev}</a>`;
 const fbNewCard = (fb, v) => `<a class="card fbnew" role="button" tabindex="0" data-a="openFeedback">${duo("retro", "lg")}<div class="fbn-b"><b>Tu coach te envió tu retroalimentación</b><small>Para la semana ${fb.forN}${fb.videoUrl ? (v ? ` · llevas el ${v} % del video` : " · toca para ver el video") : " · toca para verla"}</small>${fb.videoUrl ? `<div class="vbar"><i style="width:${Math.max(3, v)}%"></i></div>` : ""}</div>${I.chev}</a>`;
 
 act("suppTick", async (el) => { const d = await getDay(S.date); await setDay(S.date, { supps: { ...(d.supps || {}), [el.dataset.id]: el.checked } }); el.closest(".supck")?.classList.toggle("on", el.checked); });
@@ -193,6 +202,8 @@ async function pendings(day, plan, w) {
   if (!day.sleep) out.push({ t: "Registrar cómo dormiste", to: "sueno", c: "y" });
   // v1.107.0: la retro del coach queda pendiente hasta ver el video completo
   if (has("feedback")) { const fb = freshFb(S.client); if (fb) { const v = await fbViewed(fb); if (v < 90) out.unshift({ t: fb.videoUrl ? `Ver tu retroalimentación${v ? ` (llevas el ${v} %)` : ""}` : "Leer tu retroalimentación", to: "progreso", c: "r" }); } }
+  // v1.108.1: la retro de la semana anterior que no alcanzó a ver sigue pendiente (se ve en el Timeline)
+  if (has("feedback")) { const pf = await prevUnseenFb(); if (pf) out.unshift({ t: `Ver tu retroalimentación de la semana ${pf.forN}${pf.v ? ` (llevas el ${pf.v} %)` : ""}`, to: "timeline", c: "r" }); }
   for (const s of plan.slots) if (s.status === "atrasado") out.push({ t: s.queued ? `Entrenamiento pendiente: ${s.name}` : `Entrenamiento atrasado: ${s.name} (${fmtDate(s.date)})`, to: "entreno", c: "y" });
   const hoy = plan.slots.find((s) => s.status === "hoy"); if (hoy) out.push({ t: `Hoy te toca ${hoy.name}`, to: "entreno", c: "b" });
   if (plan.rotation && plan.missing) out.push({ t: `Te ${plan.missing > 1 ? "faltan" : "falta"} ${plan.missing} entrenamiento${plan.missing > 1 ? "s" : ""} y ya no alcanzan los días con descanso entremedio: habla con tu coach`, to: "entreno", c: "y" });
