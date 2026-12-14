@@ -71,12 +71,30 @@ export function matchFoods(query, pool, n = 6) {
 }
 
 // Lee la medida del alimento: "2 cda" (32 g) → { n: 2, unit: "cda", each: 16 }
-export function medidaInfo(f) {
-  if (!f?.medida || !f.medidaG) return null;
-  const m = norm(f.medida).match(/^([\d.,/½]+)\s*(.*)$/); if (!m) return { n: 1, unit: norm(f.medida), label: f.medida, each: f.medidaG };
-  const n = m[1] === "½" ? 0.5 : m[1].includes("/") ? m[1].split("/")[0] / m[1].split("/")[1] : +m[1].replace(",", ".") || 1;
-  const label = f.medida.replace(/^[\d.,/½]+\s*/, "");
-  return { n, unit: m[2], label, each: f.medidaG / n };
+// v1.108: entiende "¾ taza", "1 ½ taza", "2 ½ cdas", "3/4 de unidad" y, si trae alternativas ("3 cdas o ¼ taza"),
+// usa la primera. La unidad va en singular ("cdas" → "cda") porque la cantidad se escribe aparte.
+const FRAC = { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
+const SING = { cdas: "cda", cdtas: "cdta", tazas: "taza", unidades: "unidad", rebanadas: "rebanada", tajadas: "tajada", dientes: "diente", rodelas: "rodela", laminas: "lámina", láminas: "lámina", lonjas: "lonja", barras: "barra", lenguas: "lengua", mitades: "mitad", rodajas: "rodaja", trozos: "trozo", vasos: "vaso", lobulos: "lóbulo", lóbulos: "lóbulo", medidas: "medida" };
+export function parseMedida(txt) {
+  const s = String(txt || "").split(/\s+o\s+(?=[\d¼½¾⅓⅔])/)[0].trim();
+  const m = s.match(/^(?:(\d+)\/(\d+)|(\d+(?:[.,]\d+)?)?\s*([¼½¾⅓⅔])?)\s*(?:de\s+)?(.*)$/);
+  if (!m || (!m[1] && !m[3] && !m[4]) || /^(cm|x\b)/i.test(m[5]) || !m[5]) return { n: 1, label: String(txt || "").trim() };
+  const n = (m[1] ? m[1] / m[2] : (m[3] ? +m[3].replace(",", ".") : 0) + (m[4] ? FRAC[m[4]] : 0)) || 1;
+  const label = m[5].replace(/^(\S+)/, (w) => SING[w.toLowerCase()] || w);
+  return { n, label };
+}
+function infoOf(medida, g) {
+  if (!medida || !g) return null;
+  const { n, label } = parseMedida(medida);
+  return { n, unit: norm(label), label, each: g / n };
+}
+export function medidaInfo(f) { return infoOf(f?.medida, f?.medidaG); }
+// 2ª medida casera (la que tenía el alimento antes de asociarle la del manual, ej. "1 pechuga")
+// Se omite si casi coincide con la del manual (ej. "1 cda rasa 8 g" vs "6 cdas o ½ taza" = 6,7 g por cda; "1 rebanada 20 g" = "½ tajada 20 g")
+export function medidaInfo2(f) {
+  const a = infoOf(f?.medida2, f?.medida2G), b = medidaInfo(f); if (!a) return null; if (!b) return a;
+  const near = (x, y) => Math.abs(x - y) <= 0.25 * y;
+  return a.label === b.label || near(a.each, b.each) || near(a.each, f.medidaG) ? null : a;
 }
 
 // Gramos estimados para una cantidad + medida en un alimento concreto
@@ -85,6 +103,7 @@ export function estimateGrams(p, f) {
   if (p.unit === "g") return Math.round(p.qty * p.unitG);
   const same = (u) => mu.startsWith(u) || (u === "unidad" && /unidad|pieza/.test(mu));
   if (mi && p.unit && same(p.unit)) return Math.round(p.qty * mi.each * p.size);
+  const m2 = medidaInfo2(f); if (m2 && p.unit && (m2.unit.startsWith(p.unit) || (p.unit === "unidad" && /unidad|pieza/.test(m2.unit)))) return Math.round(p.qty * m2.each * p.size);
   if (mi && p.unit === "cdta" && mu.startsWith("cda")) return Math.round((p.qty * mi.each) / 3);
   if (mi && p.unit === "cda" && mu.startsWith("cdta")) return Math.round(p.qty * mi.each * 3);
   if (!p.unit || p.unit === "unidad") {

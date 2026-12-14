@@ -39,3 +39,9 @@
 ### Jumbo
 - No se usó: el sitio no se puede descargar desde el entorno de trabajo y muchas fichas traen la tabla como foto.
   Para un producto puntual que falte, el cliente lo escanea o lo crea con "Producto con etiqueta".
+
+## 4. Porciones del manual de intercambio (v1.108, dic 2026)
+- `porciones.py`: asocia 505 alimentos de `js/realfoods.js` a su alimento del manual (`js/intercambio.js` + extras del PDF
+  "Porciones de Intercambio" de Joaquín) → grupo, g de 1 porción y medida casera del manual; la medida anterior queda como 2ª medida.
+  La lista `MAP` (índice de REAL_FOODS → nombre del manual) está hecha a mano. Idempotente.
+- `porciones-off.mjs`: lo mismo para envasados simples de Open Food Facts → `js/offporc.js` (regla por nombre + chequeo de macros).

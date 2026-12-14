@@ -1440,3 +1440,9 @@ details.vtips .vbody { padding: 10px 2px 2px; } details.vtips .vbody video { wid
 .wtime { margin-top: 10px; text-align: left; } .wtime input { margin-top: 4px; }
 .ex-h { flex-wrap: wrap; gap: 6px; } .ex-h h3 { flex: 1 1 220px; min-width: 0; }
 .wtime input, .sideal + .grid2 input[type=time] { min-height: 44px; -webkit-appearance: none; appearance: none; } /* iPhone: el campo de hora vacío no se achica */
+
+/* v1.108 · Mi retroalimentación (Timeline del cliente) */
+.fbhist .list a { align-items: center; }
+.fbhist .list a > span:first-child { flex: 1; min-width: 0; }
+.fbhist .vbar { height: 5px; border-radius: 5px; background: var(--ring-track); margin-top: 6px; overflow: hidden; max-width: 220px; }
+.fbhist .vbar i { display: block; height: 100%; border-radius: 5px; background: var(--acc); }
