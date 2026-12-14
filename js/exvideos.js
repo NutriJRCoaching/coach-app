@@ -38,6 +38,9 @@ export const EX_VIDEOS = [
   { name: "Curl Predicador Unilateral en Máquina", file: "videos/curl-predicador-unilateral-maquina.mp4", poster: "videos/curl-predicador-unilateral-maquina.jpg", secs: 16, also: ["Curl Predicador Unilateral Máquina", "Curl Scott Unilateral en Máquina"] },
   { name: "Leg Extension Unilateral", file: "videos/leg-extension-unilateral.mp4", poster: "videos/leg-extension-unilateral.jpg", secs: 15, also: ["Extensión de cuádriceps unilateral"] },
   { name: "Leg Extension Unilateral Alternado", file: "videos/leg-extension-unilateral-alternado.mp4", poster: "videos/leg-extension-unilateral-alternado.jpg", secs: 30, also: ["Extensión de cuádriceps unilateral alternada", "Leg Extension Alternado"] },
+  { name: "Extensión de Tríceps Bilateral en Polea con Espalda Apoyada", file: "videos/extension-triceps-espalda-apoyada.mp4", poster: "videos/extension-triceps-espalda-apoyada.jpg", secs: 12, also: ["Extensión de Tríceps Bilateral Agarre V", "Extensión Bilateral Agarre V", "Extensión de Tríceps con Espalda Apoyada"] },
+  { name: "Elevación Lateral Unilateral en Polea", file: "videos/elevacion-lateral-unilateral-polea.mp4", poster: "videos/elevacion-lateral-unilateral-polea.jpg", secs: 15, also: ["Elevaciones Laterales en Polea", "Elevación Lateral en Polea", "Elevaciones Laterales Unilaterales en Polea"] },
+  { name: "Remo T con Apoyo de Pecho Agarre Neutro", file: "videos/remo-t-agarre-neutro.mp4", poster: "videos/remo-t-agarre-neutro.jpg", secs: 16, also: ["Remo"] },
 ];
 
 const isFile = (u) => /\.(mp4|webm|m4v|mov)(\?|#|$)/i.test(u || "") || /^blob:|firebasestorage/i.test(u || "");
