@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.110.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1328,3 +1328,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - En la ficha, botón punteado **"N descartados"** → hoja con cada uno y **Restaurar**.
 - **Lógica del check-in no enviado** (alerts.js): ya no se pide si el cliente mandó el check-in de una semana posterior, ni pasado el plazo de 3 días (`ciDeadline`), igual que en la app del cliente.
 - Probado en modo demo (descartar, contador, restaurar; sin errores).
+
+## v1.111.0 (14-dic) — Kg sugerido = lo que hizo en su última sesión (pedido de Joaquín)
+- En Entrenamiento → semana a semana (retro de la rutina), en "Semana N · lo que va a hacer" de cada ejercicio: botón **"⤵ kg de la última"**, que copia a cada serie el kg que hizo en su última sesión de ESA rutina (unilateral: el lado izquierdo; si ahora tiene más series, repite el de la última). Arriba de la rutina, botón para hacerlo en **todos los ejercicios**. Después ajusta a mano lo que quiera. Se guarda solo (Deshacer funciona) y sigue la regla del kg sugerido por semana (`wWeek`).
+- `lastWs(cell)` y `putLastW(k, ws)` en coach.js. Probado en modo demo.
