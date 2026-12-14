@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.111.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1332,3 +1332,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.111.0 (14-dic) — Kg sugerido = lo que hizo en su última sesión (pedido de Joaquín)
 - En Entrenamiento → semana a semana (retro de la rutina), en "Semana N · lo que va a hacer" de cada ejercicio: botón **"⤵ kg de la última"**, que copia a cada serie el kg que hizo en su última sesión de ESA rutina (unilateral: el lado izquierdo; si ahora tiene más series, repite el de la última). Arriba de la rutina, botón para hacerlo en **todos los ejercicios**. Después ajusta a mano lo que quiera. Se guarda solo (Deshacer funciona) y sigue la regla del kg sugerido por semana (`wWeek`).
 - `lastWs(cell)` y `putLastW(k, ws)` en coach.js. Probado en modo demo.
+
+## v1.111.1 (14-dic) — El video de "Leg Curl Sentado" era de abductores
+- Joaquín vio en el Fullbody de Martín que el video del Leg Curl Sentado muestra abductores. `videos/leg-curl-sentado.mp4` (original VID_20261201, máquina "Piernas 04", inclinado hacia adelante) es en realidad **abductores**: en v1.103.4 se identificó mal como Leg Curl. Se quitó de `EX_VIDEOS` (el archivo queda en el repo sin uso). **Falta el video real de Leg Curl Sentado.**
+- Ojo: el tip "mantén el torso neutro" del Leg Curl (12-dic) se cambió porque en ese video "se inclinaba hacia adelante"; ese criterio venía del video equivocado.
