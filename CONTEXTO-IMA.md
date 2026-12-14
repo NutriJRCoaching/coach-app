@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.113.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.114.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1371,3 +1371,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - En Alimentación (kcal, CHO, lípidos, proteína), el ⚠ de día fuera de lo habitual es clickeable (`goFoodDay`): baja a "2 · Alimentación · macros del día a día", abre ese día con lo que comió y lo destaca un momento (`tr.dayrow[data-d]`, clase `flash`).
 - Probado en demo.
 - Consulta de Joaquín sobre micronutrientes (calcio 448 mg/día con ~4 lácteos): los valores por 100 g (USDA) están bien, pero solo cuentan alimentos con nombre exacto en `MICROS`; los envasados de Open Food Facts traen solo fibra, azúcares, grasa saturada y sodio (calcio = 0) y los alimentos creados por el cliente/preparaciones no tienen micros → el calcio queda subestimado. Además la "cobertura" se calcula por kcal y cuenta los envasados como cubiertos aunque les falte el calcio. Mejora propuesta (pendiente de aprobación): cobertura por nutriente y completar micros de envasados con su equivalente genérico.
+
+## v1.114.0 (14-dic) — Micronutrientes: equivalente genérico para envasados y cobertura por nutriente (aprobado por Joaquín)
+- Alimentos sin micros propios (envasados de Open Food Facts, productos sin nombre exacto en `MICROS`) toman los micros de su **equivalente genérico** de `REAL_FOODS` con micros: mismo grupo de intercambio (`it.cat`) o misma primera palabra (yoghurt/yogur → yogurt), con macros por 100 g parecidos (kcal ±35 %, proteína y lípidos ±6 g, CHO ±10 g), el más cercano. Lo que trae la etiqueta (fibra, azúcares, saturada, sodio) manda sobre el genérico. Probado sobre los lácteos de offchile.js: 661 de 1.325 encuentran equivalente (leches descremadas/semidescremadas → leche, kéfir → kéfir…).
+- Tabla de micros: columna **"dato en X %"** por nutriente (kcal de lo comido que tiene ese dato); bajo 70 % el valor sale con badge "bajo-estimado" y sin color de juicio. Desplegable con la lista "alimento → equivalente usado".
