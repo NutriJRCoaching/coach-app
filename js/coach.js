@@ -1265,21 +1265,39 @@ async function microCard(c, days, regDays) {
   for (const r of OFF_CL) if (r.length > 8 && r.slice(8, 12).some((v) => v != null)) OFFM["cl-" + r[0]] = [...r.slice(8, 12), ...Array(MICRO_KEYS.length - 4).fill(null)];
   const F = c.sex === "F", REF = { fib: [F ? 25 : 38, "min"], na: [2000, "max"], k: [F ? 2600 : 3400, "min"], ca: [1000, "min"], fe: [F ? 18 : 8, "min"], mg: [F ? 320 : 420, "min"], zn: [F ? 8 : 11, "min"], vc: [F ? 75 : 90, "min"], vd: [15, "min"], b12: [2.4, "min"], fol: [400, "min"], va: [F ? 700 : 900, "min"] };
   const L = { fib: ["Fibra", "g"], sug: ["Azúcares totales", "g"], sat: ["Grasa saturada", "g"], na: ["Sodio", "mg"], k: ["Potasio", "mg"], ca: ["Calcio", "mg"], fe: ["Hierro", "mg"], mg: ["Magnesio", "mg"], zn: ["Zinc", "mg"], vc: ["Vitamina C", "mg"], vd: ["Vitamina D", "µg"], b12: ["Vitamina B12", "µg"], fol: ["Folato", "µg"], va: ["Vitamina A", "µg"] };
-  const T = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])); let kAll = 0, kCov = 0;
+  // v1.114.0 (Joaquín: calcio de 448 mg/día con ~4 lácteos): los envasados y alimentos sin micros toman los de su EQUIVALENTE GENÉRICO
+  // de la base (mismo grupo de intercambio o misma primera palabra: "Yoghurt proteína X" → yogurt; "Leche Colun…" → leche), el de macros
+  // por 100 g más parecidos (kcal ±35 %, proteína y lípidos ±6 g, CHO ±10 g). Lo de la etiqueta (fibra, azúcares, saturada, sodio) manda.
+  const { REAL_FOODS } = await import("./realfoods.js");
+  const nrm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\byog[hu]?o?u?rt?\b|\byogur\b/g, "yogurt").replace(/\bkefir\b/g, "kefir");
+  const w1 = (t) => nrm(t).split(/[^a-z0-9ñ]+/).find((x) => x.length > 2) || "";
+  const GEN = REAL_FOODS.filter((r) => MICROS[r[0]]).map((r) => ({ name: r[0], cat: r[1], w: w1(r[0]), kcal: +r[2], cho: +r[3], fat: +r[4], prot: +r[5] }));
+  const genCache = new Map();
+  const generic = (it) => { const key = it.fid || it.name; if (genCache.has(key)) return genCache.get(key);
+    const w = w1(it.name), C = GEN.filter((g) => (it.cat && g.cat === it.cat) || (w && g.w === w));
+    const ok = C.filter((g) => Math.abs(g.kcal - it.kcal) <= Math.max(it.kcal, 40) * 0.35 && Math.abs(g.prot - it.prot) <= 6 && Math.abs(g.fat - it.fat) <= 6 && Math.abs(g.cho - it.cho) <= 10);
+    const best = ok.sort((a, b) => (Math.abs(a.kcal - it.kcal) / 50 + Math.abs(a.prot - it.prot) + Math.abs(a.fat - it.fat) + Math.abs(a.cho - it.cho) / 2) - (Math.abs(b.kcal - it.kcal) / 50 + Math.abs(b.prot - it.prot) + Math.abs(b.fat - it.fat) + Math.abs(b.cho - it.cho) / 2))[0] || null;
+    genCache.set(key, best); return best; };
+  const T = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])), KC = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])); let kAll = 0, kCov = 0; const viaGen = new Map();
   for (const d of regDays) for (const it of Object.values(days[d].meals || {}).flat()) {
     const kc = itemMacros(it).kcal; kAll += kc;
-    const m = it.per100 === false ? null : MICROS[it.name] || OFFM[it.fid]; if (!m) continue;
-    kCov += kc; const f = (+it.g || 0) / 100; MICRO_KEYS.forEach((k, i) => { if (m[i] != null) T[k] += m[i] * f; });
+    if (it.per100 === false) continue;
+    let m = MICROS[it.name] || null; const lab = OFFM[it.fid];
+    if (!m) { const g = generic(it); if (g) { m = MICROS[g.name].map((v, i) => (lab && lab[i] != null ? lab[i] : v)); viaGen.set(it.name, g.name); } else m = lab || null; }
+    if (!m) continue;
+    kCov += kc; const f = (+it.g || 0) / 100; MICRO_KEYS.forEach((k, i) => { if (m[i] != null) { T[k] += m[i] * f; KC[k] += kc; } });
   }
-  const n = regDays.length, cov = kAll ? Math.round((kCov / kAll) * 100) : 0, kcalDay = kAll / n;
+  const n = regDays.length, cov = kAll ? Math.round((kCov / kAll) * 100) : 0, kcalDay = kAll / n, covK = (k) => (kAll ? Math.round((KC[k] / kAll) * 100) : 0);
   const row = (k) => { const v = T[k] / n, r = REF[k]; let cls = "", ref = "";
     if (r) { const p = v / r[0]; ref = `${r[1] === "max" ? "máx." : "rec."} ${r[0].toLocaleString("es-CL")}`; cls = r[1] === "max" ? (p > 1 ? "r" : "g") : p >= 0.9 ? "g" : p >= 0.6 ? "y" : "r"; }
     if (k === "sat") { const pc = kcalDay ? (v * 9 * 100) / kcalDay : 0; ref = `${Math.round(pc)} % de las kcal (máx. 10 %)`; cls = pc > 10 ? "r" : "g"; }
     const val = v >= 100 ? Math.round(v).toLocaleString("es-CL") : String(Math.round(v * 10) / 10).replace(".", ",");
-    return `<tr><td>${L[k][0]}</td><td class="${cls}"><b>${val}</b> ${L[k][1]}</td><td class="muted small">${ref}</td></tr>`; };
+    const ck = covK(k); // v1.114.0: cobertura POR nutriente (cuánto de lo que comió tiene ese dato)
+    return `<tr><td>${L[k][0]}</td><td class="${ck < 70 ? "" : cls}"><b>${val}</b> ${L[k][1]}${ck < 70 ? ' <span class="badge y" title="Faltan datos: el valor real es mayor">bajo-estimado</span>' : ""}</td><td class="muted small">${ref}</td><td class="small ${ck >= 90 ? "muted" : ck >= 70 ? "" : "y"}" title="Parte de lo que comió (en kcal) que tiene dato de este nutriente">dato en ${ck} %</td></tr>`; };
   return `<details class="card-d micro"><summary class="card-t">🧪 Micronutrientes · promedio por día <small class="muted">datos para el ${cov} % de lo que comió${cov < 70 ? " (bajo: tómalo como referencia)" : ""}</small></summary>
   <table class="tbl small">${MICRO_KEYS.map(row).join("")}</table>
-  <p class="muted small">Solo lo ves tú. Fuente: USDA (cada alimento de la base emparejado con su equivalente de composición parecida) y, en los envasados, su etiqueta (solo fibra, azúcares, grasa saturada y sodio). KFC, "añadir rápido", extras y envasados sin esos datos no suman, por eso el % de cobertura. Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
+  ${viaGen.size ? `<details class="small"><summary class="muted">${viaGen.size} alimento${viaGen.size > 1 ? "s" : ""} sin micros propios usa${viaGen.size > 1 ? "n" : ""} los de su equivalente genérico</summary><ul class="small">${[...viaGen].map(([a, b]) => `<li>${esc(a)} → <span class="muted">${esc(b)}</span></li>`).join("")}</ul></details>` : ""}
+  <p class="muted small">Solo lo ves tú. Fuente: USDA (cada alimento de la base emparejado con su equivalente de composición parecida) y, en los envasados, su etiqueta (fibra, azúcares, grasa saturada y sodio) más el resto de su equivalente genérico de macros parecidos. KFC, "añadir rápido", extras y lo que no tiene equivalente no suman: por eso "dato en X %" en cada nutriente (bajo 70 % sale "bajo-estimado"). Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
 }
 // v1.66: macros del día a día; al tocar un día se abre su desglose (antes era una lista aparte más abajo). Se usa en Alimentación y en Check-in.
 function dayFoods(x, d, photos = []) {
