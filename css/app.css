@@ -1306,3 +1306,5 @@ body.rec-on .mtt .mtn::-webkit-inner-spin-button, body.rec-on .mtt .mtn::-webkit
 .tl th.vsc { background: rgba(167,139,250,.11); } .tl td.vsc { background: rgba(167,139,250,.06); }
 [data-theme="light"] .tl th.goalc, [data-theme="light"] .tl td.goalc, [data-theme="light"] .tl th.vsc, [data-theme="light"] .tl td.vsc { border-left-color: rgba(0,0,0,.15); }
 .tl .wvs { display: flex; flex-direction: column; align-items: center; line-height: 1.2; } .tl .wvs b { font-size: 13px; }
+.cyban { margin: -4px 0 12px; padding: 10px 14px; border-radius: 12px; background: rgba(236,72,153,.12); border: 1px solid rgba(236,72,153,.35); color: #f9a8d4; } .cyban small { display: block; color: var(--muted); margin-top: 2px; }
+[data-theme="light"] .cyban { color: #be185d; }

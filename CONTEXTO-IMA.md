@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.8**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 13-dic-2026, versión **1.106.9**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1283,3 +1283,6 @@ Pedido de Joaquín: "me cuesta leer el progreso… necesito saber cómo fue la s
 
 ## v1.106.8 (13-dic) — Peso: promedio de la semana anterior y cuánto cambió
 - Joaquín: en "La semana en números", la columna "vs sem. ant." del peso (y del peso corregido) muestra el promedio de la semana anterior ("sem. ant. 73,8") y la diferencia: en gramos si es menos de 1 kg (redondeado a 10 g, ej. "−590 g") y en kg si es más ("+1,2 kg"). Antes quedaba vacío si faltaba algo. Si la semana anterior no tuvo pesajes, usa la última semana con pesajes de hasta 5 semanas atrás y lo indica ("hace 3 sem."). `wVs()` dentro de `weekTable`, que ahora recibe `hist` (los 120 días que ya carga el check-in).
+
+## v1.106.9 (13-dic) — Aviso de periodo arriba en el Check-in
+- Joaquín: Marian marcó en su check-in que está con su periodo y no se veía arriba. Ahora, justo bajo el encabezado del Check-in del coach, sale un aviso rosado "🩸 Está con su periodo esta semana (lo marcó en el check-in)" si la respuesta `ci.ciclo` (check-in 1-1, pregunta "¿Estás en tu ciclo menstrual?") o `ci.nMenst` (solo nutrición) es "Sí", o si registró un periodo en "Mi ciclo" y lo comparte (fechas incluidas). Recuerda que puede explicar retención, hambre/antojos, menos energía o digestión, y agrega lo que notó (`nCiclo`) si respondió.
