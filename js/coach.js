@@ -207,13 +207,16 @@ export async function coachView() {
   // pendientes tuyos y el resto plegado en "Al día", por servicio. El cliente abierto siempre queda a la vista.
   const myPend = (c) => (ALL[c.id]?.A || []).filter((a) => a.c === "r" || a.c === "y").length;
   const withP = clients.filter((c) => myPend(c) && !c.paused).sort((a, b) => levelOf(ALL[b.id]?.A || []) === "r" ? 1 : levelOf(ALL[a.id]?.A || []) === "r" ? -1 : 0);
-  const okCl = clients.filter((c) => !withP.includes(c));
+  // v1.120.1: clientes sin pendientes tuyos pero con algo que les toca a ellos (check-in sin enviar, pago vencido…) quedan a la vista
+  const cliPend = (c) => (ALL[c.id]?.A?.cli || []).filter((a) => a.c === "r" || a.c === "y").length;
+  const waitCl = clients.filter((c) => !withP.includes(c) && !c.paused && cliPend(c));
+  const okCl = clients.filter((c) => !withP.includes(c) && !waitCl.includes(c));
   const cLink = (c) => `<a href="#coach/c/${c.id}/${tab || "resumen"}" class="sub ${cid === c.id ? "on" : ""}">${lvDuo(ALL[c.id]?.A || [])}<span class="sn">${esc(c.name || "Sin nombre")}</span>${myPend(c) ? `<small class="sc">${myPend(c)}</small>` : ""}</a>`;
   const nHoy = clients.filter((c) => !c.paused).reduce((t, c) => t + (ALL[c.id]?.A || []).filter((a) => a.c !== "i").length, 0);
   return `<aside class="side"><div class="brand"><img src="icons/logo.png?v=ima2" class="logo-sm" alt=""><span class="bt"><b>IMA</b><small>Panel coach</small></span><button class="icon-btn bell ${nR ? "ring" : ""}" data-a="coachBell" title="Pendientes">${I.bell}${nR + nY ? `<i class="bdg ${nR ? "" : "y"}">${nR + nY}</i>` : ""}</button><button class="icon-btn mmenu" data-a="mMenu" title="Más opciones">☰</button></div>
   <a href="#coach" class="nav ${!sec || sec === "hoy" ? "on" : ""}">${I.home}<span>Hoy</span>${nHoy ? `<i class="sbdg">${nHoy}</i>` : ""}</a>
   <a href="#coach/clientes" class="nav ${sec === "clientes" ? "on" : ""}">${I.users || I.menu}<span>Clientes</span><small class="sc">${clients.length}</small></a>
-  ${/* v1.119.3 (Joaquín, propuesta "Final 1"): arriba solo los clientes con pendientes tuyos; el resto plegado en "+ N clientes al día" */ (withP.length ? `<div class="side-g">Con pendientes</div>${withP.map(cLink).join("")}` : "")}${okCl.length ? `<details class="side-ok" ${okCl.some((c) => c.id === cid) ? "open" : ""}><summary class="side-okt">+ ${okCl.length} cliente${okCl.length > 1 ? "s" : ""} al día</summary>${okCl.map(cLink).join("")}</details>` : ""}
+  ${/* v1.119.3 (Joaquín, propuesta "Final 1"): arriba solo los clientes con pendientes tuyos; el resto plegado en "+ N clientes al día" */ (withP.length ? `<div class="side-g">Con pendientes</div>${withP.map(cLink).join("")}` : "")}${waitCl.length ? `<div class="side-g">Le toca al cliente</div>${waitCl.map(cLink).join("")}` : ""}${okCl.length ? `<details class="side-ok" ${okCl.some((c) => c.id === cid) ? "open" : ""}><summary class="side-okt">+ ${okCl.length} cliente${okCl.length > 1 ? "s" : ""} al día</summary>${okCl.map(cLink).join("")}</details>` : ""}
   ${me ? `<div class="side-g">Yo</div><a href="#coach/c/${me.id}/${tab || "resumen"}" class="sub ${cid === me.id ? "on" : ""}"><span class="lv me"></span>Joacoach</a>` : ""}
   ${(() => { const ar = all0.filter((c) => c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || "")); // v1.81.5: archivados, plegados al final
     return ar.length ? `<details class="side-arch" ${ar.some((c) => c.id === cid) ? "open" : ""}><summary class="side-g">Archivados (${ar.length})</summary>${ar.map((c) => `<a href="#coach/c/${c.id}/resumen" class="sub ${cid === c.id ? "on" : ""}"><span class="lv arch"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}</details>` : ""; })()}
@@ -249,9 +252,17 @@ function hoyView(clients, ALL) {
   <div class="hoycols"><div class="hoyl">${items.length ? `<div class="side-g hoyh">Pendientes</div><div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row hoyn" href="#coach/c/${cid}/resumen">${avatar(c)}<span><b>${esc(c.name || "")}</b><small class="muted">${esc(SERVICES[c.service] || "")}${c.startDate ? ` · semana ${weekInfo(c, ymd()).n}` : ""}</small></span></a><span class="row gap"><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>${cMeta(c, ALL[cid]?.x)}
     ${xs.map((x) => `<div class="hoyrow"><button class="hoyi ${x.c}" data-a="hoyGo" data-i="${items.indexOf(x)}"><span class="dot"></span><span>${esc(x.t)}</span>›</button>${pdx(cid, x.t)}</div>`).join("")}</div>`; }).join("")}</div>`
     : `<div class="card center pad"><div class="big">🎉</div><p>No hay nada pendiente. Buen momento para revisar planes o grabar contenido.</p></div>`}</div>
-  <div class="hoyr">${ayerCard(clients, ALL)}</div></div>
+  <div class="hoyr">${waitCard(clients, ALL)}${ayerCard(clients, ALL)}</div></div>
   ${paused.length ? `<p class="muted small">En pausa (sin pendientes ni check-ins): ${paused.map((c) => esc(c.name)).join(", ")}</p>` : ""}
   <p class="muted small">Toca un pendiente: se abre donde se resuelve y arriba te queda "Siguiente →" para pasar al próximo sin volver aquí. La tabla de todos tus clientes está en <a href="#coach/clientes"><b>Clientes</b></a>.</p>`;
+}
+// v1.120.1 (Joaquín: "no me aparece que mis clientes tengan pendiente enviar sus check-in"): lo que depende de cada cliente
+// (check-in sin enviar, pago vencido, entrenos atrasados…). No suma a tus pendientes, pero queda a la vista en Hoy. Check-ins primero.
+function waitCard(clients, ALL) {
+  const rows = clients.filter((c) => !c.paused && !c.example).map((c) => ({ c, C: (ALL[c.id]?.A?.cli || []).filter((a) => a.c !== "i").sort((a, b) => (/check-in/i.test(b.t) ? 1 : 0) - (/check-in/i.test(a.t) ? 1 : 0)) })).filter((r) => r.C.length);
+  if (!rows.length) return "";
+  const nCi = rows.filter((r) => r.C.some((a) => /check-in/i.test(a.t))).length;
+  return `<div class="card waitc"><div class="card-t">Le toca a tus clientes${nCi ? ` <small>· ${nCi} check-in${nCi > 1 ? "s" : ""} sin enviar</small>` : ""}</div>${rows.map(({ c, C }) => `<div class="waitr"><a href="#coach/c/${c.id}/resumen"><b>${esc((c.name || "").split(" ")[0])}</b></a><span>${C.map((a) => `<a class="pend ${a.c}" href="#coach/c/${c.id}/${a.tab}"><span class="dot"></span>${esc(a.t)}</a>`).join("")}</span></div>`).join("")}</div>`;
 }
 // v1.72 (punto 9): una línea por cliente con lo de AYER, para ver de un vistazo a quién escribirle. No crea pendientes ni avisos.
 // v1.120.0 (Joaquín: "que todo tenga ese estilo", propuesta Final 1 · Hoy): tarjeta "Ayer en resumen" con 3 casillas por cliente
@@ -327,9 +338,11 @@ async function overview(clients, ALL) {
   // KPIs con punto de color y cifra condensada, "Semana · etapa" juntas, cifras de la semana sin calificar y columna Estado.
   const SVC_SHORT = { completa: "1 a 1", entrenamiento: "Solo entrenamiento", nutricion: "Solo nutrición" };
   const num = (v, t = "") => `<span class="ovn" ${t ? `title="${esc(t)}"` : ""}>${v}</span>`;
-  const estado = (A, cid) => { const r = A.filter((a) => a.c === "r").length, y = A.filter((a) => a.c === "y").length;
+  // v1.120.1: además de lo tuyo, lo que le toca al cliente (check-in sin enviar, pago vencido…) en una 2ª insignia
+  const estado = (A, cid) => { const r = A.filter((a) => a.c === "r").length, y = A.filter((a) => a.c === "y").length, C = (A.cli || []).filter((a) => a.c !== "i");
     const b = r ? `<span class="badge r">${r} urgente${r > 1 ? "s" : ""}</span>` : y ? `<span class="badge y">${y} pendiente${y > 1 ? "s" : ""}</span>` : `<span class="badge g">Al día</span>`;
-    return A.length ? `<details class="pdrop ovst" ${OPEN_P.has(cid) ? "open" : ""} data-cid="${cid}"><summary data-a="pdTog" data-cid="${cid}">${b}</summary><div class="pdlist">${A.map((a) => chip(a, cid)).join(" ")}</div></details>` : b; };
+    const bc = C.length ? ` <span class="badge ${C.some((a) => a.c === "r") ? "r" : "y"} ovcli" title="Le toca al cliente">Cliente: ${C.length}</span>` : "";
+    return A.length || C.length ? `<details class="pdrop ovst" ${OPEN_P.has(cid) ? "open" : ""} data-cid="${cid}"><summary data-a="pdTog" data-cid="${cid}">${b}${bc}</summary><div class="pdlist">${A.map((a) => chip(a, cid)).join(" ")}${C.length ? `<div class="clibar"><span class="clil">Le toca al cliente:</span>${C.map((a) => `<a class="badge ${a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`).join(" ")}</div>` : ""}</div></details>` : b; };
   return `<div class="row between ovhead"><h1>Clientes</h1><div class="row gap"><label class="ovsearch">${I.search || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}<input aria-label="Buscar cliente" placeholder="Buscar cliente…" data-a-input="ovSearch"></label><button class="btn" data-a="annOpen">Aviso a clientes</button><button class="btn ghost small" data-a="exampleClient" title="Crear un cliente de ejemplo para probar">Cliente de ejemplo</button></div></div>
   <div class="ov-sum"><div class="ov kpi" style="--kc:var(--r)"><i class="kd"></i><div><b>${nR}</b><span>con algo urgente</span></div></div><div class="ov kpi" style="--kc:var(--y)"><i class="kd"></i><div><b>${nY}</b><span>con pendientes</span></div></div><div class="ov kpi" style="--kc:var(--g)"><i class="kd"></i><div><b>${rows.length - nR - nY}</b><span>al día</span></div></div><div class="ov kpi" style="--kc:var(--muted)"><i class="kd"></i><div><b>${rows.filter(active).length}/${rows.length}</b><span>usan la app</span></div></div></div>
   <div class="card ovcard"><div class="ovgrid ovth"><span></span><span>Cliente</span><span>Semana · etapa</span><span>Check-in</span><span class="c">Entrenos</span><span class="c">Comida</span><span class="c">Pesajes</span><span class="rt">Estado</span></div>
@@ -342,7 +355,7 @@ async function overview(clients, ALL) {
     <div class="c">${act_ && c.service !== "entrenamiento" ? (foodDays.n ? num(`${foodDays.k}/${foodDays.n}`, "Días con comida registrada / días que van de su semana") : '<small class="muted">recién parte</small>') : num("—")}</div>
     <div class="c">${act_ ? (wDays.n ? num(`${wDays.k}/${wDays.n}`, "Días con peso / días que van de su semana") : '<small class="muted">recién parte</small>') : num("—")}</div>
     <div class="rt ovstc">${estado(A, c.id)}</div></div>`; }).join("") || `<p class="muted">Aún no tienes clientes. Crea uno con “＋ Nuevo cliente” o usa “Importar clientes”.</p>`}</div>
-  <p class="muted small">Cifras de la semana de cada cliente hasta hoy. Estado = pendientes tuyos (rojo urgente, amarillo pendiente); toca el estado para verlos y uno para ir directo a resolverlo.</p>
+  <p class="muted small">Cifras de la semana de cada cliente hasta hoy. Estado = pendientes tuyos (rojo urgente, amarillo pendiente) y, aparte, lo que le toca al cliente (check-in sin enviar, pago vencido…); toca el estado para verlos y uno para ir directo a resolverlo.</p>
   ${bizCard(clients.filter((c) => !c.example), rows)}
   ${oldVidsCard(rows)}`;
 }

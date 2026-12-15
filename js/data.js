@@ -1021,6 +1021,13 @@ function ciWeek0(c, date) {
 export const CI_LATE_DAYS = 3;
 export const ciDue = (c, w) => { const o = ciOff(c); return o == null ? w.last : ciLate(c) ? addDays(w.last, o + 1) : addDays(w.first, o); };
 export const ciDeadline = (c, w) => addDays(ciDue(c, w), CI_LATE_DAYS);
+// v1.120.1 (Joaquín: "no me aparece que mis clientes tengan pendiente enviar sus check-in"): la semana cuyo check-in ya
+// tocaba (desde el MISMO día de check-in, antes se esperaba a que pasara ese día). hoy = true si hoy es justo ese día.
+export function ciDueNow(c, date = ymd()) {
+  const w = weekInfo(c, date);
+  for (let i = 0; i <= 2; i++) { const x = weekInfo(c, addDays(w.first, -7 * i)); if (x.n >= 1 && ciDue(c, x) <= date) return { ...x, hoy: ciDue(c, x) === date }; }
+  return weekInfo(c, addDays(w.first, -7));
+}
 // Semana cuyo check-in ya debió llegar (para avisarle al coach). Sin día de check-in: la semana pasada.
 export function ciOverdue(c, date = ymd()) {
   const w = weekInfo(c, date), prev = weekInfo(c, addDays(w.first, -7));
