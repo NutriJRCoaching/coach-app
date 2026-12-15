@@ -4,7 +4,11 @@ import { esc } from "./util.js";
 const actions = {};
 export const act = (name, fn) => (actions[name] = fn);
 export const beforeActs = []; // v1.92.0: antes de cada acción (historial de Deshacer del panel)
-export const afterActs = []; // funciones que corren después de cada acción (ej. guardado automático y deshacer del panel)
+export const afterActs = [];
+// v1.116.3 (15-dic, fichas mezcladas): acciones que aún están guardando. Antes de cambiar de pantalla/cliente se espera a que
+// terminen, así ninguna escribe en el cliente que se abre después (muchas guardan en "el cliente abierto" tras una lectura).
+export const ACTS_PENDING = new Set();
+export const actsSettled = (ms = 4000) => (ACTS_PENDING.size ? Promise.race([Promise.allSettled([...ACTS_PENDING]), new Promise((r) => setTimeout(r, ms))]) : Promise.resolve()); // funciones que corren después de cada acción (ej. guardado automático y deshacer del panel)
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -14,7 +18,7 @@ export function bindActions(doc) { for (const type of ["click", "change", "input
     const el = e.target.closest(`[data-a${type === "click" ? "" : "-" + type}]`);
     if (!el) return;
     const name = el.dataset[type === "click" ? "a" : "a" + type[0].toUpperCase() + type.slice(1)];
-    if (actions[name]) { if (type === "click" && el.tagName === "A" && !el.href) e.preventDefault(); beforeActs.forEach((f) => f(name)); let r; try { r = actions[name](el, e); } finally { Promise.resolve(r).finally(() => afterActs.forEach((f) => f(name))); } }
+    if (actions[name]) { if (type === "click" && el.tagName === "A" && !el.href) e.preventDefault(); beforeActs.forEach((f) => f(name)); let r; try { r = actions[name](el, e); } finally { const p = Promise.resolve(r); if (r && typeof r.then === "function") { ACTS_PENDING.add(p); p.catch(() => {}).finally(() => ACTS_PENDING.delete(p)); } p.finally(() => afterActs.forEach((f) => f(name))); } }
   });
 } }
 bindActions(document);
