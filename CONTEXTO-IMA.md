@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.116.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.116.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1399,3 +1399,8 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.116.1 (14-dic) — Pantalla que se movía sola + descartar grises
 - **Scroll que saltaba** (Joaquín: "mientras me deslizo se mueve sola la pantalla, no tengo control"): `render()` (app.js) guardaba `scrollY` ANTES de cargar la vista (async) y al pintar volvía a esa posición aunque ya te hubieras movido. Ahora se toma justo antes de `paint` y solo se corrige si el redibujo la cambió. Además los redibujos automáticos (`db.onStale` → `renderWhenStill`, y `liveRender` del panel) esperan a que pase 1,5 s sin deslizar (`window.imaMoving()`, escucha scroll/wheel/touch).
 - **Descartar grises** (Joaquín: "tuve que hacer 1000 clics, decía 5 descartados y volvía a aparecer"): en demo el ✕ funciona; lo que pasaba es que los avisos de "porciones distintas a la pauta" salían UNO POR OPCIÓN del plan, con textos casi iguales: al descartar uno aparecía el siguiente. Ahora es un solo aviso por plan ("Plan de X: 3 opciones tienen porciones distintas a la pauta (…)"). Y en la ficha, si hay 2+ grises, botón **"✕ todos los grises"** (`pendXinfo`).
+
+## v1.116.2 (15-dic) — GRAVE: la ficha de Vicente quedó pisada con los datos de René (corregido + reparado)
+- **Causa**: "Datos y objetivos" se guardaba 0,3 s después de cambiar un campo usando `CW.cid` (el cliente abierto EN ESE MOMENTO) y leyendo `#dataF` del DOM. Joaquín cambió los pagos de René y tocó otro cliente en la barra lateral: `CW.cid` ya era Vicente y el formulario seguía siendo el de René → se guardó TODO el formulario de René (nombre, correo, sexo, fechas, pagos, metas, ciudad, pendientes…) en `clients/mwmloklre7qv` (Vicente). Como el correo "cambió", además borró `access/vichong2006@gmail.com` y dejó `access/r.canales2001@gmail.com` apuntando a la ficha de Vicente (René habría entrado a la cuenta de Vicente).
+- **Arreglo**: el formulario lleva `data-cid`; `dataSnap()` lee los datos AL CAMBIAR el campo y `saveData(redraw, snap)` guarda en ese cid; si sales de la ficha antes de los 0,3 s se guarda al tiro (hashchange). Cambiar el correo a uno que ya es de OTRO cliente ya no hace nada (antes le quitaba el acceso). Probado en demo: cambiar campo y saltar al instante a otro cliente → el otro no se toca.
+- **Reparación única** (`repairVicente`, al abrir el panel): si `clients/mwmloklre7qv` dice "René Canales", vuelve los campos del formulario a lo del respaldo del 4-dic (`VIC_FIX`) y devuelve los accesos (René → mwmlolx4mtvh, Vicente → mwmloklre7qv). Sus registros (días, entrenos, check-ins, fotos, rutinas, plan) NUNCA se tocaron: están en sus subcolecciones. Lo que Joaquín cambió en la ficha de Vicente entre el 4 y el 15-dic (pagos, metas, pendientes…) hay que revisarlo a mano. Deshacer NO servía: el guardado ocurría fuera de la acción, así que no quedó en el historial.

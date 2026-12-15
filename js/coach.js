@@ -117,7 +117,25 @@ const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline
 let CW = null; // semana que está viendo el coach
 let PF = null; // último cliente precargado
 
+// v1.116.2: reparación única de la ficha de Vicente (pisada con los datos de René el 15-dic por el error de arriba).
+// Vuelve sus datos de la ficha al respaldo del 4-dic y devuelve cada acceso a su dueño. Sus registros (días, entrenos, check-ins…) no se tocaron.
+const VIC_FIX = {"name": "Vicente Núñez", "email": "vichong2006@gmail.com", "sex": "M", "birth": "2006-03-30", "height": 173.3, "service": "completa", "phase": "Mantención", "goal": "", "notes": "", "startDate": "2026-11-23", "appFrom": "2026-11-24", "endDate": "", "checkinDay": 1, "city": "Santiago/ Chile", "payDate": "2026-12-03", "payEvery": 30, "fee": null, "kcal": 2617, "cho": 350, "fat": 76, "prot": 133, "steps": 11000, "water": 2800, "sleep": 8, "sleepBed": null, "sleepWake": null, "todo": [], "dates": [], "ranges": null, "planNotes": "Pauta Mantención. Todas las alternativas llevan 20 g de chía."};
+let VIC_DONE = false;
+async function repairVicente() {
+  if (VIC_DONE) return; VIC_DONE = true;
+  const V = "mwmloklre7qv", R = "mwmlolx4mtvh";
+  try {
+    const v = await raw0get("clients/" + V); if (!v || v.name !== "René Canales") return;
+    const { planNotes, ...f } = VIC_FIX;
+    await db.set("clients/" + V, { ...f, plan: { ...(v.plan || {}), notes: planNotes }, repairedAt: Date.now() });
+    const ra = await raw0get("access/r.canales2001@gmail.com"); if (!ra || ra.cid === V) await db.set("access/r.canales2001@gmail.com", { cid: R, name: "René Canales", ok: true, at: Date.now() });
+    const va = await raw0get("access/vichong2006@gmail.com"); if (!va || va.cid !== V) await db.set("access/vichong2006@gmail.com", { cid: V, name: "Vicente Núñez", ok: true, at: Date.now() });
+    resetAlerts(); setTimeout(() => toast("Ficha de Vicente recuperada ✓ (datos del 4-dic: revisa sus pagos y metas)", 6000), 800);
+  } catch (e) { console.error("repairVicente", e); VIC_DONE = false; }
+}
+const raw0get = (p) => db.get(p);
 export async function coachView() {
+  await repairVicente();
   const [, sec, cid, tab] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
@@ -1973,7 +1991,7 @@ async function dataView(c) {
   ${c.example ? `<p class="small muted">Cliente de ejemplo: no tiene cuenta. Míralo con “Ver como cliente”.</p>` : legacy ? `<p class="small"><span class="badge g">Cuenta activa</span> (creada con el sistema anterior).</p>` : !c.email ? `<p class="small"><span class="badge y">Falta su correo</span> Anótalo abajo y guarda.</p>`
     : `<p class="small">${acc?.ok ? '<span class="badge g">Con acceso</span> Puede crear su cuenta y entrar con su correo.' : '<span class="badge">Sin acceso</span> Si crea su cuenta, verá un mensaje de que aún no le das acceso.'}</p>
     <div class="row gap">${acc?.ok ? `<button class="btn" data-a="accSet" data-v="0">Quitar acceso</button><button class="btn primary" data-a="copyInvite">Copiar invitación para WhatsApp</button>` : `<button class="btn primary" data-a="accSet" data-v="1">Dar acceso</button>`}</div>`}</div>
-  <form class="card" id="dataF" data-a-change="dataAuto"><div class="row between"><div class="card-t">Asesoría</div><span class="muted small">Se guarda solo al cambiar cada campo</span></div><div class="grid3">
+  <form class="card" id="dataF" data-a-change="dataAuto" data-cid="${c.id}"><div class="row between"><div class="card-t">Asesoría</div><span class="muted small">Se guarda solo al cambiar cada campo</span></div><div class="grid3">
   <label>Tipo de asesoría<select name="service"><option value="">— Definir —</option>${Object.entries(SERVICES).map(([k, l]) => `<option value="${k}" ${c.service === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
   ${f("startDate", "Inicio del servicio (define el inicio de cada semana)", "date")}${f("appFrom", "Empieza a usar la app (si parte después del inicio de la semana 1)", "date")}${f("endDate", "Fin del servicio (si tiene)", "date")}
   <label>Día de check-in<select name="checkinDay"><option value="">—</option>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}" ${c.checkinDay !== "" && c.checkinDay != null && +c.checkinDay === d ? "selected" : ""}>${DAYS[d]}</option>`).join("")}</select></label>
@@ -2017,31 +2035,46 @@ document.addEventListener("rendered", async () => {
 act("waterSug", () => { const v = $("#wSug").dataset.v; if (v) $('#dataF [name="water"]').value = v; });
 act("dataSave", () => saveData(true));
 // Se guarda solo al cambiar cualquier campo (antes había que bajar hasta "Guardar" y era fácil olvidarlo)
-act("dataAuto", (el, e) => { if (e?.target?.closest("[data-a-change]") !== el) return; clearTimeout(DSV); DSV = setTimeout(() => saveData(false), 300); });
-let DSV = null;
-async function saveData(redraw) {
-  const F = $("#dataF"); if (!F) return;
+// v1.116.2 (15-dic, se borró Vicente): el guardado esperaba 0,3 s y usaba el cliente ABIERTO en ese momento (CW.cid). Si en ese
+// instante tocabas otro cliente, el formulario de René se guardaba en la ficha de Vicente (nombre, correo, pagos…) y movía el acceso.
+// Ahora el formulario lleva su cliente (data-cid), los datos se leen al cambiar el campo y se guardan al tiro si sales de la ficha.
+act("dataAuto", (el, e) => { if (e?.target?.closest("[data-a-change]") !== el) return; const snap = dataSnap(); if (!snap) return; clearTimeout(DSV); DSVP = snap; DSV = setTimeout(() => { DSVP = null; saveData(false, snap); }, 300); });
+let DSV = null, DSVP = null;
+window.addEventListener("hashchange", () => { if (DSVP) { clearTimeout(DSV); const s = DSVP; DSVP = null; saveData(false, s); } });
+function dataSnap() {
+  const F = $("#dataF"); if (!F?.dataset.cid) return null;
+  return { cid: F.dataset.cid, fd: Object.fromEntries(new FormData(F)), pauta: $("[data-pauta]") ? Object.fromEntries($$("[data-pauta]").filter((i) => i.value !== "").map((i) => [i.dataset.pauta, num(i.value)])) : null,
+    pautaLeg: $("[data-pauta]") ? Object.fromEntries($$("[data-pauta-leg]").filter((i) => i.value !== "").map((i) => [i.dataset.pautaLeg, num(i.value)])) : null,
+    ranges: $("[data-rng]") ? $$("[data-rng]").reduce((o, i) => (((o[i.dataset.rng] ||= [null, null])[+i.dataset.i] = num(i.value)), o), {}) : null };
+}
+async function saveData(redraw, snap = dataSnap()) {
+  if (!snap?.cid) return;
+  const cid = snap.cid;
   try {
-  const fd = Object.fromEntries(new FormData(F)), c0 = await getClient(CW.cid);
+  const fd = snap.fd, c0 = await getClient(cid);
   if (fd.startDate && fd.startDate !== c0.startDate && c0.startDate) toast(`Inicio cambiado al ${fmtDate(fd.startDate)}: la semana 1 parte ese día y las semanas y etapas se cuentan desde ahí`, 4000);
   const n = ["height", "kcal", "cho", "fat", "prot", "steps", "water", "sleep", "rest", "checkinDay", "payEvery", "fee"];
   const data = {};
   for (const [k, v] of Object.entries(fd)) if (!["planUrl", "planNotes", "dates", "email", "todo", "checkinForm"].includes(k)) data[k] = n.includes(k) ? num(v) : v;
   data.todo = (fd.todo || "").split("\n").map((x) => x.trim()).filter(Boolean);
   // Correo: mueve su permiso de acceso al correo nuevo
-  const old = await getClient(CW.cid), ne = emailKey(fd.email), oe = emailKey(old.email);
+  const old = c0, ne = emailKey(fd.email), oe = emailKey(old.email);
   if (fd.email !== undefined && ne !== oe) {
-    const acc = oe ? await db.get("access/" + oe) : null;
-    if (oe) await db.del("access/" + oe);
-    if (ne) await db.set("access/" + ne, { cid: CW.cid, name: fd.name, ok: !!acc?.ok, at: Date.now() });
-    data.email = ne;
+    // v1.116.2: si el correo nuevo ya es de OTRO cliente, no se toca nada (antes le quitaba el acceso al otro)
+    const taken = ne ? await db.get("access/" + ne).catch(() => null) : null;
+    if (taken?.cid && taken.cid !== cid) toast("Ese correo ya es de otro cliente: no se cambió", 4000);
+    else {
+      const acc = oe ? await db.get("access/" + oe) : null;
+      if (oe) await db.del("access/" + oe);
+      if (ne) await db.set("access/" + ne, { cid, name: fd.name, ok: !!acc?.ok, at: Date.now() });
+      data.email = ne;
+    }
   }
   if (fd.planNotes !== undefined) data.plan = { ...(c0.plan || {}), notes: fd.planNotes.trim() };
   data.dates = fd.dates.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ date: l.slice(0, 10), label: l.slice(11) }));
-  if ($("[data-pauta]")) { data.pauta = {}; $$("[data-pauta]").forEach((i) => { if (i.value !== "") data.pauta[i.dataset.pauta] = num(i.value); });
-  data.pautaLeg = {}; $$("[data-pauta-leg]").forEach((i) => { if (i.value !== "") data.pautaLeg[i.dataset.pautaLeg] = num(i.value); }); }
-  if ($("[data-rng]")) { data.ranges = {}; $$("[data-rng]").forEach((i) => { (data.ranges[i.dataset.rng] ||= [null, null])[+i.dataset.i] = num(i.value); }); }
-  await db.set("clients/" + CW.cid, data); resetAlerts(); if (!(fd.startDate && fd.startDate !== c0.startDate && c0.startDate)) toast("Guardado ✓"); if (redraw) refresh();
+  if (snap.pauta) { data.pauta = snap.pauta; data.pautaLeg = snap.pautaLeg; }
+  if (snap.ranges) data.ranges = snap.ranges;
+  await db.set("clients/" + cid, data); resetAlerts(); if (!(fd.startDate && fd.startDate !== c0.startDate && c0.startDate)) toast("Guardado ✓"); if (redraw) refresh();
   } catch (err) { console.error(err); toast("No se pudo guardar: " + (err.message || err)); }
 }
 // Empezar de cero (ej. primer día real en la app): borra lo registrado y reinicia semanas y etapas
