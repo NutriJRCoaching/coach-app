@@ -3,7 +3,7 @@ import { db } from "./db.js";
 import { S } from "./state.js";
 import { ymd, addDays, weekInfo, diffDays, fmtDate, DAYS, emptyAnswer, sleepHours } from "./util.js";
 import { getRoutines, getSessions, getDays } from "./data.js";
-import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciOverdue, ciSkip, ciDeadline, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
+import { weekPlan, reviewWindow, payState, regSoFar, hasFood, appStart, isRotation, ciDueNow, ciSkip, ciDeadline, weightCorr, phaseAt, PHASE_PCT } from "./data.js";
 import { GROUPS, pautaExtras, pautaMac } from "./foods.js";
 
 export const SERVICES = { completa: "Coaching 1-1", entrenamiento: "Entrenamiento", nutricion: "Nutrición" };
@@ -171,10 +171,10 @@ export function alertsFor(c, x) {
     const ci = Object.fromEntries(x.checkins.map((k) => [k.id, k]));
     const prev = weekInfo(c, addDays(w.first, -7));
     for (const k of [w.key, prev.n >= 1 ? prev.key : null]) if (k && ci[k] && !answered(k)) { add("r", `Check-in de la semana ${+k.slice(1)} sin responder`, "checkins"); if (ci[k].llamada === "Sí") add("r", `📞 Pide una llamada rápida${ci[k].llamadaDet ? ": " + ci[k].llamadaDet : ""}`, "checkins"); }
-    const due = ciOverdue(c, today); // si su check-in es al inicio de la semana, cubre la anterior: se avisa recién pasado ese día
+    const due = ciDueNow(c, today); // v1.120.1: se avisa desde el mismo día de check-in
     // v1.110.0 (Joaquín, caso Marian): si ya mandó el de una semana posterior, o pasó el plazo de 3 días, el atrasado ya no se pide
     const later = x.checkins.some((k) => +String(k.id).slice(1) > due.n);
-    if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key] && !later && today <= ciDeadline(c, due)) add("y", `No ha enviado el check-in de la semana ${due.n}`, "checkins");
+    if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key] && !later && today <= ciDeadline(c, due)) add("y", due.hoy ? `Hoy le toca enviar el check-in de la semana ${due.n} (aún no lo envía)` : `No ha enviado el check-in de la semana ${due.n}`, "checkins");
     if (c.checkinForm && c.checkinDay != null && new Date().getDay() === +c.checkinDay) add("i", "Hoy le toca el check-in por formulario", "checkins");
     if (active && trains(c)) {
       const plan = weekPlan(c, x.routines, x.sessions);
@@ -209,7 +209,7 @@ export function alertsFor(c, x) {
 // ellos"): lo que depende del CLIENTE sale de los pendientes (Hoy, campana, chips) y queda en A.cli → mitad derecha del puntito
 // y la línea "Le toca a él/ella" de la ficha. La mitad izquierda y los pendientes son solo trabajo del coach.
 const CLIENT_TASK = [/^Aún no completa la bienvenida/, /^Aún no entra a la app/, /^Aún no arma sus rutinas/, /^Aún no calcula sus macros/,
-  /^Pago vencido/, /^Hoy le toca pagar/, /^Le toca pagar/, /^Pago del .* pospuesto/, /^No ha enviado el check-in/, /^Hoy le toca el check-in/,
+  /^Pago vencido/, /^Hoy le toca pagar/, /^Le toca pagar/, /^Pago del .* pospuesto/, /^No ha enviado el check-in/, /^Hoy le toca enviar el check-in/, /^Hoy le toca el check-in/,
   /entrenamientos? atrasados? esta semana/, /^Le falta?n? \d+ entrenamiento/, /^Registró comida/, /^Se pesó/, /^(Empieza a usar la app|Empieza) el/];
 export const isClientTask = (t) => CLIENT_TASK.some((r) => r.test(t));
 function splitWho(A) {
