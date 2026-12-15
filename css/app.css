@@ -1549,85 +1549,60 @@ tr.dayrow { scroll-margin-top: 90px; }
 .tbl.ovt th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); background: transparent; }
 .tbl.ovt tr:hover td { background: var(--surf2); }
 
-/* ================= v1.119.0 · Panel del coach completo con Carbón v2 (todas las pestañas) =================
-   Joaquín: "la idea era que todo el panel fuera modificado para ser más aesthetic". Referencia: lienzo "IMA · 3 propuestas visuales",
-   página "Carbón v2" (Coach · Hoy / Ficha / Clientes). Reglas: tarjetas planas de radio 18 con borde fino, sin bordes de color a la
-   izquierda; títulos en mayúscula chica gris; números en blanco (el color va en un punto, no en la cifra); rojo solo para la acción
-   principal; botones planos; tablas con cabecera chica gris; íconos de color en vez de emojis. Todo con variables: sirve al tema claro. */
-.coach { --c2-r: 18px; --c2-r2: 12px; }
-.coach .main, .coach .cmain { font-size: 14px; }
-/* Tarjetas */
-.coach .card { border-radius: var(--c2-r); border: 1px solid var(--line); box-shadow: none; padding: 14px 16px; }
-.coach a.card.sumc:hover, .coach .card:hover { border-color: var(--line); }
-.coach a.card.sumc:hover { background: color-mix(in srgb, var(--surf2) 60%, var(--surf)); }
-.coach .card-t { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.coach .card-t .duo { width: 24px; height: 24px; border-radius: 8px; letter-spacing: 0; } .coach .card-t .duo svg { width: 15px; height: 15px; }
-.coach .duo.sm { width: 24px; height: 24px; border-radius: 8px; } .coach .duo.sm svg { width: 15px; height: 15px; }
-/* Secciones numeradas (Entrenamiento, Check-in): sin barra de color a la izquierda */
-.coach .tsec, .coach .cisec { border: 1px solid var(--line); border-left-width: 1px; border-left-color: var(--line); border-radius: var(--c2-r); background: var(--surf); box-shadow: none; }
-.coach .tsec.done .tnum, .coach .tsec.next .tnum, .coach .tnum { background: var(--surf2); color: var(--txt); }
-.coach .tsec.next .tnum { background: var(--acc); color: #fff; }
-.coach .cisec h4 { color: var(--muted); }
-.coach .cisec h4::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: var(--sc, var(--acc)); margin-right: 8px; vertical-align: 1px; }
-/* Cifras: blancas; el estado va en un punto junto a la etiqueta */
-.coach .sstat { background: var(--surf2); border-radius: var(--c2-r2); padding: 10px 12px; }
-.coach .sstat small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-.coach .sstat b { font-size: 21px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--txt) !important; }
-.coach .sstat.g small::after, .coach .sstat.y small::after, .coach .sstat.r small::after { content: ""; width: 7px; height: 7px; border-radius: 4px; margin-left: auto; }
-.coach .sstat.g small::after { background: var(--g); } .coach .sstat.y small::after { background: var(--y); } .coach .sstat.r small::after { background: var(--r); }
-.coach .big2 { color: var(--txt) !important; font-weight: 800; }
+/* ================= v1.119.1 · Panel del coach con el estilo "B1 · Carbón + Inter" (elegido por Joaquín el 15-dic) =================
+   Referencia: lienzo "IMA · 3 propuestas visuales", página "B1 · Carbón + Inter" (Coach · Hoy / Clientes / Ficha).
+   Inter en textos, Barlow Semi Condensed en cifras; tarjetas #151518 radio 16 con borde fino; títulos en mayúscula chica gris con
+   ícono de línea; cifras CON color según la meta; avatar de color; etapa en su color; insignias en mayúscula; menú con todos los
+   clientes por servicio. Solo el panel del coach (la app del cliente sigue con Plus Jakarta). Todo con variables (tema claro). */
+.coach { --b1-r: 16px; --b1-r2: 12px; --num: "Barlow Semi Condensed", Inter, system-ui, sans-serif; font-family: Inter, system-ui, sans-serif; }
+.coach, .coach button, .coach input, .coach select, .coach textarea { font-family: Inter, system-ui, sans-serif; }
+.coach .cpanel { min-width: 0; font-size: 13.5px; } /* el contenido ancho (Timeline) ya no empuja la página más allá de la pantalla */
+/* Menú lateral */
+.coach .side { background: color-mix(in srgb, var(--bg) 70%, var(--surf)); border-right: 1px solid var(--line); }
+.coach .side .brand .bt b { font-family: var(--num); font-size: 20px; letter-spacing: .06em; } .coach .side .brand .bt small { display: none; }
+.coach .side-g { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: var(--dim); padding: 12px 10px 4px; text-transform: uppercase; }
+.coach .side a.sub { padding: 6px 10px 6px 14px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.coach .side a.sub.on { background: var(--surf2); color: var(--txt); font-weight: 700; }
+.coach .side a.sub .lv2 { width: 8px; height: 8px; margin-right: 8px; }
+.coach .side .sbdg { background: #FF6A3D; }
+.coach .side .btn { background: transparent; border-color: transparent; font-weight: 600; color: var(--txt); justify-content: flex-start; }
+.coach .side .btn:hover { background: var(--surf2); }
+/* Tarjetas y títulos */
+.coach .card { border-radius: var(--b1-r); border: 1px solid var(--line); box-shadow: none; padding: 14px 16px; }
+.coach .card-t { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.coach .card-t .cti { width: 14px; height: 14px; flex: none; color: var(--muted); }
+.coach .tsec, .coach .cisec { border-radius: var(--b1-r); border: 1px solid var(--line); box-shadow: none; }
+/* Cifras: condensadas y con su color (bien / cerca / lejos de la meta) */
+.coach .sstat { background: var(--surf2); border-radius: var(--b1-r2); padding: 10px 12px; }
+.coach .sstat small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.coach .sstat b, .coach .ov-sum .kpi b, .coach .big1, .coach .kv, .coach .tnum2 { font-family: var(--num); font-weight: 700; font-size: 22px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.coach .sstat span { font-size: 11.5px; }
+.coach .card b.big, .coach .card .bigv { font-family: var(--num); }
+.coach .big2 { font-weight: 800; font-size: 19px; }
 /* Encabezado de la ficha */
-.coach .chead .av, .coach h1 .av, .coach .hoyc .av, .coach .av { background: var(--surf2) !important; color: var(--txt) !important; box-shadow: none; }
-.coach .chead h1 small a, .coach .chead h1 a { color: var(--muted) !important; }
-.coach h1 { font-weight: 800; letter-spacing: -.01em; }
-/* Botones planos */
-.coach .btn { border-radius: var(--c2-r2); font-weight: 700; border: 1px solid transparent; background: var(--surf2); color: var(--txt); box-shadow: none; }
-.coach .btn:hover { background: color-mix(in srgb, var(--surf2) 80%, var(--txt) 8%); }
-.coach .btn.ghost { background: transparent; border-color: var(--line); }
-.coach .btn.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
-.coach .btn.primary:hover { background: color-mix(in srgb, var(--acc) 88%, #fff); }
-.coach .btn.danger { background: transparent; border-color: color-mix(in srgb, var(--r) 45%, transparent); color: var(--r); }
-.coach .icon-btn { border-radius: 10px; }
-/* "Marcar respondido": neutro hasta que está hecho */
-.coach .revck { border: 1px solid var(--line); color: var(--txt); background: var(--surf2); border-radius: var(--c2-r2); font-weight: 600; }
-.coach .revck.on { border-color: color-mix(in srgb, var(--g) 40%, transparent); color: var(--g); background: var(--g-s); }
+.coach .chead h1 { font-size: 21px; font-weight: 800; } .coach .chead h1 small { font-size: 13.5px; color: var(--muted); font-weight: 500; }
+.coach .chead h1 small span[style*="color"] { font-weight: 700; }
+/* Botones */
+.coach .btn { border-radius: var(--b1-r2); font-weight: 700; box-shadow: none; }
+.coach .btn:not(.primary):not(.ghost):not(.danger) { background: var(--surf2); border-color: transparent; color: var(--txt); }
+.coach .btn.ghost { background: transparent; border: 1px solid var(--line); }
+.coach .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+/* Insignias: mayúscula chica, como la propuesta */
+.coach .badge { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; }
+.coach .pchip .badge, .coach .alertbar .badge, .coach .clibar .badge, .coach .pdhid .badge { text-transform: none; letter-spacing: 0; font-size: 11px; }
 /* Campos */
-.coach input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .coach select, .coach textarea { border-radius: var(--c2-r2); border: 1px solid var(--line); background: var(--surf2); color: var(--txt); }
-.coach input:focus, .coach select:focus, .coach textarea:focus { outline: none; border-color: color-mix(in srgb, var(--txt) 35%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--txt) 8%, transparent); }
-.coach label { color: var(--muted); font-size: 12.5px; }
-/* Insignias */
-.coach .badge { border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; padding: 2px 8px; }
+.coach input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .coach select, .coach textarea { border-radius: 10px; border: 1px solid var(--line); background: var(--surf2); }
 /* Tablas */
-.coach .tbl th { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); background: transparent; border-bottom: 1px solid var(--line); }
-.coach .tbl td { border-top: 1px solid var(--line); }
-.coach .tbl tr:hover td { background: color-mix(in srgb, var(--surf2) 55%, transparent); }
-/* Notas y avisos: planos */
-.coach .note { border-radius: var(--c2-r2); background: var(--surf2); border: 1px solid var(--line); border-left-width: 1px; }
-.coach .note.warnbox { border-color: color-mix(in srgb, var(--y) 35%, transparent); }
-/* Desplegables */
-.coach details > summary { border-radius: 10px; }
-/* Pestañas de la ficha */
-.coach .ctabs { border-bottom: 1px solid var(--line); gap: 22px; } .coach .ctabs a { color: var(--muted); font-weight: 600; padding: 10px 2px; }
-.coach .ctabs a.on { color: var(--txt); font-weight: 800; border-bottom: 2px solid var(--acc); }
-/* Navegación de semana */
-.coach .wknav, .coach .weeknav { border-radius: var(--c2-r2); }
-/* Pills de datos de sesión (Intensidad 9/10…) */
-.coach .pill { border-radius: 99px; background: var(--surf2); border: 0; font-weight: 600; }
-[data-theme="light"] .coach .card, [data-theme="light"] .coach .tsec, [data-theme="light"] .coach .cisec { box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-.coach .chead h1 small span[style*="color"] { color: var(--muted) !important; }
-.coach .chead h1 small { color: var(--muted); font-size: 15px; }
-.coach .side .btn { background: transparent; border-color: transparent; font-weight: 600; color: var(--muted); } .coach .side .btn:hover { background: var(--surf2); color: var(--txt); }
-.coach .cpanel { min-width: 0; } /* v1.119.0: el contenido ancho (Timeline) ya no empuja la página más allá de la pantalla */
-/* Plan de alimentación: etapas como pestañas planas con un punto de su color (sin bordes gruesos de color) */
-.coach .ph-tab { border: 1px solid var(--line) !important; border-radius: 14px; background: var(--surf2); box-shadow: none; }
-.coach .ph-tab b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: var(--pc); margin-right: 7px; vertical-align: 1px; }
-.coach .ph-tab.on { background: var(--surf); border-color: color-mix(in srgb, var(--txt) 40%, transparent) !important; }
-.coach .card[style*="border-top"] { border-top: 1px solid var(--line) !important; }
-.coach .card-t[style*="color"] { color: var(--txt) !important; text-transform: none; letter-spacing: -.01em; font-size: 18px !important; font-weight: 800; }
-.coach .new-plan { border-left: 1px solid var(--line); } .coach .new-plan .ps-name, .coach .ps-name { color: var(--txt); }
-/* Clientes: tabla compacta como la propuesta (nombre en negrita, resto en texto normal) */
-.coach .tbl.ovt td { font-size: 13.5px; vertical-align: middle; padding-top: 11px; padding-bottom: 11px; }
-.coach .tbl.ovt td b, .coach .tbl.ovt td big, .coach .tbl.ovt td .big { font-size: 14px !important; font-weight: 700; }
-.coach .tbl.ovt td small, .coach .tbl.ovt td .small { font-size: 12px; color: var(--muted); }
-.coach .tbl.ovt td [style*="color"] { color: var(--muted) !important; }
-.coach .ov-sum .kpi b { color: var(--txt) !important; }
+.coach .tbl th { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.coach .tbl.ovt td { font-size: 13.5px; vertical-align: middle; } .coach .tbl.ovt td b { font-size: 14px; }
+/* Pestañas */
+.coach .ctabs a { font-weight: 600; color: var(--muted); } .coach .ctabs a.on { color: var(--txt); font-weight: 800; border-bottom: 2px solid var(--acc); }
+/* "Marcar respondido": neutro hasta marcarlo */
+.coach .revck { border: 1px solid var(--line); color: var(--txt); background: var(--surf2); border-radius: var(--b1-r2); font-weight: 600; }
+.coach .revck.on { border-color: color-mix(in srgb, var(--g) 40%, transparent); color: var(--g); background: var(--g-s); }
+[data-theme="light"] .coach .card { box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.coach .side .side-more { gap: 1px; }
+.coach .side .side-more .btn, .coach .side .side-more .btn:not(.primary):not(.ghost):not(.danger) { background: transparent; border: 0; box-shadow: none; color: var(--txt); font-weight: 600; font-size: 13.5px; padding: 9px 10px; border-radius: 12px; width: 100%; text-align: left; justify-content: flex-start; }
+.coach .side .side-more .btn:hover { background: var(--surf2); }
+.coach .side .side-more .btn.ghost[data-a="theme"], .coach .side .side-more .btn.ghost[data-a="logout"] { width: auto; color: var(--muted); font-size: 12.5px; font-weight: 500; padding: 6px 10px; }
+.coach .side .side-more .btn.ghost[data-a="importOpen"], .coach .side .side-more .btn.ghost[data-a="bkOpen"] { color: var(--muted); font-weight: 500; font-size: 12.5px; }

@@ -168,13 +168,25 @@ async function cleanMartinTodos(clients) {
     if (n) { resetAlerts(); setTimeout(() => toast(`Se quitaron los pendientes de Martín que se habían copiado a ${n} ficha${n > 1 ? "s" : ""} ✓`, 6000), 1200); }
   } catch (e) { console.error("cleanMartinTodos", e); MT_DONE = false; }
 }
-// v1.119.0 (Joaquín: "que todo el panel sea más aesthetic", propuesta Carbón v2): los títulos de tarjeta que partían con un emoji
-// muestran el ícono de color del sistema (duo) en su lugar. Se hace sobre el HTML antes de pintar (sin parpadeo).
-const EMO_ICON = { "⚖": "peso", "🎯": "foco", "💬": "retro", "🎥": "retro", "📹": "retro", "🧪": "habito", "📝": "foco", "📅": "habito", "🗓": "habito", "💊": "habito",
-  "🏋": "pesa", "🎁": "foco", "⭐": "foco", "🍽": "comida", "🥗": "comida", "💧": "agua", "👣": "pasos", "🚶": "pasos", "😴": "sueno", "🌙": "sueno", "❤": "cardio",
-  "💓": "cardio", "🔥": "kcal", "📈": "peso", "📊": "macros", "🧘": "estres", "🩺": "digestion", "📏": "peso", "📸": "retro", "🛟": "habito", "🏆": "foco", "🧠": "estres" };
+// v1.119.0/1 (Joaquín: estilo "B1 · Carbón + Inter"): los títulos de tarjeta que partían con un emoji muestran un ícono de línea
+// gris (como en la propuesta) en su lugar. Se hace sobre el HTML antes de pintar (sin parpadeo).
+const OL = (d) => `<svg class="cti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const OLI = {
+  peso: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a4 4 0 0 1 6 0l-3 3"/>', foco: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>', video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>', pesa: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>',
+  nota: '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  pill: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="m9.5 8.5 5 7"/>', gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', comida: '<path d="M12 7c-2-3-7-2-7 3 0 5 4 11 7 11s7-6 7-11c0-5-5-6-7-3z"/><path d="M12 7c0-2 1-4 3-4"/>',
+  agua: '<path d="M12 3c3.5 4.4 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.6 6-11z"/>', pasos: '<path d="M8 15c-2 0-3-2-3-5s1.5-6 3.5-6S11 6 11 9s-1 6-3 6zM16 20c-2 0-3-2-3-5s1.5-6 3.5-6S19 11 19 14s-1 6-3 6z"/>',
+  sueno: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', cardio: '<path d="M12 20s-8-4.6-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.4 12 20 12 20z"/>', fuego: '<path d="M12 3c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-3 1.5-4.5 3-5.5.2 2 1 3 2.5 3.4C11 8 11 5.5 12 3z"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', escudo: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>', mente: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9 15c1.7 1.3 4.3 1.3 6 0"/>',
+  foto: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>', regla: '<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
+};
+const EMO_ICON = { "⚖": "peso", "🎯": "foco", "💬": "chat", "🎥": "video", "📹": "video", "🧪": "check", "📝": "nota", "📅": "cal", "🗓": "cal", "💊": "pill", "🏋": "pesa", "🎁": "gift", "⭐": "star",
+  "🍽": "comida", "🥗": "comida", "💧": "agua", "👣": "pasos", "🚶": "pasos", "😴": "sueno", "🌙": "sueno", "❤": "cardio", "💓": "cardio", "🔥": "fuego", "📈": "chart", "📊": "chart",
+  "🧘": "mente", "🩺": "check", "📏": "regla", "📸": "foto", "🛟": "escudo", "🏆": "star", "🧠": "mente", "✍": "nota", "🛠": "check", "🔁": "cal" };
 const EMO_RX = /(class="(?:card-t|card-tt)[^"]*"[^>]*>)\s*((?:\p{Extended_Pictographic}|\uFE0F|\u200D)+)\s*/gu;
-export const decorateCoach = (html) => html.replace(EMO_RX, (m, open, emo) => `${open}${duo(EMO_ICON[emo.replace(/[\uFE0F\u200D]/g, "")] || "foco", "sm")} `);
+export const decorateCoach = (html) => html.replace(EMO_RX, (m, open, emo) => `${open}${OL(OLI[EMO_ICON[emo.replace(/[\uFE0F\u200D]/g, "")]] || OLI.foco)}`);
 export async function coachView() {
   window.IMA_VIEW_KEY = "";
   await repairVicente();
@@ -200,8 +212,7 @@ export async function coachView() {
   return `<aside class="side"><div class="brand"><img src="icons/logo.png?v=ima2" class="logo-sm" alt=""><span class="bt"><b>IMA</b><small>Panel coach</small></span><button class="icon-btn bell ${nR ? "ring" : ""}" data-a="coachBell" title="Pendientes">${I.bell}${nR + nY ? `<i class="bdg ${nR ? "" : "y"}">${nR + nY}</i>` : ""}</button><button class="icon-btn mmenu" data-a="mMenu" title="Más opciones">☰</button></div>
   <a href="#coach" class="nav ${!sec || sec === "hoy" ? "on" : ""}">${I.home}<span>Hoy</span>${nHoy ? `<i class="sbdg">${nHoy}</i>` : ""}</a>
   <a href="#coach/clientes" class="nav ${sec === "clientes" ? "on" : ""}">${I.users || I.menu}<span>Clientes</span><small class="sc">${clients.length}</small></a>
-  ${withP.length ? `<div class="side-g">Con pendientes</div>${withP.map(cLink).join("")}` : ""}
-  ${okCl.length ? `<details class="side-arch side-ok" ${okCl.some((c) => c.id === cid) || !withP.length ? "open" : ""}><summary class="side-g">${withP.length ? "Al día" : "Clientes"} (${okCl.length})</summary>${SERVICE_GROUPS.map(([k, l]) => { const g = okCl.filter((c) => (c.service || "") === k); return g.length ? `<div class="side-g2">${l}</div>${g.map(cLink).join("")}` : ""; }).join("")}</details>` : ""}
+  ${/* v1.119.1 (Joaquín: estilo B1): todos los clientes a la vista, agrupados por servicio, con su punto de estado */ SERVICE_GROUPS.map(([k, l]) => { const g = clients.filter((c) => (c.service || "") === k); return g.length ? `<div class="side-g">${{ completa: "Coaching 1 a 1", entrenamiento: "Solo entrenamiento", nutricion: "Solo nutrición" }[k] || l}</div>${g.map(cLink).join("")}` : ""; }).join("")}
   ${me ? `<div class="side-g">Yo</div><a href="#coach/c/${me.id}/${tab || "resumen"}" class="sub ${cid === me.id ? "on" : ""}"><span class="lv me"></span>Joacoach</a>` : ""}
   ${(() => { const ar = all0.filter((c) => c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || "")); // v1.81.5: archivados, plegados al final
     return ar.length ? `<details class="side-arch" ${ar.some((c) => c.id === cid) ? "open" : ""}><summary class="side-g">Archivados (${ar.length})</summary>${ar.map((c) => `<a href="#coach/c/${c.id}/resumen" class="sub ${cid === c.id ? "on" : ""}"><span class="lv arch"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}</details>` : ""; })()}
