@@ -4,7 +4,7 @@ import { CONFIG } from "./config.js";
 import morphdom from "./vendor/morphdom.js";
 import { db, DEMO } from "./db.js";
 import { S, setRefresher, refresh, go } from "./state.js";
-import { act, toast, closeSheet, $ } from "./ui.js";
+import { act, toast, closeSheet, $, actsSettled } from "./ui.js";
 import { esc, ymd, addDays, parseYmd, weekKeyOf } from "./util.js";
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const isCoachEmail = async (email) => !!email && (await sha(email.trim().toLowerCase())) === CONFIG.coachEmailHash;
@@ -269,6 +269,7 @@ async function render() {
   if (rendering) { pending = true; return; }
   rendering = true;
   try {
+    await actsSettled(); // v1.116.3: no cambiar de cliente mientras una acción del anterior sigue guardando
     S.route = (location.hash.slice(1) || "").split("/");
     const sameRoute = root.dataset.route === location.hash; let scrollY = 0;
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
