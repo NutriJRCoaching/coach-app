@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.119.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.119.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1465,3 +1465,5 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 
 ## v1.119.2 (15-dic) — B1 también en el Check-in ("la semana en números") y tablas
 - Joaquín: la tabla de la semana en números seguía con el estilo antiguo (columnas azules/moradas). Bloque CSS "v1.119.2": `.tl` sin fondos azules; promedio / objetivo / vs sem. ant. con fondo gris suave (`--surf2`) y línea; objetivo en blanco (antes azul); cifras en Barlow; filas de sección (ENTRENAMIENTO, PESO…) como títulos chicos sin fondo; días que cumplen o no la meta (`okc`/`lowc`/`hic`) con tinte suave y la cifra en su color (verde/amarillo/rojo, como las cifras de B1); número de cada sección del check-in en gris. Mismos tintes suaves en `.xl` y `.side-mac`.
+
+- **v1.119.3 · Clientes como la propuesta "Final 1 · Clientes"**: lista en una sola tarjeta con filas (avatar, nombre + servicio corto y última apertura, "Semana N · etapa", día de check-in o "Hoy" en rojo, entrenos/comida/pesajes como cifras sin calificar, columna Estado con badge "N urgentes / N pendientes / Al día" que se despliega con los pendientes). Buscador (act `ovSearch`, filtra `.ovrow` por `data-name`). KPIs con punto de color (`.kd`). Resumen del negocio y videos antiguos bajan bajo la tabla. Menú lateral: "Con pendientes" + plegable "+ N clientes al día" (`.side-ok`). En celular solo cliente + estado.
