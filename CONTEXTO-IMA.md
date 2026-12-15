@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.118.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.118.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1434,3 +1434,13 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - Respaldo previo (biblioteca + todas las rutinas) en localStorage del navegador integrado: `ima-bk-nombres-1512`.
 - templates.js: nombres de plantillas actualizados igual.
 - Pendiente: "video de ejemplo (máquina parecida)" con aviso al cliente — Joaquín no lo usó en esta tanda; hacerlo cuando lo elija para algún ejercicio.
+
+## v1.118.1 (15-dic) — Blindaje contra datos cruzados, pisados o borrados (revisión completa pedida por Joaquín)
+Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de ese tipo podían pasar. Se cerraron estas familias:
+1. **Escribir en el cliente equivocado** (ya en v1.116.2–3): formularios con `data-cid`; `actsSettled()` en `render()`; los campos no se arrastran al cambiar de cliente. NUEVO: `window.IMA_VIEW_KEY` (coach: `cid|semana`; cliente: `cid|día`) → cambiar de **semana** (Check-in, Timeline) o de **día** (app del cliente) cuenta como otra pantalla: los campos de una semana/día no pasan a la otra.
+2. **Formulario viejo que pisa datos nuevos** (otro dispositivo, pestaña abierta desde antes): "Datos y objetivos" guarda SOLO los campos que cambiaste (`isDirty` contra `defaultValue`/`defaultSelected`; después de guardar, lo guardado pasa a ser el valor original). Probado: otro dispositivo cambia las notas, aquí cambio la ciudad → las notas nuevas se mantienen.
+3. **Rutina editada en dos dispositivos**: `saveRoutine` compara con el servidor (`db.getServer`); si otro dispositivo la guardó después de que la abriste aquí (`r.updatedAt` o `RE.at`), pregunta "¿Reemplazarla con lo que tienes en esta pantalla?" — Cancelar carga la versión del otro dispositivo. La app del cliente no escribe `updatedAt` en rutinas (sin falsos avisos).
+4. **Plan de alimentación**: `savePlan` escribía `plans` con TODAS las etapas de la copia en pantalla (podía pisar con datos viejos otra etapa); ahora solo `plans.{etapa editada}`.
+5. **Deshacer que borraba de más**: el historial del panel restauraba el documento ENTERO como estaba antes (borrando lo que el cliente u otra acción cambiaron entretanto en el mismo documento). Ahora `undo.js` anota qué campos tocó cada acción (`g.keys`) y Deshacer devuelve solo esos (reemplazo completo solo si la acción reemplazó o borró el documento). Probado: Pagó → el cliente escribe otro campo → Deshacer revierte el pago y conserva lo del cliente.
+- Lo que sigue protegido desde antes: escrituras bloqueadas si no se pudo leer el documento (v1.78.4), respaldo descargable, confirmación al borrar.
+- Riesgos que quedan (bajos): dos dispositivos del MISMO cliente registrando el mismo día sin señal (gana el último al sincronizar); mapas anidados al deshacer (subcampos agregados después pueden quedar). Recomendación: respaldo semanal (aviso en Hoy si pasan 7 días).

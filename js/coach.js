@@ -169,6 +169,7 @@ async function cleanMartinTodos(clients) {
   } catch (e) { console.error("cleanMartinTodos", e); MT_DONE = false; }
 }
 export async function coachView() {
+  window.IMA_VIEW_KEY = "";
   await repairVicente();
   const [, sec, cid, tab] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -407,6 +408,7 @@ async function clientPanel(cid, tab, AA) {
   // v1.59: al abrir un cliente en los primeros 3 días de su semana se muestra la semana ANTERIOR (la que toca revisar y responder)
   const early = now.n > 1 && diffDaysC(ymd(), now.first) <= 2;
   if (!CW || CW.cid !== cid) CW = { cid, n: early ? now.n - 1 : now.n };
+  window.IMA_VIEW_KEY = `${cid}|${CW.n}`; // v1.118.0: otra semana = otra pantalla (los campos no se arrastran de una semana a otra)
   const wDate = addDays(c.startDate || ymd(), (CW.n - 1) * 7);
   const w = weekInfo(c, wDate);
   const views = { feedback: checkinsView, resumen: summaryView, timeline: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + suppCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
@@ -819,7 +821,7 @@ async function routinesView(c) {
   const routines = routinesInOrder(c, await getRoutines(c.id)), lib = (await db.get("library/exercises"))?.items || [], sessions = await getSessions(c.id);
   const sched = c.schedule || {};
   // Se abre sola la primera rutina (antes había que elegirla)
-  if ((!RE || RE.cid !== c.id) && routines.length) { const r0_ = routines[0]; RE = { cid: c.id, r: JSON.parse(JSON.stringify(r0_)), orig: JSON.stringify(r0_.exercises || []), origNote: r0_.note || "" }; }
+  if ((!RE || RE.cid !== c.id) && routines.length) { const r0_ = routines[0]; RE = { at: Date.now(), cid: c.id, r: JSON.parse(JSON.stringify(r0_)), orig: JSON.stringify(r0_.exercises || []), origNote: r0_.note || "" }; }
   const ed = RE && RE.cid === c.id ? RE.r : null;
   if (RE) RE.lib = lib;
   const rv = reviewWindow(c, routines, sessions);
@@ -899,7 +901,7 @@ act("schedSet", async (el) => { const c = await getClient(CW.cid); await db.set(
 act("restSet", async (el) => { await db.set("clients/" + CW.cid, { rest: num(el.value) || null }); toast("Guardado"); });
 act("cardioSet", async (el) => { const c = await getClient(CW.cid); await db.set("clients/" + CW.cid, { cardio: { ...(c.cardio || {}), [el.dataset.k]: el.type === "number" ? num(el.value) : el.value } }); toast("Guardado"); });
 act("cardioDay", async (el) => { const c = await getClient(CW.cid); const s = new Set(c.cardio?.days || []); el.checked ? s.add(+el.dataset.d) : s.delete(+el.dataset.d); await db.set("clients/" + CW.cid, { cardio: { ...(c.cardio || {}), days: [...s] } }); });
-act("rEdit", async (el) => { const r = await db.get(`clients/${CW.cid}/routines/${el.dataset.id}`); RE = { cid: CW.cid, r: JSON.parse(JSON.stringify({ id: el.dataset.id, ...r })), orig: JSON.stringify(r.exercises || []), origNote: r.note || "" }; refresh(); });
+act("rEdit", async (el) => { const r = await db.get(`clients/${CW.cid}/routines/${el.dataset.id}`); RE = { at: Date.now(), cid: CW.cid, r: JSON.parse(JSON.stringify({ id: el.dataset.id, ...r })), orig: JSON.stringify(r.exercises || []), origNote: r.note || "" }; refresh(); });
 // Importar rutinas (ima-rutinas.json armado desde la planilla del cliente): reemplaza sus rutinas actuales
 const nkx = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 act("rImport", async (el) => {
@@ -960,7 +962,7 @@ act("tplSave", async () => {
   if (i >= 0) mine[i] = { ...t, id: mine[i].id }; else mine.push(t);
   await db.set("library/templates", { items: mine }, false); closeSheet(); toast(`Plantilla “${name}” guardada`);
 });
-act("rNew", () => { RE = { cid: CW.cid, r: { id: uid(), name: "Nueva rutina", exercises: [], isNew: true }, orig: "[]" }; refresh(); });
+act("rNew", () => { RE = { at: Date.now(), cid: CW.cid, r: { id: uid(), name: "Nueva rutina", exercises: [], isNew: true }, orig: "[]" }; refresh(); });
 // ---------- Series por grupo muscular a la semana (v1.65): series de cada rutina × veces que toca en la semana
 // (calendario: días asignados; rotación: veces por semana repartidas entre sus rutinas). Grupo = el de la biblioteca o adivinado por el nombre.
 function muscleCard(c, routines, lib) {
@@ -1185,6 +1187,15 @@ act("exMove", (el) => { const a = RE.r.exercises, k = +el.dataset.k, n = k + +el
 // así el guardado automático no apila pasos intermedios ("8 → 9", "9 → 10"): queda "8 → 10". Si deshaces todo, no queda aviso.
 async function saveRoutine(R, silent) {
   const cid = R.cid, r = R.r;
+  // v1.118.0: ¿otro dispositivo (tu celular / otra pestaña) cambió esta rutina después de que la abriste aquí? Se pregunta antes de pisarla.
+  const seen = r.updatedAt || R.at || 0;
+  if (!r.isNew && seen) {
+    const srv = await db.getServer(`clients/${cid}/routines/${r.id}`).catch(() => null);
+    if (srv?.updatedAt && srv.updatedAt > seen + 1500) {
+      const ok = await confirmBox(`“${r.name}” se modificó en otro dispositivo (${new Date(srv.updatedAt).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}) después de que la abriste aquí. ¿Reemplazarla con lo que tienes en esta pantalla?`, "Reemplazar");
+      if (!ok) { R.at = Date.now(); R.r = JSON.parse(JSON.stringify({ id: r.id, ...srv })); R.orig = JSON.stringify(srv.exercises || []); R.origNote = srv.note || ""; toast("Cargué la versión del otro dispositivo"); refresh(); return; }
+    }
+  }
   const ss = await getSessions(cid), c = await getClient(cid), rv0 = reviewWindow(c, await getRoutines(cid), ss), w0 = weekInfo(c, ymd());
   // v1.51 (regla de Joaquín): si aún no entrena esta semana, los ajustes son para esta semana; si ya entrenó, para la siguiente.
   // Mientras tanto el cliente sigue con la versión anterior (routineFor usa changes.base).
@@ -1204,7 +1215,7 @@ async function saveRoutine(R, silent) {
   const prevWk = r.changes ? changesWeek(r, ss) : null, H0 = { ...(r.changesHist || {}) };
   if (prevWk && prevWk !== w.key && !H0[prevWk]) H0[prevWk] = routineMods(r, prevWk, ss).list;
   if (data.changes !== undefined || Object.keys(H0).length !== Object.keys(r.changesHist || {}).length) data.changesHist = { ...H0, ...(data.changes !== undefined ? { [w.key]: data.changes ? routineMods({ ...r, ...data }, w.key).list : null } : {}) };
-  await db.set(`clients/${cid}/routines/${r.id}`, data);
+  await db.set(`clients/${cid}/routines/${r.id}`, data); r.updatedAt = data.updatedAt;
   if (data.changes !== undefined) r.changes = data.changes;
   if (data.changesHist) r.changesHist = data.changesHist;
   // v1.53: la rutina ya NO se marca revisada sola al guardar; el coach la marca con "Revisada · ajustes listos"
@@ -2076,9 +2087,13 @@ act("dataSave", () => saveData(true));
 act("dataAuto", (el, e) => { if (e?.target?.closest("[data-a-change]") !== el) return; const snap = dataSnap(); if (!snap) return; clearTimeout(DSV); DSVP = snap; DSV = setTimeout(() => { DSVP = null; saveData(false, snap); }, 300); });
 let DSV = null, DSVP = null;
 window.addEventListener("hashchange", () => { if (DSVP) { clearTimeout(DSV); const s = DSVP; DSVP = null; saveData(false, s); } });
+// v1.118.0: solo se guardan los campos que CAMBIASTE (no todo el formulario). Así un formulario viejo (otro dispositivo, otra
+// pestaña abierta desde antes, o uno que quedara mezclado) nunca pisa datos que no tocaste.
+const isDirty = (e) => (e.tagName === "SELECT" ? [...e.options].some((o) => o.selected !== o.defaultSelected) : /^(checkbox|radio)$/.test(e.type) ? e.checked !== e.defaultChecked : e.value !== e.defaultValue);
 function dataSnap() {
   const F = $("#dataF"); if (!F?.dataset.cid) return null;
-  return { cid: F.dataset.cid, fd: Object.fromEntries(new FormData(F)), pauta: $("[data-pauta]") ? Object.fromEntries($$("[data-pauta]").filter((i) => i.value !== "").map((i) => [i.dataset.pauta, num(i.value)])) : null,
+  const dirty = [...F.elements].filter((e) => e.name && isDirty(e)).map((e) => e.name), anyDirty = (sel) => $$(sel).some(isDirty);
+  return { cid: F.dataset.cid, dirty, pautaDirty: anyDirty("[data-pauta],[data-pauta-leg]"), rngDirty: anyDirty("[data-rng]"), fd: Object.fromEntries(new FormData(F)), pauta: $("[data-pauta]") ? Object.fromEntries($$("[data-pauta]").filter((i) => i.value !== "").map((i) => [i.dataset.pauta, num(i.value)])) : null,
     pautaLeg: $("[data-pauta]") ? Object.fromEntries($$("[data-pauta-leg]").filter((i) => i.value !== "").map((i) => [i.dataset.pautaLeg, num(i.value)])) : null,
     ranges: $("[data-rng]") ? $$("[data-rng]").reduce((o, i) => (((o[i.dataset.rng] ||= [null, null])[+i.dataset.i] = num(i.value)), o), {}) : null };
 }
@@ -2086,12 +2101,14 @@ async function saveData(redraw, snap = dataSnap()) {
   if (!snap?.cid) return;
   const cid = snap.cid;
   try {
-  const fd = snap.fd, c0 = await getClient(cid);
+  const fd0 = snap.fd, c0 = await getClient(cid);
+  if (!snap.dirty.length && !snap.pautaDirty && !snap.rngDirty) return; // nada cambió
+  const fd = Object.fromEntries(Object.entries(fd0).filter(([k]) => snap.dirty.includes(k)));
   if (fd.startDate && fd.startDate !== c0.startDate && c0.startDate) toast(`Inicio cambiado al ${fmtDate(fd.startDate)}: la semana 1 parte ese día y las semanas y etapas se cuentan desde ahí`, 4000);
   const n = ["height", "kcal", "cho", "fat", "prot", "steps", "water", "sleep", "rest", "checkinDay", "payEvery", "fee"];
   const data = {};
   for (const [k, v] of Object.entries(fd)) if (!["planUrl", "planNotes", "dates", "email", "todo", "checkinForm"].includes(k)) data[k] = n.includes(k) ? num(v) : v;
-  data.todo = (fd.todo || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  if (fd.todo !== undefined) data.todo = fd.todo.split("\n").map((x) => x.trim()).filter(Boolean);
   // Correo: mueve su permiso de acceso al correo nuevo
   const old = c0, ne = emailKey(fd.email), oe = emailKey(old.email);
   if (fd.email !== undefined && ne !== oe) {
@@ -2106,10 +2123,13 @@ async function saveData(redraw, snap = dataSnap()) {
     }
   }
   if (fd.planNotes !== undefined) data.plan = { ...(c0.plan || {}), notes: fd.planNotes.trim() };
-  data.dates = fd.dates.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ date: l.slice(0, 10), label: l.slice(11) }));
-  if (snap.pauta) { data.pauta = snap.pauta; data.pautaLeg = snap.pautaLeg; }
-  if (snap.ranges) data.ranges = snap.ranges;
-  await db.set("clients/" + cid, data); resetAlerts(); if (!(fd.startDate && fd.startDate !== c0.startDate && c0.startDate)) toast("Guardado ✓"); if (redraw) refresh();
+  if (fd.dates !== undefined) data.dates = fd.dates.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ date: l.slice(0, 10), label: l.slice(11) }));
+  if (snap.pauta && snap.pautaDirty) { data.pauta = snap.pauta; data.pautaLeg = snap.pautaLeg; }
+  if (snap.ranges && snap.rngDirty) data.ranges = snap.ranges;
+  if (!Object.keys(data).length) return;
+  await db.set("clients/" + cid, data); resetAlerts();
+  // lo recién guardado pasa a ser el "valor original" del campo (así no se vuelve a mandar en el próximo guardado)
+  const FF = $("#dataF"); if (FF?.dataset.cid === cid) for (const e of FF.elements) if (e.name && snap.dirty.includes(e.name) && isDirty(e)) { if (e.tagName === "SELECT") [...e.options].forEach((o) => (o.defaultSelected = o.selected)); else if (/^(checkbox|radio)$/.test(e.type)) e.defaultChecked = e.checked; else e.defaultValue = e.value; } if (!(fd.startDate && fd.startDate !== c0.startDate && c0.startDate)) toast("Guardado ✓"); if (redraw) refresh();
   } catch (err) { console.error(err); toast("No se pudo guardar: " + (err.message || err)); }
 }
 // Empezar de cero (ej. primer día real en la app): borra lo registrado y reinicia semanas y etapas
