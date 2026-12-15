@@ -125,12 +125,15 @@ async function repairVicente() {
   if (VIC_DONE) return; VIC_DONE = true;
   const V = "mwmloklre7qv", R = "mwmlolx4mtvh";
   try {
-    const v = await raw0get("clients/" + V); if (!v || v.name !== "René Canales") return;
-    const { planNotes, ...f } = VIC_FIX;
-    await db.set("clients/" + V, { ...f, plan: { ...(v.plan || {}), notes: planNotes }, repairedAt: Date.now() });
-    const ra = await raw0get("access/r.canales2001@gmail.com"); if (!ra || ra.cid === V) await db.set("access/r.canales2001@gmail.com", { cid: R, name: "René Canales", ok: true, at: Date.now() });
-    const va = await raw0get("access/vichong2006@gmail.com"); if (!va || va.cid !== V) await db.set("access/vichong2006@gmail.com", { cid: V, name: "Vicente Núñez", ok: true, at: Date.now() });
-    resetAlerts(); setTimeout(() => toast("Ficha de Vicente recuperada ✓ (datos del 4-dic: revisa sus pagos y metas)", 6000), 800);
+    const v = await raw0get("clients/" + V); if (!v) return;
+    let fixed = false;
+    if (v.name === "René Canales") { const { planNotes, ...f } = VIC_FIX; await db.set("clients/" + V, { ...f, plan: { ...(v.plan || {}), notes: planNotes }, repairedAt: Date.now() }); fixed = true; }
+    else if (v.email === "r.canales2001@gmail.com") { await db.set("clients/" + V, { email: "vichong2006@gmail.com" }); fixed = true; } // nombre ya corregido a mano, correo aún de René
+    // v1.117.2: los accesos se revisan SIEMPRE (aunque Joaquín ya haya corregido el nombre a mano)
+    const ra = await raw0get("access/r.canales2001@gmail.com"); if (!ra || ra.cid !== R) { await db.set("access/r.canales2001@gmail.com", { cid: R, name: "René Canales", ok: true, at: Date.now() }); fixed = true; }
+    const va = await raw0get("access/vichong2006@gmail.com"); if (!va || va.cid !== V) { await db.set("access/vichong2006@gmail.com", { cid: V, name: "Vicente Núñez", ok: true, at: Date.now() }); fixed = true; }
+    if (!fixed) return;
+    resetAlerts(); setTimeout(() => toast("Accesos de René y Vicente revisados y corregidos ✓", 6000), 800);
   } catch (e) { console.error("repairVicente", e); VIC_DONE = false; }
 }
 const raw0get = (p) => db.get(p);
