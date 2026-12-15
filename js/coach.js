@@ -137,10 +137,23 @@ async function repairCliente() {
   } catch (e) { console.error("repairCliente", e); VIC_DONE = false; }
 }
 const raw0get = (p) => db.get(p);
+// v1.117.3: los 3 pendientes escritos a mano de Cliente Demo (que él ya resolvió el 14-15-dic) se copiaron a Cliente, Cliente y
+// Cliente por el error de los formularios. Se quitan de TODAS las fichas (una sola vez; no toca ningún otro pendiente).
+const MARTIN_TODOS = [];
+let MT_DONE = false;
+async function cleanClienteTodos(clients) {
+  if (MT_DONE) return; MT_DONE = true; let n = 0;
+  try {
+    for (const c of clients) { const T = c.todo || []; const keep = T.filter((t) => !MARTIN_TODOS.includes(String(t).replace(/^!\s*/, "").trim()));
+      if (keep.length !== T.length) { await db.set("clients/" + c.id, { todo: keep }); c.todo = keep; n++; } }
+    if (n) { resetAlerts(); setTimeout(() => toast(`Se quitaron los pendientes de Cliente que se habían copiado a ${n} ficha${n > 1 ? "s" : ""} ✓`, 6000), 1200); }
+  } catch (e) { console.error("cleanClienteTodos", e); MT_DONE = false; }
+}
 export async function coachView() {
   await repairCliente();
   const [, sec, cid, tab] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  await cleanClienteTodos(all0);
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
   S.coachAlerts = { clients, ALL }; watchPresence(clients);
