@@ -168,6 +168,13 @@ async function cleanMartinTodos(clients) {
     if (n) { resetAlerts(); setTimeout(() => toast(`Se quitaron los pendientes de Martín que se habían copiado a ${n} ficha${n > 1 ? "s" : ""} ✓`, 6000), 1200); }
   } catch (e) { console.error("cleanMartinTodos", e); MT_DONE = false; }
 }
+// v1.119.0 (Joaquín: "que todo el panel sea más aesthetic", propuesta Carbón v2): los títulos de tarjeta que partían con un emoji
+// muestran el ícono de color del sistema (duo) en su lugar. Se hace sobre el HTML antes de pintar (sin parpadeo).
+const EMO_ICON = { "⚖": "peso", "🎯": "foco", "💬": "retro", "🎥": "retro", "📹": "retro", "🧪": "habito", "📝": "foco", "📅": "habito", "🗓": "habito", "💊": "habito",
+  "🏋": "pesa", "🎁": "foco", "⭐": "foco", "🍽": "comida", "🥗": "comida", "💧": "agua", "👣": "pasos", "🚶": "pasos", "😴": "sueno", "🌙": "sueno", "❤": "cardio",
+  "💓": "cardio", "🔥": "kcal", "📈": "peso", "📊": "macros", "🧘": "estres", "🩺": "digestion", "📏": "peso", "📸": "retro", "🛟": "habito", "🏆": "foco", "🧠": "estres" };
+const EMO_RX = /(class="(?:card-t|card-tt)[^"]*"[^>]*>)\s*((?:\p{Extended_Pictographic}|\uFE0F|\u200D)+)\s*/gu;
+export const decorateCoach = (html) => html.replace(EMO_RX, (m, open, emo) => `${open}${duo(EMO_ICON[emo.replace(/[\uFE0F\u200D]/g, "")] || "foco", "sm")} `);
 export async function coachView() {
   window.IMA_VIEW_KEY = "";
   await repairVicente();

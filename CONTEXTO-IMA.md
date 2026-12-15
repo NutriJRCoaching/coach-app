@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.118.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.119.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1449,3 +1449,10 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Después de v1.118.0, el panel de Joaquín (abierto desde antes) guardó la biblioteca vieja encima (158 ítems) y, como renombrar en la biblioteca corrige las rutinas por `libId` (`libRename`), Felipe (Anterior A) y Gabriel (Fullbody SOS, TS A, TS B) volvieron a "ChestPress". Corregido: esas 4 vuelven a "Press de Pecho Sentado en Máquina con Peso Integrado".
 - Limpieza rehecha sobre la biblioteca ACTUAL del servidor (conserva lo que Joaquín agregó entretanto): nombres viejos renombrados a los definitivos o borrados si nadie los usa; "Elevaciones Laterales Polea" de Cristóbal (archivado) también pasó a Elevación Lateral Unilateral en Polea. Biblioteca: 150 ejercicios. Respaldo de la biblioteca antes de rehacer: localStorage `ima-bk-lib-1512b` (navegador integrado).
 - **Ojo**: el panel guarda la lista ENTERA de la biblioteca (`libSave`), así que un panel abierto desde antes de un cambio de datos hecho desde otro lado puede pisarlo. Tras escribir datos desde el navegador integrado, pedirle a Joaquín que recargue el panel antes de tocar la Biblioteca.
+
+## v1.119.0 (15-dic) — Todo el panel del coach con Carbón v2 (no solo menú, Hoy y encabezado)
+- Joaquín: "estábamos mejorando el diseño y se ve casi igual; la idea era que TODO el panel fuera más aesthetic" (referencia: lienzo "IMA · 3 propuestas visuales", página "Carbón v2", artboards Coach · Hoy / Ficha / Clientes). v1.117.0 solo había cambiado menú, Hoy y encabezado; las pestañas de adentro seguían con el estilo antiguo. Se acordó que el diseño del panel sigue en ESTA conversación (no en la otra) para no pisarse.
+- CSS: bloque "v1.119.0 · Panel del coach completo con Carbón v2" al final de app.css, todo bajo `.coach` y con variables (sirve al tema claro): tarjetas planas radio 18 y borde fino; títulos de tarjeta en mayúscula chica gris; secciones numeradas (`.tsec`, `.cisec`) sin barra de color a la izquierda (la sección del check-in lleva un punto de su color); cifras de los recuadros (`.sstat`) en blanco con un punto de color junto a la etiqueta (en vez de colorear el número); `.big2` (etapa) en blanco; avatar gris; etapa del encabezado en gris; botones planos (radio 12; primario rojo; ghost con borde fino); "Marcar respondido" neutro hasta marcarlo (verde); campos radio 12 con fondo `--surf2`; insignias redondas 11 px; tablas con cabecera chica gris y filas con línea fina; notas planas; pestañas con subrayado rojo; plan de alimentación: etapas como pestañas planas con un punto de su color y título del plan en blanco (sin bordes gruesos de color); tabla de Clientes compacta.
+- `decorateCoach(html)` (coach.js, se aplica en app.js antes de pintar): los títulos de tarjeta que empiezan con emoji (⚖️ 🎯 💬 🎥 🏋️ 📝 …) muestran el ícono de color `duo(…, "sm")` en su lugar (`EMO_ICON`).
+- Arreglo: `.coach .cpanel { min-width: 0 }` — el Timeline empujaba la página más allá del ancho de la pantalla (los botones del encabezado quedaban cortados).
+- Revisado con capturas en demo (oscuro y claro): Resumen, Datos, Timeline, Etapas, Entrenamiento, Alimentación, Plan, Progreso, Check-in, Biblioteca, Clientes, Hoy.
