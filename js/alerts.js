@@ -65,13 +65,15 @@ function planChecks(c, x, plans, add) {
     if (Object.values(P.pauta || {}).some((v) => +v)) { const o = offTxt(pautaMac(P.pauta, pautaExtras(P.menus)), T); if (o.length) add("y", `${tag}: la pauta no calza con las metas (${o.join(" · ")})`, "plan"); }
     else add("y", `${tag}: falta la pauta por porciones`, "plan");
     // 2) Cada opción vs su pauta (porciones) y vs las metas (macros)
+    const difOpts = []; // v1.116.1: las opciones con porciones distintas van en UN solo aviso (antes uno por opción: al descartar uno aparecía el siguiente)
     for (const mn of P.menus || []) {
       const { t, por } = optTot(mn), pz = mn.leg && Object.values(P.pautaLeg || {}).some((v) => +v) ? P.pautaLeg : P.pauta || {};
       const dif = Object.keys({ ...pz, ...por }).filter((g) => GROUPS[g]?.[4] && Math.abs((por[g] || 0) - (+pz[g] || 0)) >= 0.5);
       const o = offTxt(t, T);
       if (o.length) add("y", `${tag} · ${mn.name || "opción"}: ${o.join(" · ")} vs las metas`, "plan");
-      else if (dif.length) add("i", `${tag} · ${mn.name || "opción"}: porciones distintas a la pauta en ${dif.slice(0, 3).join(", ").toLowerCase()}${dif.length > 3 ? "…" : ""}`, "plan");
+      else if (dif.length) difOpts.push(mn.name || "opción");
     }
+    if (difOpts.length) add("i", `${tag}: ${difOpts.length === 1 ? `la opción ${difOpts[0]} tiene` : `${difOpts.length} opciones tienen`} porciones distintas a la pauta${difOpts.length > 1 ? ` (${difOpts.slice(0, 4).join(", ")}${difOpts.length > 4 ? "…" : ""})` : ""}`, "plan");
     if ((P.menus || []).length && !(P.menus || []).some((m) => m.leg)) add("i", `${tag}: falta el día con legumbres`, "plan");
     // 3) Metas vs requerimiento de la etapa (mantención × (1 + %))
     const maint = +P.calc?.maint || +c.kcalMaint || null;

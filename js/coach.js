@@ -76,7 +76,7 @@ function liveRender() {
   clearTimeout(LR);
   LR = setTimeout(() => {
     if (S.role !== "coach" || S.viewAs === "client" || S.preview || !String(location.hash).startsWith("#coach") || document.hidden) return;
-    if (document.querySelector(".sheet-bg") || document.activeElement?.matches?.("input,textarea,select") || document.body.classList.contains("rec-on")) return liveRender(); // espera a que termines
+    if (document.querySelector(".sheet-bg") || document.activeElement?.matches?.("input,textarea,select") || document.body.classList.contains("rec-on") || window.imaMoving?.()) return liveRender(); // espera a que termines (v1.116.1: también si te estás deslizando)
     refresh();
   }, 1500);
 }
@@ -105,6 +105,8 @@ async function setDismissed(cid, fn) {
   resetAlerts(cid); refresh();
 }
 act("pendX", async (el) => { const { cid, t } = el.dataset; await setDismissed(cid, (L) => [...L.filter((d) => d.t !== t), { t, at: ymd() }]); toast("Pendiente descartado"); });
+act("pendXinfo", async (el) => { const cid = el.dataset.cid, T = (S.coachAlerts?.ALL?.[cid]?.A || []).filter((a) => a.c === "i").map((a) => a.t); if (!T.length) return;
+  await setDismissed(cid, (L) => [...L.filter((d) => !T.includes(d.t)), ...T.map((t) => ({ t, at: ymd() }))]); toast(`${T.length} avisos grises descartados`); });
 act("pendBack", async (el) => { const { cid, t } = el.dataset; closeSheet(); await setDismissed(cid, (L) => L.filter((d) => d.t !== t)); toast("Pendiente restaurado"); });
 act("pendHidden", (el) => {
   const cid = el.dataset.cid, H = S.coachAlerts?.ALL?.[cid]?.A?.hidden || [];
@@ -353,7 +355,8 @@ async function clientPanel(cid, tab, AA) {
   ${AA?.x?.access?.ok ? `<p class="small lastopen ${lastOpenCls(AA.x.presence?.at)}">📱 ${AA.x.presence?.at ? `Abrió la app por última vez: <b>${lastOpenTxt(AA.x.presence.at)}</b> <span class="muted">· ${esc(AA.x.presence.ua || "")} · v${esc(AA.x.presence.ver || "?")}</span>` : "Aún no hay registro de cuándo abrió la app (se registra desde la v1.43)"}</p>` : ""}
   ${c.archived ? `<div class="note warnbox row between"><span><b>Cliente archivado.</b> No aparece en tus listas ni tiene acceso a la app; sus datos están intactos.</span><button class="btn small" data-a="unarchive">Reactivar</button></div>` : ""}
   ${(() => { const nh = (AA?.A?.hidden || []).length, hb = nh ? `<button class="pdhb" data-a="pendHidden" data-cid="${cid}">${nh} descartado${nh > 1 ? "s" : ""}</button>` : "";
-    return A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}${hb}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span>${hb}</div>`; })()}
+    const hall = info.length > 1 ? `<button class="pdhb" data-a="pendXinfo" data-cid="${cid}" title="Descarta de una vez todos los avisos en gris (informativos)">✕ todos los grises</button>` : "";
+    return A.length || info.length ? `<div class="alertbar">${A.map((a) => chip(a, cid)).join("")}${info.map((a) => chip(a, cid)).join("")}${hall}${hb}</div>` : `<div class="alertbar"><span class="badge g">Todo al día ✓</span>${hb}</div>`; })()}
   ${(AA?.A?.cli || []).length ? `<div class="alertbar clibar"><span class="clil">Le toca a ${esc((c.name || "").split(" ")[0])}:</span>${AA.A.cli.map((a) => `<a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`).join("")}</div>` : ""}
   <div class="row between">
   ${weekNav ? `<div class="row gap wknav"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><span class="wkrel ${w.n === now.n ? "cur" : w.n === now.n - 1 ? "prev" : "old"}">${w.n === now.n ? "Semana actual" : w.n === now.n - 1 ? "Semana anterior" : `Hace ${now.n - w.n} semanas`}</span><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first, true)} – ${fmtDate(w.last, true)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button>${w.n !== now.n ? `<button class="btn tiny ghost" data-a="cwShift" data-n="${now.n - w.n}">Ir a la actual</button>` : now.n > 1 ? `<button class="btn tiny ghost" data-a="cwShift" data-n="-1">Ver la anterior</button>` : ""}</div>` : "<span></span>"}</div>

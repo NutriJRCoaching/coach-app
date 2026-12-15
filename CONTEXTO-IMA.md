@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.116.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.116.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1387,3 +1387,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - **Puntito partido** (`lvDuo`, CSS `.lv2`): mitad izquierda = nivel de lo tuyo, mitad derecha = nivel de lo del cliente, mismo código de colores (rojo/amarillo/verde). En la barra lateral y en la tabla de Clientes (con leyenda).
 - En la ficha, debajo de los pendientes, línea **"Le toca a {nombre}:"** con lo del cliente (sin ✕, porque no es trabajo tuyo).
 - Si aparece algo mal clasificado, se ajusta en `CLIENT_TASK` (regex sobre el texto del pendiente). Probado en demo.
+
+## v1.116.1 (14-dic) — Pantalla que se movía sola + descartar grises
+- **Scroll que saltaba** (Joaquín: "mientras me deslizo se mueve sola la pantalla, no tengo control"): `render()` (app.js) guardaba `scrollY` ANTES de cargar la vista (async) y al pintar volvía a esa posición aunque ya te hubieras movido. Ahora se toma justo antes de `paint` y solo se corrige si el redibujo la cambió. Además los redibujos automáticos (`db.onStale` → `renderWhenStill`, y `liveRender` del panel) esperan a que pase 1,5 s sin deslizar (`window.imaMoving()`, escucha scroll/wheel/touch).
+- **Descartar grises** (Joaquín: "tuve que hacer 1000 clics, decía 5 descartados y volvía a aparecer"): en demo el ✕ funciona; lo que pasaba es que los avisos de "porciones distintas a la pauta" salían UNO POR OPCIÓN del plan, con textos casi iguales: al descartar uno aparecía el siguiente. Ahora es un solo aviso por plan ("Plan de X: 3 opciones tienen porciones distintas a la pauta (…)"). Y en la ficha, si hay 2+ grises, botón **"✕ todos los grises"** (`pendXinfo`).
