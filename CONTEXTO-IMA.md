@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.119.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.119.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1462,3 +1462,6 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - B1: **Inter** en textos y **Barlow Semi Condensed** en cifras (solo en el panel; index.html carga ambas; la app del cliente sigue con Plus Jakarta); tarjetas radio 16 con borde fino; títulos en mayúscula chica gris con **ícono de línea gris** (`decorateCoach` ahora usa `OL(OLI[…])`, íconos de trazo, en vez de `duo`); **cifras con su color** según la meta (como antes); **avatar de color**; **etapa en su color**; insignias en mayúscula 10 px; badge de Hoy naranjo (#FF6A3D); "IMA" en Barlow sin subtítulo.
 - Menú lateral: **todos los clientes a la vista, agrupados por servicio** ("Coaching 1 a 1", "Solo entrenamiento", "Solo nutrición") con su punto de estado (antes: "Con pendientes" arriba y "Al día" plegado). Abajo, Biblioteca / Mi registro / Nuevo cliente como filas simples y "Tema claro · Cerrar sesión" en texto.
 - Se mantienen: `.coach .cpanel { min-width: 0 }` (Timeline no se sale de la pantalla), "Marcar respondido" neutro hasta marcarlo.
+
+## v1.119.2 (15-dic) — B1 también en el Check-in ("la semana en números") y tablas
+- Joaquín: la tabla de la semana en números seguía con el estilo antiguo (columnas azules/moradas). Bloque CSS "v1.119.2": `.tl` sin fondos azules; promedio / objetivo / vs sem. ant. con fondo gris suave (`--surf2`) y línea; objetivo en blanco (antes azul); cifras en Barlow; filas de sección (ENTRENAMIENTO, PESO…) como títulos chicos sin fondo; días que cumplen o no la meta (`okc`/`lowc`/`hic`) con tinte suave y la cifra en su color (verde/amarillo/rojo, como las cifras de B1); número de cada sección del check-in en gris. Mismos tintes suaves en `.xl` y `.side-mac`.

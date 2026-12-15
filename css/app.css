@@ -1606,3 +1606,36 @@ tr.dayrow { scroll-margin-top: 90px; }
 .coach .side .side-more .btn:hover { background: var(--surf2); }
 .coach .side .side-more .btn.ghost[data-a="theme"], .coach .side .side-more .btn.ghost[data-a="logout"] { width: auto; color: var(--muted); font-size: 12.5px; font-weight: 500; padding: 6px 10px; }
 .coach .side .side-more .btn.ghost[data-a="importOpen"], .coach .side .side-more .btn.ghost[data-a="bkOpen"] { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+
+/* ================= v1.119.2 · B1 también en Check-in, tablas y secciones (Joaquín: "esta parte tiene todavía el estilo antiguo") =================
+   La semana en números (.tl) y demás tablas: sin fondos azules/morados; promedio, objetivo y "vs sem. ant." se distinguen con un
+   fondo gris suave y una línea, como las tarjetas de B1. Los días que cumplen o no la meta siguen con su color, pero en tono suave
+   y con la cifra coloreada (como las cifras de B1). Cifras en Barlow Semi Condensed. */
+.coach .cist { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+.coach .cist span { background: var(--surf2) !important; color: var(--txt) !important; font-family: var(--num); font-weight: 700; }
+.coach .tl { border-collapse: separate; border-spacing: 0; }
+.coach .tl th { background: transparent !important; color: var(--dim) !important; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.coach .tl th.sumc, .coach .tl th.goalc, .coach .tl th.vsc { color: var(--muted) !important; background: var(--surf2) !important; border-left: 1px solid var(--line) !important; }
+.coach .tl td { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.coach .tl td.sumc, .coach .tl td.goalc, .coach .tl td.vsc { border-left: 1px solid var(--line) !important; }
+.coach .tl td.sumc:not([class*="okc"]):not([class*="lowc"]):not([class*="hic"]), .coach .tl td.goalc, .coach .tl td.vsc { background: color-mix(in srgb, var(--surf2) 70%, transparent) !important; }
+.coach .tl td.sumc { font-family: var(--num); font-size: 16px; font-weight: 700; }
+.coach .tl td.goalc { color: var(--txt) !important; font-family: var(--num); font-size: 15px; font-weight: 600; }
+.coach .tl tr.secrow td { background: transparent !important; color: var(--dim); font-size: 10.5px; letter-spacing: .1em; padding: 14px 8px 6px; border-top: 0; }
+.coach .tl tr.secrow + tr td { border-top: 1px solid var(--line); }
+/* Días según la meta: tinte suave + cifra con su color */
+.coach .okc { background: color-mix(in srgb, var(--g) 10%, transparent) !important; color: var(--g); }
+.coach .lowc { background: color-mix(in srgb, var(--y) 10%, transparent) !important; color: var(--y); }
+.coach .hic { background: color-mix(in srgb, var(--r) 10%, transparent) !important; color: var(--r); }
+.coach .tl td.okc, .coach .tl td.lowc, .coach .tl td.hic { font-weight: 700; }
+[data-theme="light"] .coach .okc { color: #15803d; } [data-theme="light"] .coach .lowc { color: #a16207; } [data-theme="light"] .coach .hic { color: #b91c1c; }
+.coach .tl td.hasout { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--y) 70%, transparent); }
+/* Encabezado del check-in y otras cajas de cabecera */
+.coach .cihead h3 { font-size: 17px; font-weight: 800; }
+/* Tablas en general (Alimentación, Biblioteca, Progreso…) */
+.coach .tbl { border-collapse: separate; border-spacing: 0; }
+.coach .tbl td { font-variant-numeric: tabular-nums; }
+.coach .tbl tr.secrow td, .coach .xl tr.secrow td { background: transparent; color: var(--dim); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 800; }
+.coach .xl td.okc, .coach .side-mac div.okc { background: color-mix(in srgb, var(--g) 10%, transparent); }
+.coach .xl td.lowc, .coach .side-mac div.lowc { background: color-mix(in srgb, var(--y) 10%, transparent); }
+.coach .xl td.hic, .coach .side-mac div.hic { background: color-mix(in srgb, var(--r) 10%, transparent); }
