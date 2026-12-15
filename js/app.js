@@ -235,6 +235,7 @@ let rendering = false, pending = false;
 // v1.54: re-dibujo por diferencias (morphdom) en vez de reemplazar todo el HTML: solo cambia lo que cambió.
 // Se mantienen el scroll, el campo donde estás escribiendo, los audios/videos que suenan y las imágenes ya cargadas.
 let painted = false;
+let PAINT_SAME = false; // ¿se está redibujando la MISMA pantalla (mismo cliente y pestaña)?
 function paint(html) {
   if (!painted || root.classList.contains("login") || !root.firstElementChild) { root.innerHTML = html; painted = true; return; }
   const next = document.createElement(root.tagName); next.innerHTML = html;
@@ -245,17 +246,20 @@ function paint(html) {
       // v1.105.3: un desplegable (<details>) queda como lo dejaste: abierto o cerrado. Desde v1.105 el panel se redibuja solo (pendientes
       // en vivo) y eso cerraba "Preparación" y otros desplegables a los segundos de abrirlos.
       if (from.tagName === "DETAILS" && from.open !== to.hasAttribute("open")) { if (from.open) to.setAttribute("open", ""); else to.removeAttribute("open"); }
-      if (from.isEqualNode(to)) return false;
+      // v1.116.3: "igual" compara el HTML, no lo escrito en los campos. Al cambiar de cliente/pantalla los campos SIEMPRE se reemplazan.
+      if (from.isEqualNode(to) && (PAINT_SAME || !(/^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) || from.querySelector?.("input,textarea,select")))) return false;
       // v1.107.0 (Joaquín: "se me borró lo que había anotado"): en el panel, un campo que editaste y aún no se guarda no se pisa al
       // redibujar (pendientes en vivo), mientras lo guardado en el servidor no haya cambiado. Antes solo se protegía el campo con el cursor.
-      if (root.classList.contains("coach") && /^(INPUT|TEXTAREA)$/.test(from.tagName) && !/^(checkbox|radio|file|range|button|submit|hidden)$/.test(from.type) && from.value !== from.defaultValue) {
+      // v1.116.3 (15-dic, fichas mezcladas): SOLO en la misma pantalla del mismo cliente. Antes también al pasar a OTRO cliente: el
+      // pendiente o pago que escribiste en René quedaba en el formulario de Gabriel/Vicente y se guardaba en su ficha al cambiar algo.
+      if (PAINT_SAME && root.classList.contains("coach") && /^(INPUT|TEXTAREA)$/.test(from.tagName) && !/^(checkbox|radio|file|range|button|submit|hidden)$/.test(from.type) && from.value !== from.defaultValue) {
         const sameField = from.id ? from.id === to.id : ["rid", "k", "j", "f", "aChange", "aInput"].every((k) => from.dataset[k] === to.dataset[k]);
         const toDefault = to.tagName === "TEXTAREA" ? to.textContent : to.getAttribute("value") || "";
         if (sameField && toDefault === from.defaultValue) return false;
       }
       if ((from.tagName === "AUDIO" || from.tagName === "VIDEO") && !from.paused && from.getAttribute("src") === to.getAttribute("src")) return false;
       // El campo donde se escribe no se toca… salvo que ahora sea otro campo (otra rutina u otro dato): ahí se actualiza (v1.68)
-      if (from === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) && from.type !== "checkbox" && from.type !== "radio") {
+      if (PAINT_SAME && from === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName) && from.type !== "checkbox" && from.type !== "radio") {
         const same = ["rid", "k", "j", "f", "aChange", "aInput"].every((k) => from.dataset[k] === to.dataset[k]);
         if (same) return false;
         from.blur();
@@ -275,11 +279,11 @@ async function render() {
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      const html = await coachView(); scrollY = window.scrollY; // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
+      const html = await coachView(); scrollY = window.scrollY; PAINT_SAME = sameRoute && root.dataset.route === location.hash; // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
       paint(`<div id="net" class="net" hidden></div>${html}`);
     } else {
       root.className = "client";
-      const main = await clientView(); scrollY = window.scrollY;
+      const main = await clientView(); scrollY = window.scrollY; PAINT_SAME = sameRoute && root.dataset.route === location.hash;
       paint(`<div id="net" class="net" hidden></div>${S.preview ? `<div class="pvbar"><span>Viendo como <b>${esc(S.preview.name)}</b> · lo que toques se guarda en su cuenta</span><span class="row gap"><button class="btn tiny" data-a="recFree" title="Graba la pantalla mostrándole la app (con tu cara) y mándaselo">🎥 Grabar</button><button class="btn tiny" data-a="asCoach">Volver al panel</button></span></div>` : ""}<main class="cmain">${main}<p class="ver">${esc(CONFIG.appName)} · v${CONFIG.appVersion}</p></main>${clientTabs()}`);
     }
     if (!sameRoute) root.querySelector(".cmain, .cpanel")?.classList.add("enter");
