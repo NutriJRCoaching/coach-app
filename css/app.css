@@ -1517,3 +1517,34 @@ tr.dayrow { scroll-margin-top: 90px; }
 .lv2 { display: inline-flex; width: 12px; height: 12px; border-radius: 50%; overflow: hidden; margin-right: 7px; flex: none; vertical-align: middle; gap: 1px; background: var(--bg); }
 .lv2 i { flex: 1; background: var(--g); } .lv2 i.y { background: var(--y); } .lv2 i.r { background: var(--r); }
 .clibar { opacity: .85; } .clibar .clil { font-size: 11px; color: var(--muted); font-weight: 700; margin-right: 6px; align-self: center; }
+
+/* ================= v1.117.0 · Panel del coach con la vista Carbón ================= */
+.side { padding: 16px 12px; gap: 1px; }
+.side .brand { margin-bottom: 12px; } .side .brand .logo-sm { width: 34px; height: 34px; border-radius: 9px; }
+.side .brand .bt { display: flex; flex-direction: column; line-height: 1.05; } .side .brand .bt b { font-size: 18px; letter-spacing: .06em; } .side .brand .bt small { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.side a.nav { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 11px; font-size: 14px; color: var(--txt); }
+.side a.nav .ic, .side a.nav svg { width: 18px; height: 18px; color: var(--muted); flex: none; } .side a.nav span { flex: 1; }
+.side a.nav.on { background: var(--surf2); box-shadow: none; } .side a.nav.on .ic, .side a.nav.on svg { color: var(--acc-t); }
+.side .sbdg { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: var(--acc); color: #fff; }
+.side .sc { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-left: auto; }
+.side a.sub { padding: 7px 10px; border-radius: 9px; font-size: 13px; color: var(--txt); gap: 2px; } .side a.sub .sn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side a.sub.on { background: var(--surf2); box-shadow: none; font-weight: 800; }
+.side-g { padding: 14px 10px 4px; } .side-g2 { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 700; padding: 8px 10px 2px; }
+.side-ok > summary { color: var(--muted); }
+/* Hoy en dos columnas: pendientes por cliente a la izquierda, ayer en resumen a la derecha */
+.hoycols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 12px; }
+.hoycols .hoygrid { grid-template-columns: 1fr; margin: 6px 0 0; } .hoyh { padding-left: 2px; }
+.hoyc { padding: 14px 16px 10px; } .hoyc .hoyn span { display: flex; flex-direction: column; line-height: 1.2; } .hoyc .hoyn small { font-size: 12px; font-weight: 500; }
+.hoyi { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0; padding: 11px 2px; }
+.hoyrow:first-of-type .hoyi { margin-top: 6px; } .hoyi:hover { border-color: var(--line); background: var(--surf2); }
+.hoycols .ayer { margin-top: 6px; }
+@media (max-width: 1100px) { .hoycols { grid-template-columns: 1fr; } }
+/* Ficha del cliente */
+.chead h1 { font-size: 22px; } .chead h1 small { font-weight: 500; }
+.ctabs a.on { border-bottom-color: var(--acc); color: var(--txt); }
+/* Clientes */
+.ov-sum .kpi { background: var(--surf); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; } .ov-sum .kpi::before { display: none; }
+.ov-sum .kpi b { display: inline-flex; align-items: center; gap: 8px; font-size: 24px; } .ov-sum .kpi b::before { content: ""; width: 10px; height: 10px; border-radius: 5px; background: var(--kc); }
+.tbl.ovt { background: var(--surf); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; border-collapse: separate; border-spacing: 0; }
+.tbl.ovt th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); background: transparent; }
+.tbl.ovt tr:hover td { background: var(--surf2); }
