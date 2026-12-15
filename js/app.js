@@ -270,20 +270,23 @@ async function render() {
   rendering = true;
   try {
     S.route = (location.hash.slice(1) || "").split("/");
-    const scrollY = window.scrollY, sameRoute = root.dataset.route === location.hash;
+    const sameRoute = root.dataset.route === location.hash; let scrollY = 0;
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      paint(`<div id="net" class="net" hidden></div>${await coachView()}`);
+      const html = await coachView(); scrollY = window.scrollY; // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
+      paint(`<div id="net" class="net" hidden></div>${html}`);
     } else {
       root.className = "client";
-      const main = await clientView();
+      const main = await clientView(); scrollY = window.scrollY;
       paint(`<div id="net" class="net" hidden></div>${S.preview ? `<div class="pvbar"><span>Viendo como <b>${esc(S.preview.name)}</b> · lo que toques se guarda en su cuenta</span><span class="row gap"><button class="btn tiny" data-a="recFree" title="Graba la pantalla mostrándole la app (con tu cara) y mándaselo">🎥 Grabar</button><button class="btn tiny" data-a="asCoach">Volver al panel</button></span></div>` : ""}<main class="cmain">${main}<p class="ver">${esc(CONFIG.appName)} · v${CONFIG.appVersion}</p></main>${clientTabs()}`);
     }
     if (!sameRoute) root.querySelector(".cmain, .cpanel")?.classList.add("enter");
     root.dataset.route = location.hash;
     netBadge();
-    if (sameRoute) window.scrollTo(0, scrollY); else window.scrollTo(0, 0);
+    // v1.116.1 (Joaquín: "la pantalla se mueve sola mientras me deslizo"): antes se guardaba la posición al EMPEZAR a cargar y se volvía
+    // a ella al terminar, aunque ya te hubieras movido. Ahora solo se corrige si el redibujo la cambió.
+    if (sameRoute) { if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY); } else window.scrollTo(0, 0);
     document.dispatchEvent(new Event("rendered"));
   } catch (e) { console.error(e); root.innerHTML = `<div class="pad"><p class="err">Ocurrió un error: ${esc(e.message)}</p><button class="btn" data-a="logout">Salir</button></div>`; }
   rendering = false;
@@ -293,8 +296,13 @@ setRefresher(render);
 // v1.105: si el servidor trajo algo nuevo de un cliente, el panel recalcula al tiro los pendientes de ESE cliente (antes quedaban viejos hasta recargar)
 db.onStale = (keys = []) => {
   if (S.role === "coach") { const ids = new Set(keys.map((k) => (k.match(/^[dc]:clients\/([^/]+)\//) || [])[1]).filter(Boolean)); for (const id of ids) window.dispatchEvent(new CustomEvent("ima-alerts", { detail: id })); }
-  if (!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select") && !document.body.classList.contains("rec-on")) render();
+  if (!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select") && !document.body.classList.contains("rec-on")) renderWhenStill();
 };
+// v1.116.1: los redibujos que llegan solos (datos nuevos del servidor) esperan a que dejes de deslizarte
+let LAST_MOVE = 0, RWS = null;
+["scroll", "wheel", "touchmove", "touchstart"].forEach((ev) => window.addEventListener(ev, () => (LAST_MOVE = Date.now()), { passive: true }));
+window.imaMoving = () => Date.now() - LAST_MOVE < 1500;
+function renderWhenStill() { clearTimeout(RWS); if (window.imaMoving()) RWS = setTimeout(renderWhenStill, 800); else render(); }
 // v1.107.0 (Joaquín: "me movía dentro del panel y me llevaba a otro lado mientras grababa la retro"): mientras grabas no se puede salir
 // de la ficha del cliente (sí moverse entre sus pestañas). Un gesto de "atrás" del navegador o del trackpad queda anulado.
 let REC_BASE = null;
