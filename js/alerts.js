@@ -85,7 +85,7 @@ function planChecks(c, x, plans, add) {
 }
 export function alertsFor(c, x) {
   const A = [], add = (lvl, t, tab = "datos") => A.push({ c: lvl, t, tab });
-  if (c.paused) { add("i", `En pausa desde el ${fmtDate(c.paused.since)}${c.paused.note ? " · " + c.paused.note : ""}`, "resumen"); return hideDismissed(c, A); } // v1.72: asesoría en pausa
+  if (c.paused) { add("i", `En pausa desde el ${fmtDate(c.paused.since)}${c.paused.note ? " · " + c.paused.note : ""}`, "resumen"); return splitWho(hideDismissed(c, A)); } // v1.72: asesoría en pausa
   const today = ymd();
   const active = !!(x.access?.ok || c.id === S.user?.uid || c.example); // ya usa la app
   // ---------- Configuración
@@ -201,7 +201,18 @@ export function alertsFor(c, x) {
     }
   }
   const order = { r: 0, y: 1, i: 2 };
-  return hideDismissed(c, A.sort((a, b) => order[a.c] - order[b.c]));
+  return splitWho(hideDismissed(c, A.sort((a, b) => order[a.c] - order[b.c])));
+}
+// v1.116.0 (Joaquín: "sepárame lo que tengo que hacer yo de lo que tienen que hacer ellos; yo no puedo pagar ni enviar el check-in por
+// ellos"): lo que depende del CLIENTE sale de los pendientes (Hoy, campana, chips) y queda en A.cli → mitad derecha del puntito
+// y la línea "Le toca a él/ella" de la ficha. La mitad izquierda y los pendientes son solo trabajo del coach.
+const CLIENT_TASK = [/^Aún no completa la bienvenida/, /^Aún no entra a la app/, /^Aún no arma sus rutinas/, /^Aún no calcula sus macros/,
+  /^Pago vencido/, /^Hoy le toca pagar/, /^Le toca pagar/, /^Pago del .* pospuesto/, /^No ha enviado el check-in/, /^Hoy le toca el check-in/,
+  /entrenamientos? atrasados? esta semana/, /^Le falta?n? \d+ entrenamiento/, /^Registró comida/, /^Se pesó/, /^(Empieza a usar la app|Empieza) el/];
+export const isClientTask = (t) => CLIENT_TASK.some((r) => r.test(t));
+function splitWho(A) {
+  const mine = A.filter((a) => !isClientTask(a.t)), cli = A.filter((a) => isClientTask(a.t));
+  mine.cli = cli; mine.hidden = (A.hidden || []).filter((a) => !isClientTask(a.t)); return mine;
 }
 // v1.110.0 (Joaquín: "dame la opción de descartar pendientes"): los descartados (c.dismissed = [{t, at}]) no se muestran,
 // pero quedan en A.hidden para poder restaurarlos. Si el texto del pendiente cambia (ej. otra semana), vuelve a salir.
