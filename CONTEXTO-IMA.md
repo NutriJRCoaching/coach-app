@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.115.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.116.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1381,3 +1381,9 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - Si no hay check-in de la semana anterior (ej. primera semana de Martín), compara con su **formulario de ingreso**: `c.freqIntake` ({clave f_…: "0".."6" | "Todos los días"}), que Joaquín carga una vez con "＋ Cargar formulario de ingreso" (hoja con cada alimento de la encuesta y un selector); después el botón dice "⇄ vs formulario de ingreso" y el cambio "al ingresar N×". Editable con "✎ Ingreso".
 - La pantalla de check-in ahora carga siempre todos los check-ins del cliente (`CW.cis`), no solo para los de solo nutrición.
 - Ojo: la clase CSS es `.freq.fcmp` (`.cmp` ya existía para el comparador de fotos y rompía el diseño). Probado en demo con ambos casos.
+
+## v1.116.0 (14-dic) — Pendientes: lo que hace el coach vs lo que le toca al cliente (pedido de Joaquín)
+- "Yo no puedo pagar ni enviar el check-in por ellos: eso no es un pendiente mío". `alertsFor` ahora separa con `splitWho`: lo del cliente (`CLIENT_TASK` en alerts.js: bienvenida/entrar a la app, armar rutinas o calcular macros él mismo, pagos, check-in no enviado / hoy le toca, entrenamientos atrasados o que faltan, registro de comida, pesajes, "empieza el…") queda en `A.cli`. `A` (lo que usan Hoy, la campana, los chips, los conteos y los descartables) queda solo con trabajo del coach.
+- **Puntito partido** (`lvDuo`, CSS `.lv2`): mitad izquierda = nivel de lo tuyo, mitad derecha = nivel de lo del cliente, mismo código de colores (rojo/amarillo/verde). En la barra lateral y en la tabla de Clientes (con leyenda).
+- En la ficha, debajo de los pendientes, línea **"Le toca a {nombre}:"** con lo del cliente (sin ✕, porque no es trabajo tuyo).
+- Si aparece algo mal clasificado, se ajusta en `CLIENT_TASK` (regex sobre el texto del pendiente). Probado en demo.
