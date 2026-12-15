@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.117.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.117.3**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1418,3 +1418,6 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 ## v1.117.2 (15-dic) — Accesos de René/Vicente se revisan siempre
 - Joaquín corrigió a mano el nombre de Vicente (y borró los 3 pendientes, que eran de **Martín Contreras** y se habían copiado a Gabriel, René y Vicente). Como `repairVicente` solo corría si la ficha decía "René Canales", los accesos podían seguir cruzados. Ahora: restaura la ficha solo si aún dice "René Canales"; si el correo de Vicente sigue siendo el de René lo devuelve; y `access/r.canales2001@gmail.com` → René (mwmlolx4mtvh) y `access/vichong2006@gmail.com` → Vicente (mwmloklre7qv) se verifican siempre.
 - Pendiente: auditoría campo por campo de las fichas con un respaldo actual (pagos, metas, fechas, día de check-in, ciudad, correo) — Martín no está en el respaldo del 4-dic.
+
+## v1.117.3 (15-dic) — Limpieza de los pendientes de Martín copiados a otras fichas
+- Los 3 pendientes escritos a mano de Martín Contreras ("Pendiente tips de ejecución y reemplazos de ejercicios", "Que se pese en algún lado (no tiene pesa) y compre gramera", "Próximos exámenes: B12, vitamina D, ferritina e insulina basal") — que Joaquín ya había resuelto y borrado en Martín durante el 14-dic — se habían copiado a Gabriel, René y Vicente. `cleanMartinTodos` (una vez por sesión al abrir el panel) los quita de cualquier ficha que los tenga, sin tocar otros pendientes, y avisa en cuántas fichas lo hizo. Probado en demo.
