@@ -1639,3 +1639,37 @@ tr.dayrow { scroll-margin-top: 90px; }
 .coach .xl td.okc, .coach .side-mac div.okc { background: color-mix(in srgb, var(--g) 10%, transparent); }
 .coach .xl td.lowc, .coach .side-mac div.lowc { background: color-mix(in srgb, var(--y) 10%, transparent); }
 .coach .xl td.hic, .coach .side-mac div.hic { background: color-mix(in srgb, var(--r) 10%, transparent); }
+
+/* ================= v1.119.3 · Clientes como la propuesta "Final 1 · Clientes" ================= */
+.coach .ovhead { align-items: center; margin-bottom: 14px; } .coach .ovhead h1 { font-size: 26px; font-weight: 800; margin: 0; }
+.coach .ovsearch { display: flex; align-items: center; gap: 8px; width: 240px; padding: 9px 12px; border-radius: 12px; background: var(--surf); border: 1px solid var(--line); color: var(--muted); margin: 0; }
+.coach .ovsearch svg { width: 16px; height: 16px; flex: none; }
+.coach .ovsearch input { border: 0 !important; background: transparent !important; padding: 0 !important; color: var(--txt); font: inherit; outline: none; width: 100%; box-shadow: none !important; }
+.coach .ov-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.coach .ov-sum .kpi { display: flex !important; align-items: center; gap: 12px; background: var(--surf); border: 1px solid var(--line); border-radius: 18px; padding: 13px 16px; min-height: 0; }
+.coach .ov-sum .kpi::before { display: none !important; }
+.coach .ov-sum .kpi .kd { width: 10px; height: 10px; border-radius: 5px; background: var(--kc); flex: none; }
+.coach .ov-sum .kpi b { display: block; font-family: var(--num); font-size: 24px; line-height: 1.1; color: var(--txt) !important; margin: 0; } .coach .ov-sum .kpi b::before { display: none !important; }
+.coach .ov-sum .kpi span { display: block; font-size: 12.5px; color: var(--muted); margin: 0; }
+.coach .side-ok summary { list-style: none; cursor: pointer; } .coach .side-ok summary::-webkit-details-marker { display: none; }
+.coach .side-okt { font-size: 12px; color: var(--muted); padding: 6px 12px 8px 22px; } .coach .side-okt:hover { color: var(--txt); }
+.coach .ovcard { padding: 14px 18px 4px; border-radius: 18px; }
+.coach .ovgrid { display: grid; grid-template-columns: 36px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px 70px 70px 70px 130px; gap: 12px; align-items: center; }
+.coach .ovth { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); padding-bottom: 8px; }
+.coach .ovgrid .c { text-align: center; } .coach .ovgrid .rt { text-align: right; justify-self: end; }
+.coach .ovrow { position: relative; padding: 11px 0; border-top: 1px solid var(--line); border-radius: 0; }
+.coach .ovrow:hover { background: color-mix(in srgb, var(--surf2) 45%, transparent); }
+.coach .ovlink { position: absolute; inset: 0; z-index: 0; }
+.coach .ovrow .av { width: 36px; height: 36px; font-size: 12px; background: var(--surf2) !important; color: var(--txt) !important; }
+.coach .ovname b { display: block; font-weight: 700; font-size: 14px; } .coach .ovname small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coach .ovsem { font-size: 13px; } .coach .ovci { font-size: 13px; color: var(--muted); } .coach .ovci small { display: block; font-size: 11px; color: var(--dim); }
+.coach .ovci.hoy { color: #FF6E74; font-weight: 800; }
+.coach .ovn { font-family: var(--num); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.coach .ovstc { position: relative; z-index: 1; } .coach .ovst summary { list-style: none; cursor: pointer; } .coach .ovst summary::-webkit-details-marker { display: none; }
+.coach .ovst[open] .pdlist { position: absolute; right: 0; top: 28px; z-index: 5; width: 340px; text-align: left; background: var(--surf); border: 1px solid var(--line); border-radius: 14px; padding: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.coach .ovgrid .badge { text-transform: none; letter-spacing: 0; font-size: 11px; padding: 2px 8px; }
+@media (max-width: 900px) { .coach .ovgrid { grid-template-columns: 36px minmax(0, 1fr) auto; } .coach .ovgrid > .ovsem, .coach .ovgrid > .ovci, .coach .ovgrid > .c, .coach .ovth > :nth-child(n+3):not(.rt) { display: none; }
+  .coach .ov-sum { grid-template-columns: repeat(2, 1fr); } .coach .ovhead { flex-wrap: wrap; gap: 10px; } .coach .ovhead > .row { width: 100%; } .coach .ovsearch { flex: 1; width: auto; } .coach .ovhead [data-a="exampleClient"] { display: none; } .coach .ovname small { white-space: normal; } }
+.coach .ov-sum .kpi { flex-direction: row !important; justify-content: flex-start !important; text-align: left !important; }
+.coach .ov-sum .kpi > div { display: block; text-align: left; }
+.coach .side-more .btn { font-size: 13.5px; font-weight: 600; }
