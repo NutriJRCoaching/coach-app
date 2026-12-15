@@ -141,10 +141,29 @@ const raw0get = (p) => db.get(p);
 // Cliente por el error de los formularios. Se quitan de TODAS las fichas (una sola vez; no toca ningún otro pendiente).
 const MARTIN_TODOS = [];
 let MT_DONE = false;
+// v1.117.4: comparación con el respaldo del 13-dic (Joaquín) → campos que se copiaron de otra ficha el 14/15-dic. Cada uno se
+// devuelve a lo del 13-dic SOLO si todavía tiene el valor copiado (si ya lo corregiste a mano, no se toca).
+const M_GOAL = \"\";
+const R_NOTES = \"\";
+const M_DATE0 = \"\";
+const MIX_FIX = [
+  ["id-cliente", (c) => (c.goal === M_GOAL ? { goal: "" } : {})], // Cliente
+  ["id-cliente", (c) => ({ ...(c.goal === M_GOAL ? { goal: "" } : {}), ...((c.dates || []).some((d) => d.label === M_DATE0) ? { dates: [] } : {}) })], // Cliente
+  ["id-cliente", (c) => ({ ...(c.goal === M_GOAL ? { goal: "" } : {}), ...((c.notes || "").trim() === R_NOTES ? { notes: "" } : {}), ...((c.dates || []).some((d) => d.label === M_DATE0) ? { dates: [] } : {}), ...(c.payDate === "" ? {} : {}) })], // Cliente
+];
+let MIX_DONE = false;
+async function fixMixedFields(clients) {
+  if (MIX_DONE) return; MIX_DONE = true; let n = 0;
+  try {
+    for (const [id, fn] of MIX_FIX) { const c = clients.find((x) => x.id === id); if (!c) continue; const d = fn(c);
+      if (Object.keys(d).length) { await db.set("clients/" + id, d); Object.assign(c, d); n++; } }
+    if (n) { resetAlerts(); setTimeout(() => toast(`Se corrigieron los datos cruzados en ${n} ficha${n > 1 ? "s" : ""} (objetivo, notas, fechas de interés y pago de Cliente) ✓`, 6500), 2500); }
+  } catch (e) { console.error("fixMixedFields", e); MIX_DONE = false; }
+}
 async function cleanClienteTodos(clients) {
   if (MT_DONE) return; MT_DONE = true; let n = 0;
   try {
-    for (const c of clients) { const T = c.todo || []; const keep = T.filter((t) => !MARTIN_TODOS.includes(String(t).replace(/^!\s*/, "").trim()));
+    for (const c of clients) { if (c.id === "id-cliente") continue; /* los de Cliente se quedan en Cliente */ const T = c.todo || []; const keep = T.filter((t) => !MARTIN_TODOS.includes(String(t).replace(/^!\s*/, "").trim()));
       if (keep.length !== T.length) { await db.set("clients/" + c.id, { todo: keep }); c.todo = keep; n++; } }
     if (n) { resetAlerts(); setTimeout(() => toast(`Se quitaron los pendientes de Cliente que se habían copiado a ${n} ficha${n > 1 ? "s" : ""} ✓`, 6000), 1200); }
   } catch (e) { console.error("cleanClienteTodos", e); MT_DONE = false; }
@@ -153,7 +172,7 @@ export async function coachView() {
   await repairCliente();
   const [, sec, cid, tab] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  await cleanClienteTodos(all0);
+  await cleanClienteTodos(all0); await fixMixedFields(all0);
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
   S.coachAlerts = { clients, ALL }; watchPresence(clients);
