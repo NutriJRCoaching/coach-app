@@ -1673,3 +1673,123 @@ tr.dayrow { scroll-margin-top: 90px; }
 .coach .ov-sum .kpi { flex-direction: row !important; justify-content: flex-start !important; text-align: left !important; }
 .coach .ov-sum .kpi > div { display: block; text-align: left; }
 .coach .side-more .btn { font-size: 13.5px; font-weight: 600; }
+
+/* ================= v1.120.0 · TODO el panel del coach con el estilo "Final 1 · Grafito" (Joaquín: "que todo tenga ese estilo") =================
+   Referencia: lienzo "IMA · 3 propuestas visuales", página Final 1 · Grafito (Coach · Hoy / Clientes / Ficha). Paleta grafito azulada,
+   tarjetas #151922 radio 18, cajas internas #1F2430, cifras BLANCAS en Barlow (los colores quedan solo para marcar pendientes y estados),
+   avatares grises, gráficos con línea blanca, calendarios con tinte suave del color de la etapa. Solo tema oscuro cambia la paleta. */
+:root:not([data-theme="light"]) #app.coach, [data-theme="dark"] #app.coach {
+  --bg: #0C0E13; --surf: #151922; --surf2: #1F2430; --line: #232938; --txt: #EEF0F5; --muted: #9CA4B4; --dim: #7F8798;
+  --acc: #DC3A42; --acc-t: #FF6E74; --acc-s: rgba(220,58,66,.15); --r: #FF7A4D; --y: #F5B544; --g: #34D399;
+}
+#app.coach { background: var(--bg); color: var(--txt); }
+:root:not([data-theme="light"]) body:has(#app.coach) { background: #0C0E13; }
+.coach .side { background: color-mix(in srgb, var(--bg) 82%, #000); }
+:root:not([data-theme="light"]) .coach .side { background: #0A0C11 !important; } [data-theme="light"] .coach .side { background: var(--surf) !important; }
+.coach .side .brand .bt small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; font-family: Inter, sans-serif; letter-spacing: 0; }
+.coach .side .brand .bt { display: flex; flex-direction: column; line-height: 1; gap: 2px; }
+.coach .side a.nav { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: none; }
+.coach .side a.nav.on { background: var(--surf2); font-weight: 800; box-shadow: none; } .coach .side a.nav.on .ic, .coach .side a.nav.on svg { color: var(--acc-t); }
+.coach .side a.nav .sbdg { margin-left: auto; background: var(--acc); color: #fff; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; font-style: normal; }
+.coach .side a.nav .sc { margin-left: auto; color: var(--muted); font-size: 12px; }
+.coach .side a.sub { color: var(--txt); font-size: 13px; padding: 7px 10px; border-radius: 9px; box-shadow: none; }
+.coach .side a.sub.on { background: var(--surf2); font-weight: 800; box-shadow: none; }
+.coach .side a.sub .sc { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.coach .side-g { color: var(--dim); font-size: 11px; letter-spacing: .08em; padding: 14px 10px 4px; }
+/* Títulos y tarjetas */
+.coach .cpanel h1, .coach main h1 { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.coach .cpanel h2 { font-size: 18px; font-weight: 800; } .coach .cpanel h3 { font-size: 15px; font-weight: 800; }
+.coach .card, .coach .tsec, .coach .cisec, .coach .card-d { background: var(--surf); border: 1px solid var(--line); border-radius: 18px; box-shadow: none; }
+.coach .card .card, .coach .card .tsec { background: var(--surf2); border-color: transparent; border-radius: 12px; }
+.coach .card-t, .coach .card-d > summary { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.coach .card-t small, .coach .card-t .muted { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--muted); }
+/* Cifras: blancas (no se califican con color) */
+.coach .sstat { background: var(--surf2); border-radius: 12px; padding: 11px 12px; border: 0; }
+.coach .sstat small { color: var(--muted); font-size: 11px; letter-spacing: .06em; }
+.coach .sstat b, .coach .sstat.g b, .coach .sstat.y b, .coach .sstat.r b, .coach .sstat.b b { color: var(--txt) !important; font-family: var(--num); font-size: 22px; }
+.coach .sstat span { color: var(--muted) !important; font-size: 12px; }
+.coach .card .big, .coach .big1, .coach .kv { font-family: var(--num); font-weight: 700; font-size: 30px; line-height: 1.1; color: var(--txt); }
+.coach .card .big small { font-family: Inter, sans-serif; font-size: 14px; color: var(--muted); font-weight: 500; }
+.coach .pace, .coach .pace.ok, .coach .pace.fast, .coach .pace.slow { color: var(--muted) !important; font-size: 12.5px; }
+.coach .wstats > div { background: var(--surf2); border-radius: 12px; padding: 10px 12px; border: 0; }
+.coach .wstats b { font-family: var(--num); font-size: 22px; color: var(--txt); }
+.coach .wleg .ln { background: var(--txt) !important; } .coach .wleg .dot { background: var(--dim) !important; }
+/* Avatares: gris, como la propuesta */
+.coach .av { background: var(--surf2) !important; color: var(--txt) !important; font-weight: 800; }
+.coach .av.lg { width: 50px; height: 50px; font-size: 15px; }
+/* Encabezado de la ficha */
+.coach .chead { align-items: center; gap: 14px; margin-bottom: 6px; }
+.coach .chead h1 { font-size: 22px; font-weight: 800; align-items: center; }
+.coach .chead h1 small, .coach .chead h1 small span[style*="color"] { color: var(--muted) !important; font-weight: 500 !important; font-size: 14px; }
+.coach .chead .btn { padding: 10px 14px; font-size: 13.5px; border-radius: 12px; }
+.coach .chead .btn.primary, .coach .chead .btn.danger { background: var(--acc); border-color: var(--acc); color: #fff; }
+/* Pestañas de la ficha */
+.coach .ctabs { border-bottom: 1px solid var(--line); gap: 0; background: transparent; padding: 0; }
+.coach .ctabs a { padding: 10px 2px; margin-right: 22px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; background: transparent !important; white-space: nowrap; }
+.coach .ctabs a.on { color: var(--txt); font-weight: 800; border-bottom-color: var(--acc); }
+/* Insignias y avisos */
+.coach .badge { font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 15%, transparent); color: var(--muted); }
+.coach .badge.r { background: color-mix(in srgb, var(--r) 15%, transparent); color: var(--r); }
+.coach .badge.y { background: color-mix(in srgb, var(--y) 15%, transparent); color: var(--y); }
+.coach .badge.g { background: color-mix(in srgb, var(--g) 15%, transparent); color: var(--g); }
+.coach .badge.b { background: color-mix(in srgb, #7AA2FF 15%, transparent); color: #9DB8FF; }
+.coach .alertbar .badge, .coach .pchip .badge { font-size: 12px; padding: 4px 10px; }
+.coach .chip { background: var(--surf2); border: 1px solid var(--line); color: var(--txt); border-radius: 99px; }
+.coach .chip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+/* Botones */
+.coach .btn { border-radius: 12px; font-weight: 700; }
+.coach .btn:not(.primary):not(.ghost):not(.danger) { background: var(--surf2); border: 1px solid transparent; color: var(--txt); }
+.coach .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+.coach .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--txt); }
+/* Campos */
+.coach input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .coach select, .coach textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; color: var(--txt); }
+.coach input:focus, .coach select:focus, .coach textarea:focus { border-color: color-mix(in srgb, var(--txt) 35%, var(--line)); outline: none; box-shadow: none; }
+.coach label { color: var(--muted); font-size: 12.5px; }
+/* Tablas */
+.coach .tbl th, .coach .xl th { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); background: transparent; border-bottom: 1px solid var(--line); }
+.coach .tbl td, .coach .xl td { border-top: 1px solid var(--line); border-bottom: 0; }
+.coach .tbl tr:hover td { background: color-mix(in srgb, var(--surf2) 40%, transparent); }
+/* Calendarios (Timeline, Etapas): tinte suave del color de la etapa */
+.coach .mcal .mc-h b { font-weight: 800; }
+.coach .mc-d { background: var(--surf2); color: var(--muted); border-radius: 9px; font-family: var(--num); font-size: 14px; font-weight: 700; }
+.coach .mc-d.st { background: color-mix(in srgb, var(--pc) 20%, var(--surf2)); color: color-mix(in srgb, var(--pc) 55%, #fff); }
+.coach .mc-d.st:hover { background: color-mix(in srgb, var(--pc) 32%, var(--surf2)); }
+.coach .mc-d.sel { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc, var(--txt)) 70%, #fff); }
+.coach .mc-d.today { outline: 2px solid var(--acc); outline-offset: 1px; }
+.coach .mc-l i { border-radius: 3px; }
+/* Celdas que cumplen o no la meta: aún más suaves */
+.coach .okc, .coach .xl td.okc { background: color-mix(in srgb, var(--g) 8%, transparent) !important; color: var(--g); }
+.coach .lowc, .coach .xl td.lowc { background: color-mix(in srgb, var(--y) 8%, transparent) !important; color: var(--y); }
+.coach .hic, .coach .xl td.hic { background: color-mix(in srgb, var(--r) 8%, transparent) !important; color: var(--r); }
+/* Hoy */
+.coach .hoyc { padding: 12px 16px 2px; border-radius: 18px; }
+.coach .hoyc.urg { border-color: var(--line); }
+.coach .hoyc .hoyn b { font-size: 15px; } .coach .hoyc .av { width: 32px; height: 32px; font-size: 11.5px; }
+.coach .hoyi { padding: 11px 0; font-size: 14px; } .coach .hoyi:hover { background: transparent; color: var(--acc-t); }
+.coach .hoyi .dot { width: 8px; height: 8px; background: var(--y); box-shadow: none; } .coach .hoyi.r .dot { background: var(--r); box-shadow: none; }
+.coach .hoyrow .pdx { margin-top: 0; border: 0; color: var(--dim); background: transparent; }
+.coach .pvquick .chip { font-size: 12.5px; padding: 4px 11px; }
+.coach .citoday { background: var(--surf); border: 1px solid var(--line); color: var(--txt); border-radius: 14px; }
+.coach .bknote, .coach .bkwarn { border: 1px dashed #3A4252; background: transparent; border-radius: 18px; color: var(--muted); }
+.coach .ayer2 { padding: 14px 16px 4px; }
+.coach .aygrid { display: grid; grid-template-columns: minmax(0, 1fr) 26px 26px 26px; gap: 8px; align-items: center; }
+.coach .ayth { padding-bottom: 8px; align-items: end; } .coach .ayth .card-t small { font-size: 11px; }
+.coach .ayh { display: grid; place-items: center; color: var(--muted); } .coach .ayh svg { width: 15px; height: 15px; }
+.coach .ayrow { padding: 10px 0; border-top: 1px solid var(--line); color: var(--txt); text-decoration: none; }
+.coach .ayrow:hover b { color: var(--acc-t); }
+.coach .ayrow > div b { display: block; font-weight: 700; } .coach .ayrow small { display: block; font-size: 12px; color: var(--muted); }
+.coach .ayrow small .lastopen { color: var(--muted); background: none; padding: 0; } .coach .ayrow small .lastopen.old { color: var(--y); }
+.coach .ayrow .cihoy { display: inline; color: var(--acc-t); font-weight: 700; }
+.coach .ayb { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--surf2); color: var(--dim); font-size: 12px; }
+.coach .ayb svg { width: 14px; height: 14px; } .coach .ayb.ok { color: var(--txt); } .coach .ayb.na { opacity: .45; }
+/* Biblioteca y otras listas */
+.coach .lib-row, .coach .exrow { border-color: var(--line); }
+[data-theme="light"] .coach .ayb { background: var(--surf2); }
+.bkn { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 18px; border: 1px dashed color-mix(in srgb, var(--muted) 45%, var(--line)); color: var(--muted); font-size: 13px; margin-bottom: 14px; background: transparent; }
+.bkn svg { width: 17px; height: 17px; flex: none; } .bkn > span { flex: 1; }
+.bknb { background: none; border: 0; font: inherit; font-weight: 700; color: var(--txt); cursor: pointer; white-space: nowrap; } .bknb:hover { color: var(--acc-t); }
+.coach .hoyc .hoyn .av { display: inline-grid; flex-direction: initial; } .coach .hoyc .cmeta { display: none; }
+.coach .hoyc .hoyn small { color: var(--muted); }
+.phdot { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 8px; vertical-align: middle; }
+.coach .adh b { color: var(--txt) !important; font-family: var(--num); font-size: 15px; }
+.coach .big2 { font-size: 18px; font-weight: 800; color: var(--txt); margin-top: 8px; }

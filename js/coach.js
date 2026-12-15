@@ -243,7 +243,7 @@ function hoyView(clients, ALL) {
   const nR = items.filter((x) => x.c === "r").length, paused = clients.filter((c) => c.paused);
   const hr = new Date().getHours(), hi = hr < 12 ? "Buenos días" : hr < 20 ? "Buenas tardes" : "Buenas noches";
   return `${backupNote()}<div class="row between"><div><h1>${hi}, Joaco</h1><p class="muted">${fmtDate(ymd(), true)} · ${items.length ? `${items.length} cosa${items.length > 1 ? "s" : ""} por resolver${nR ? `, <b class="r">${nR} urgente${nR > 1 ? "s" : ""}</b>` : ""}` : "todo al día ✓"}</p></div>
-  ${items.length ? `<button class="btn primary" data-a="hoyGo" data-i="0">Empezar por lo primero →</button>` : ""}</div>
+  ${items.length ? `<button class="btn primary" data-a="hoyGo" data-i="0">Empezar: listo y siguiente</button>` : ""}</div>
   ${ciTodayCard(clients)}
   ${(() => { const L = clients.filter((c) => !c.paused && !c.example); return L.length ? `<div class="pvquick"><span class="muted small">👁 Ver como cliente:</span>${L.map((c) => `<button class="chip" data-a="previewClient" data-id="${c.id}">${esc((c.name || "").split(" ")[0])}</button>`).join("")}</div>` : ""; })()}
   <div class="hoycols"><div class="hoyl">${items.length ? `<div class="side-g hoyh">Pendientes</div><div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row hoyn" href="#coach/c/${cid}/resumen">${avatar(c)}<span><b>${esc(c.name || "")}</b><small class="muted">${esc(SERVICES[c.service] || "")}${c.startDate ? ` · semana ${weekInfo(c, ymd()).n}` : ""}</small></span></a><span class="row gap"><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>${cMeta(c, ALL[cid]?.x)}
@@ -254,20 +254,23 @@ function hoyView(clients, ALL) {
   <p class="muted small">Toca un pendiente: se abre donde se resuelve y arriba te queda "Siguiente →" para pasar al próximo sin volver aquí. La tabla de todos tus clientes está en <a href="#coach/clientes"><b>Clientes</b></a>.</p>`;
 }
 // v1.72 (punto 9): una línea por cliente con lo de AYER, para ver de un vistazo a quién escribirle. No crea pendientes ni avisos.
+// v1.120.0 (Joaquín: "que todo tenga ese estilo", propuesta Final 1 · Hoy): tarjeta "Ayer en resumen" con 3 casillas por cliente
+// (comida · entreno · pesaje): ✓ si lo registró, ··· si no. El detalle (kcal, rutina, kg, pasos, sueño) queda en el tooltip.
 function ayerCard(clients, ALL) {
-  const y = addDays(ymd(), -1), rows = clients.filter((c) => !c.paused && !c.example && (ALL[c.id]?.x?.access?.ok)).map((c0) => {
+  const y = addDays(ymd(), -1), ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>`, no = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>`;
+  const box = (ok, t, na) => na ? `<span class="ayb na" title="${esc(t)}">–</span>` : `<span class="ayb ${ok ? "ok" : ""}" title="${esc(t)}">${ok ? ck : no}</span>`;
+  const rows = clients.filter((c) => !c.paused && !c.example && (ALL[c.id]?.x?.access?.ok)).map((c0) => {
     const x = ALL[c0.id]?.x || {}, d = x.days?.[y] || {}, c = applyStage(c0, y), t = dayTotals(d), food = hasFood(d);
     const ses = (x.sessions || []).filter((s) => s.date === y && s.status === "fin"), sl = sleepHours(d.sleep);
-    const kp = food && c.kcal ? Math.round((t.kcal / c.kcal) * 100) : null;
-    const bits = [
-      c0.service === "entrenamiento" ? "" : food ? `<span class="${kp == null ? "" : Math.abs(kp - 100) <= 5 ? "g" : Math.abs(kp - 100) <= 10 ? "y" : "r"}">🍽 ${Math.round(t.kcal).toLocaleString("es-CL")}${c.kcal ? ` / ${(+c.kcal).toLocaleString("es-CL")}` : ""} kcal</span>` : `<span class="muted">🍽 sin registro</span>`,
-      ses.length ? `<span class="g">🏋️ ${ses.map((s) => esc(s.routineName)).join(", ")}</span>` : "",
-      d.steps ? `<span class="${c.steps && d.steps >= c.steps * 0.9 ? "g" : ""}">👟 ${(+d.steps).toLocaleString("es-CL")}</span>` : "",
-      sl != null ? `<span class="${sl >= 7 ? "" : "y"}">😴 ${String(Math.round(sl * 10) / 10).replace(".", ",")} h</span>` : "",
-      d.weight ? `<span>⚖️ ${String(d.weight).replace(".", ",")} kg</span>` : ""].filter(Boolean);
-    return `<a class="ayerrow" href="#coach/c/${c0.id}/resumen">${avatar(c0)}<b>${esc((c0.name || "").split(" ")[0])}</b><span class="ayerbits">${bits.join("")}</span>${cMeta(c0, x)}</a>`;
+    const at = x.presence?.at, ci = c0.checkinDay != null && c0.checkinDay !== "";
+    const extra = [d.steps ? `${(+d.steps).toLocaleString("es-CL")} pasos` : "", sl != null ? `durmió ${String(Math.round(sl * 10) / 10).replace(".", ",")} h` : ""].filter(Boolean).join(" · ");
+    return `<a class="aygrid ayrow" href="#coach/c/${c0.id}/resumen"><div><b>${esc(c0.name || "")}</b><small><span class="lastopen ${lastOpenCls(at)}">${at ? "conectado " + lastOpenTxt(at) : "sin registro de conexión"}</span>${ci ? ` · ${ciIsToday(c0) ? '<b class="cihoy">check-in hoy</b>' : "check-in " + checkinDayTxt(c0).toLowerCase()}` : ""}</small></div>
+      ${box(food, food ? `Comida: ${Math.round(t.kcal).toLocaleString("es-CL")}${c.kcal ? ` / ${(+c.kcal).toLocaleString("es-CL")}` : ""} kcal${extra ? " · " + extra : ""}` : "Sin comida registrada", c0.service === "entrenamiento")}
+      ${box(ses.length, ses.length ? "Entrenó: " + ses.map((s) => s.routineName).join(", ") : "No registró entrenamiento", c0.service === "nutricion")}
+      ${box(!!d.weight, d.weight ? `Peso: ${String(d.weight).replace(".", ",")} kg` : "Sin pesaje")}</a>`;
   });
-  return rows.length ? `<details class="card-d ayer" open><summary class="card-t">Ayer · ${fmtDate(y, true)} <small class="muted">· a la derecha: última vez que abrió la app y su día de check-in</small></summary>${rows.join("")}</details>` : "";
+  const ic = (k, t) => `<span class="ayh" title="${t}">${({ food: '<path d="M12 7c-2-3-7-2-7 3 0 5 4 11 7 11s7-6 7-11c0-5-5-6-7-3z"/><path d="M12 7c0-2 1-4 3-4"/>', tr: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', w: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a4 4 0 0 1 6 0l-3 3"/>' })[k].replace(/^/, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">') + "</svg>"}</span>`;
+  return rows.length ? `<div class="card ayer2"><div class="aygrid ayth"><div class="card-t">Ayer en resumen <small>· ${fmtDate(y, true)}</small></div>${ic("food", "Comida")}${ic("tr", "Entreno")}${ic("w", "Pesaje")}</div>${rows.join("")}</div>` : "";
 }
 // v1.91.0 (Joaquín): en Hoy, la última conexión a la app y el día de check-in de cada cliente; el día se pinta cuando es hoy.
 const ciIsToday = (c) => c.checkinDay != null && c.checkinDay !== "" && +c.checkinDay === new Date().getDay();
@@ -512,7 +515,7 @@ async function summaryView(c0) {
   <div class="sumgrid">
   <a class="card sumc" href="#coach/c/${cid}/progreso"><div class="card-t">⚖️ Peso <span class="muted">(promedio 7 días)</span></div>
     <div class="row between"><div class="big">${nf(wNow)} <small>kg</small></div>${wNow && wPrev ? dpill(wNow - wPrev, " kg", { good: Math.sign(pace?.exp ?? 0) }) : ""}</div>
-    ${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: ma, color: "var(--acc)", area: true, noLine: true }, { vals: wv, color: "var(--muted)", dots: true, noLine: true, r: 2 }, { vals: ma, color: "var(--acc)", w: 2.5 }], { h: 120, w: 420, unit: " kg" })}
+    ${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: wv, color: "var(--dim)", dots: true, noLine: true, r: 2 }, { vals: ma, color: "var(--txt)", w: 2.2 }], { h: 120, w: 420, unit: " kg" })}
     ${pace && pace.k !== "nodata" ? `<p class="small pace ${pace.k}">${paceTxt(pace).replace("Ritmo del peso: ", "")}</p>` : ""}</a>
   <a class="card sumc" href="#coach/c/${cid}/checkins"><div class="card-t">📅 Semana ${now.n} <span class="muted">hasta hoy</span></div>
     <div class="sstats">${stat("Entrenos", `${tr.done}/${tr.due || plan.total}`, `de ${plan.total} en la semana`, tr.done >= tr.due ? "g" : "y")}
@@ -526,7 +529,7 @@ async function summaryView(c0) {
   <a class="card sumc" href="#coach/c/${cid}/entrenos"><div class="card-t">🏋️ Entrenamiento</div><p class="small">Bloque ${B.length + 1} · desde la semana ${blkFrom} (${now.n - blkFrom + 1} semana${now.n - blkFrom ? "s" : ""})</p>
     ${lims.length ? `<p class="small">🩹 ${lims.map((l) => `${esc(l.title || l.target)} · ${LIMIT_MODE[l.mode]}`).join(" · ")}</p>` : '<p class="small muted">Sin limitaciones activas</p>'}${newP.length ? `<p class="small r">Le molestó: ${newP.map((p) => esc(p.exName)).join(", ")}</p>` : ""}
     ${recoveryFlags({ days28: days, sessions }).map((t) => `<p class="small y">⚠ ${esc(t)}</p>`).join("")}</a>
-  ${c0.service === "entrenamiento" ? "" : `<a class="card sumc" href="#coach/c/${cid}/etapas"><div class="card-t">🎯 Etapa</div><div class="big2" style="color:${phaseColor(c.phase)}">${esc(c.phase || "Sin etapa")}</div><p class="small muted">${c.kcal ? `${(+c.kcal).toLocaleString("es-CL")} kcal · C ${c.cho ?? "–"} · L ${c.fat ?? "–"} · P ${c.prot ?? "–"}` : "Sin metas"}</p></a>`}
+  ${c0.service === "entrenamiento" ? "" : `<a class="card sumc" href="#coach/c/${cid}/etapas"><div class="card-t">🎯 Etapa</div><div class="big2"><i class="phdot" style="background:${phaseColor(c.phase)}"></i>${esc(c.phase || "Sin etapa")}</div><p class="small muted">${c.kcal ? `${(+c.kcal).toLocaleString("es-CL")} kcal · C ${c.cho ?? "–"} · L ${c.fat ?? "–"} · P ${c.prot ?? "–"}` : "Sin metas"}</p></a>`}
   ${sleepCard(c0, days, today)}${cardioCard(c0, days, now, today)}${digestCard(days, now, today)}
   <div class="card sumc"><div class="card-t">📝 Tus notas <small class="muted">(solo tú)</small></div><textarea rows="4" data-a-change="sumNote" placeholder="Lo que quieres recordar de este cliente">${esc(c0.notes || "")}</textarea>
     ${c0.payDate ? `<p class="small muted">Próximo pago: ${fmtDate(c0.payDate)}</p>` : ""}
@@ -1442,7 +1445,7 @@ function weightCard(days) {
   const dd = (a, b) => (a != null && b != null ? `${a - b > 0 ? "+" : ""}${String(Math.round((a - b) * 10) / 10).replace(".", ",")} kg` : "—");
   return `<div class="card wcard"><div class="row between"><div class="card-t">Peso</div><div class="wleg"><span><i class="dot"></i>pesaje del día</span><span><i class="ln"></i>promedio 7 días</span></div></div>
     <div class="wstats"><div><small>Último pesaje${lastD ? " · " + fmtDate(lastD) : ""}</small><b>${String(lastW ?? "—").replace(".", ",")} kg</b></div><div><small>Promedio 7 días</small><b>${String(a7 ?? "—").replace(".", ",")} kg</b></div><div><small>vs semana pasada</small><b>${dd(a7, a7p)}</b></div><div><small>Desde el inicio</small><b>${dd(a7, ws[0])}</b></div></div>
-    ${lineChart(labels, [{ vals: avg7, color: "var(--acc)", area: true, noLine: true }, { vals: raw, color: "var(--muted)", dots: true, noLine: true, r: 3.5, op: 0.75 }, { vals: avg7, color: "var(--acc)", w: 3 }], { h: 200, w: 900, unit: " kg" })}</div>`;
+    ${lineChart(labels, [{ vals: raw, color: "var(--dim)", dots: true, noLine: true, r: 3.5, op: 0.75 }, { vals: avg7, color: "var(--txt)", w: 2.5 }], { h: 200, w: 900, unit: " kg" })}</div>`;
 }
 async function progView(c) {
   const today = ymd(), days = await getDays(addDays(today, -120), today, c.id);

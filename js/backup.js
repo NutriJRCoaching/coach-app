@@ -17,7 +17,7 @@ export function backupNote() {
   if (!INFO) return "";
   const days = INFO.at ? Math.floor((Date.now() - INFO.at) / 864e5) : null;
   if (days !== null && days < 7) return "";
-  return `<div class="card bkn row between"><span>🛟 ${days === null ? "Aún no tienes un respaldo de IMA." : `Tu último respaldo fue hace ${days} días.`} <span class="muted small">Descárgalo una vez a la semana: si algo falla, con él se recupera todo.</span></span><button class="btn primary small" data-a="bkOpen">Respaldar</button></div>`;
+  return `<div class="bkn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/></svg><span>${days === null ? "Aún no tienes un respaldo de IMA." : `Tu último respaldo fue hace ${days} días.`} <span class="small">Descárgalo una vez a la semana: si algo falla, con él se recupera todo.</span></span><button class="bknb" data-a="bkOpen">Respaldar ahora</button></div>`;
 }
 
 async function buildBackup(prog) {
