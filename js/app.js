@@ -9,7 +9,7 @@ import { esc, ymd, addDays, parseYmd, weekKeyOf } from "./util.js";
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const isCoachEmail = async (email) => !!email && (await sha(email.trim().toLowerCase())) === CONFIG.coachEmailHash;
 import { clientView, clientTabs } from "./client.js";
-import { coachView } from "./coach.js";
+import { decorateCoach, coachView } from "./coach.js";
 
 const root = document.getElementById("app");
 
@@ -279,7 +279,7 @@ async function render() {
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      const html = await coachView(); scrollY = window.scrollY; { const vk = location.hash + "|" + (window.IMA_VIEW_KEY || ""); PAINT_SAME = sameRoute && root.dataset.route === location.hash && vk === LAST_VK; LAST_VK = vk; } // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
+      const html = decorateCoach(await coachView()); scrollY = window.scrollY; { const vk = location.hash + "|" + (window.IMA_VIEW_KEY || ""); PAINT_SAME = sameRoute && root.dataset.route === location.hash && vk === LAST_VK; LAST_VK = vk; } // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
       paint(`<div id="net" class="net" hidden></div>${html}`);
     } else {
       root.className = "client";
