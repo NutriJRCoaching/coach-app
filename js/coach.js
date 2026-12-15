@@ -141,10 +141,29 @@ const raw0get = (p) => db.get(p);
 // Vicente por el error de los formularios. Se quitan de TODAS las fichas (una sola vez; no toca ningún otro pendiente).
 const MARTIN_TODOS = ["Pendiente tips de ejecución y reemplazos de ejercicios", "Que se pese en algún lado (no tiene pesa) y compre gramera", "Próximos exámenes: B12, vitamina D, ferritina e insulina basal"];
 let MT_DONE = false;
+// v1.117.4: comparación con el respaldo del 13-dic (Joaquín) → campos que se copiaron de otra ficha el 14/15-dic. Cada uno se
+// devuelve a lo del 13-dic SOLO si todavía tiene el valor copiado (si ya lo corregiste a mano, no se toca).
+const M_GOAL = 'Ganar masa muscular, perder grasa (recomposición), fuerza, salud, hábitos y capacidad cardiovascular. "He ganado mucho peso últimamente; quiero aprovechar esta oportunidad de retomar y empezar de verdad un hábito saludable y recomposición muscular."';
+const R_NOTES = "Vive en Alemania (otra zona horaria). Vive solo y tiene poco tiempo para cocinar: comidas simples. Almuerza en el casino del trabajo.";
+const M_DATE0 = "Inicio del plan y acceso a la app";
+const MIX_FIX = [
+  ["mwmlomsphq8q", (c) => (c.goal === M_GOAL ? { goal: "" } : {})], // Gabriel
+  ["mwmlolx4mtvh", (c) => ({ ...(c.goal === M_GOAL ? { goal: "" } : {}), ...((c.dates || []).some((d) => d.label === M_DATE0) ? { dates: [] } : {}) })], // René
+  ["mwmloklre7qv", (c) => ({ ...(c.goal === M_GOAL ? { goal: "" } : {}), ...((c.notes || "").trim() === R_NOTES ? { notes: "" } : {}), ...((c.dates || []).some((d) => d.label === M_DATE0) ? { dates: [] } : {}), ...(c.payDate === "2026-12-03" ? { payDate: "2027-01-03" } : {}) })], // Vicente
+];
+let MIX_DONE = false;
+async function fixMixedFields(clients) {
+  if (MIX_DONE) return; MIX_DONE = true; let n = 0;
+  try {
+    for (const [id, fn] of MIX_FIX) { const c = clients.find((x) => x.id === id); if (!c) continue; const d = fn(c);
+      if (Object.keys(d).length) { await db.set("clients/" + id, d); Object.assign(c, d); n++; } }
+    if (n) { resetAlerts(); setTimeout(() => toast(`Se corrigieron los datos cruzados en ${n} ficha${n > 1 ? "s" : ""} (objetivo, notas, fechas de interés y pago de Vicente) ✓`, 6500), 2500); }
+  } catch (e) { console.error("fixMixedFields", e); MIX_DONE = false; }
+}
 async function cleanMartinTodos(clients) {
   if (MT_DONE) return; MT_DONE = true; let n = 0;
   try {
-    for (const c of clients) { const T = c.todo || []; const keep = T.filter((t) => !MARTIN_TODOS.includes(String(t).replace(/^!\s*/, "").trim()));
+    for (const c of clients) { if (c.id === "mx9q6vd0rdya") continue; /* los de Martín se quedan en Martín */ const T = c.todo || []; const keep = T.filter((t) => !MARTIN_TODOS.includes(String(t).replace(/^!\s*/, "").trim()));
       if (keep.length !== T.length) { await db.set("clients/" + c.id, { todo: keep }); c.todo = keep; n++; } }
     if (n) { resetAlerts(); setTimeout(() => toast(`Se quitaron los pendientes de Martín que se habían copiado a ${n} ficha${n > 1 ? "s" : ""} ✓`, 6000), 1200); }
   } catch (e) { console.error("cleanMartinTodos", e); MT_DONE = false; }
@@ -153,7 +172,7 @@ export async function coachView() {
   await repairVicente();
   const [, sec, cid, tab] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  await cleanMartinTodos(all0);
+  await cleanMartinTodos(all0); await fixMixedFields(all0);
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
   S.coachAlerts = { clients, ALL }; watchPresence(clients);

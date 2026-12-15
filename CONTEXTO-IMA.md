@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.117.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.117.4**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1421,3 +1421,7 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 
 ## v1.117.3 (15-dic) — Limpieza de los pendientes de Martín copiados a otras fichas
 - Los 3 pendientes escritos a mano de Martín Contreras ("Pendiente tips de ejecución y reemplazos de ejercicios", "Que se pese en algún lado (no tiene pesa) y compre gramera", "Próximos exámenes: B12, vitamina D, ferritina e insulina basal") — que Joaquín ya había resuelto y borrado en Martín durante el 14-dic — se habían copiado a Gabriel, René y Vicente. `cleanMartinTodos` (una vez por sesión al abrir el panel) los quita de cualquier ficha que los tenga, sin tocar otros pendientes, y avisa en cuántas fichas lo hizo. Probado en demo.
+
+## v1.117.4 (15-dic) — Corrección de los datos cruzados (comparado con el respaldo del 13-dic)
+- Joaquín mandó el respaldo de ahora (15-dic, v1.117.2) y uno del 13-dic (celular). Comparando campo por campo de la ficha, lo cruzado el 14/15-dic fue: **objetivo de Martín** → Gabriel, René y Vicente; **pendientes de Martín** → Gabriel, René y Vicente; **fechas de interés de Martín** → René y Vicente; **notas de René** ("Vive en Alemania…") → Vicente; y el **próximo pago de Vicente** volvió al 3-dic por mi reparación desde el respaldo del 4-dic (el 13-dic era 3-ene-2027). Los valores de pago (`fee`) de Felipe, Marian, René, Vicente y Gabriel y el "Pagó" de Gabriel son cambios reales de esa noche (no se tocan). Ningún otro campo de ningún cliente cambió.
+- `fixMixedFields` + `cleanMartinTodos` (una vez por sesión, al abrir el panel): cada campo vuelve a lo del 13-dic SOLO si aún tiene el valor copiado; la ficha de Martín no se toca. Probado en demo cargando las fichas reales del respaldo del 15-dic: Gabriel/René/Vicente quedan como el 13-dic, Martín intacto. (Un comentario `//` mal puesto dejaba sin efecto `cleanMartinTodos` en v1.117.3: corregido.)
