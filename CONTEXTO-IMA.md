@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.116.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 14-dic-2026, versión **1.117.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1411,3 +1411,6 @@ Joaquín eligió en el lienzo de propuestas (artifact "IMA · 3 propuestas visua
 - **Arreglo**: `PAINT_SAME` (misma ruta = mismo cliente y pestaña). La protección de campos y el foco solo aplican con PAINT_SAME; el atajo `isEqualNode` ya no se usa para campos (ni para elementos que los contengan) al cambiar de pantalla. Además (ui.js) `ACTS_PENDING` + `actsSettled()`: `render()` espera a que terminen las acciones que siguen guardando antes de cambiar de cliente (65 lugares guardan en `CW.cid` después de una lectura).
 - Probado en demo: escribir pendiente + pago en Felipe, saltar a Vicente y cambiar su ciudad → el formulario de Vicente aparece limpio y cada dato queda en su ficha; la protección de v1.107 (no borrar lo que escribes si la pantalla se actualiza sola en el mismo cliente) sigue funcionando.
 - Pendiente: revisar con un respaldo actual qué campos de cada ficha quedaron mezclados el 14–15-dic y corregirlos.
+
+## v1.117.1 (15-dic) — publicar de verdad los arreglos 1.116.2–1.116.3
+- En paralelo se publicó v1.117.0 (panel con la vista Carbón) que dejó `sw.js` VERSION = v11700; mis sed de versión (v11620/v11630) no aplicaron, así que el service worker no cambió y los celulares/PC seguían con el código viejo. Subido a v11710 / 1.117.1. Regla: antes de subir versión, leer la ACTUAL de config.js y sw.js (no asumir la anterior).
