@@ -68,14 +68,18 @@ const PW = new Map(); // escrituras esperando su "foto": las lecturas de ese doc
 const par = (p) => p.split("/").slice(0, -1).join("/");
 function hook() {
   if (raw) return; raw = { set: db.set.bind(db), del: db.del.bind(db), get: db.get.bind(db), list: db.list.bind(db) };
+  // v1.118.0: se anota QUÉ campos tocó cada acción (o si reemplazó/borró el documento entero). Deshacer devuelve solo esos campos,
+  // así no borra lo que el cliente u otra acción hayan cambiado en otras partes del mismo documento entretanto.
+  const touch = (path, data, merge, del) => { const g = grp; if (!g) return; g.keys ||= new Map(); const k = g.keys.get(path) || new Set();
+    if (del || merge === false) k.add("*"); else Object.keys(data || {}).forEach((x) => k.add(x)); g.keys.set(path, k); };
   const keep = (path, write) => {
     const g = grp; g.docs.set(path, null);
     const p = raw.get(path).catch(() => null).then((v) => { g.docs.set(path, v ? JSON.parse(JSON.stringify(v)) : null); return write(); }).finally(() => { if (PW.get(path) === p) PW.delete(path); });
     PW.set(path, p); return p;
   };
   const wait = (path) => PW.has(path) ? PW.get(path).catch(() => {}) : null;
-  db.set = (path, data, merge = true) => { const w = wait(path); if (grp && !grp.docs.has(path)) return keep(path, () => raw.set(path, data, merge)); return w ? w.then(() => raw.set(path, data, merge)) : raw.set(path, data, merge); };
-  db.del = (path) => { const w = wait(path); if (grp && !grp.docs.has(path)) return keep(path, () => raw.del(path)); return w ? w.then(() => raw.del(path)) : raw.del(path); };
+  db.set = (path, data, merge = true) => { touch(path, data, merge); const w = wait(path); if (grp && !grp.docs.has(path)) return keep(path, () => raw.set(path, data, merge)); return w ? w.then(() => raw.set(path, data, merge)) : raw.set(path, data, merge); };
+  db.del = (path) => { touch(path, null, false, true); const w = wait(path); if (grp && !grp.docs.has(path)) return keep(path, () => raw.del(path)); return w ? w.then(() => raw.del(path)) : raw.del(path); };
   db.get = (path) => { const w = wait(path); return w ? w.then(() => raw.get(path)) : raw.get(path); };
   db.list = (col) => { const ws = [...PW.keys()].filter((k) => par(k) === col).map(wait); return ws.length ? Promise.all(ws).then(() => raw.list(col)) : raw.list(col); };
 }
@@ -87,9 +91,14 @@ afterActs.unshift(() => {
 });
 async function swap(from, to, verb) {
   const g = from.pop(); if (!g) return false;
-  const back = { name: g.name, at: g.at, docs: new Map() };
+  const back = { name: g.name, at: g.at, docs: new Map(), keys: g.keys };
   for (const path of g.docs.keys()) { let v = null; try { v = await db.get(path); } catch {} back.docs.set(path, v ? JSON.parse(JSON.stringify(v)) : null); }
-  for (const [path, v] of g.docs) v == null ? await raw.del(path) : await raw.set(path, v, false);
+  for (const [path, v] of g.docs) {
+    const K = g.keys?.get(path), now = back.docs.get(path);
+    if (v == null) await raw.del(path); // no existía antes de la acción
+    else if (!K || K.has("*") || now == null) await raw.set(path, v, false); // se reemplazó o borró entero
+    else await raw.set(path, Object.fromEntries([...K].map((k) => [k, v[k] === undefined ? null : v[k]])), true); // solo lo que tocó
+  }
   to.push(back); toast(`${verb}: ${LBL[g.name] || "último cambio"}`); refresh(); bar(); return true;
 }
 // El botón deshace lo más reciente: el cambio del editor abierto (rutina / plan) o la última acción del panel

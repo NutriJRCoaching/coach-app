@@ -465,11 +465,12 @@ export async function savePlan(W, silent) {
   const c0 = S._coachClient || {}, c = c0.id === W.cid ? c0 : { id: W.cid }; // si ya cambiaste de cliente, se guarda igual en el que corresponde
   if (!W.calc.kg && c.lastKg && +W.targets.kcal) W.calc.kg = Math.round(c.lastKg * 10) / 10; // peso con el que quedan las metas (para avisar si cambia)
   const plan = { menus, pauta: clean(W.pauta), pautaLeg: clean(W.pautaLeg), targets: clean(W.targets), calc: { ...W.calc }, at: Date.now() };
-  const plans = { ...(c.plans || {}), [W.phase]: plan }, data = { plans };
+  // v1.118.0: se guarda SOLO la etapa que editas (antes se reescribían todas con la copia de esta pantalla, que podía estar vieja)
+  const plans = { ...(c.plans || {}), [W.phase]: plan }, data = { plans: { [W.phase]: plan } };
   // El plan de la etapa actual también queda como plan general (respaldo para semanas sin etapa)
   if (c.phaseList?.find((x) => x.phase === W.phase)?.current) Object.assign(data, { menus: plan.menus, pauta: plan.pauta, pautaLeg: plan.pautaLeg });
   await db.set("clients/" + W.cid, data); W.exists = true;
-  if (c === c0) { Object.assign(c, data); const ph = c.phaseList?.find((x) => x.phase === W.phase); if (ph) ph.ready = true; }
+  if (c === c0) { Object.assign(c, { ...data, plans }); const ph = c.phaseList?.find((x) => x.phase === W.phase); if (ph) ph.ready = true; }
   W.dirty = false; window.dispatchEvent(new Event("ima-alerts"));
   if (!silent) { W.menus = clone(menus); W.imported = false; if (W === MW) redraw(false); toast(`Plan de ${W.phase} publicado ✓`); }
 }

@@ -235,7 +235,7 @@ let rendering = false, pending = false;
 // v1.54: re-dibujo por diferencias (morphdom) en vez de reemplazar todo el HTML: solo cambia lo que cambió.
 // Se mantienen el scroll, el campo donde estás escribiendo, los audios/videos que suenan y las imágenes ya cargadas.
 let painted = false;
-let PAINT_SAME = false; // ¿se está redibujando la MISMA pantalla (mismo cliente y pestaña)?
+let PAINT_SAME = false, LAST_VK = ""; // ¿se está redibujando la MISMA pantalla (mismo cliente y pestaña)?
 function paint(html) {
   if (!painted || root.classList.contains("login") || !root.firstElementChild) { root.innerHTML = html; painted = true; return; }
   const next = document.createElement(root.tagName); next.innerHTML = html;
@@ -279,11 +279,11 @@ async function render() {
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      const html = await coachView(); scrollY = window.scrollY; PAINT_SAME = sameRoute && root.dataset.route === location.hash; // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
+      const html = await coachView(); scrollY = window.scrollY; { const vk = location.hash + "|" + (window.IMA_VIEW_KEY || ""); PAINT_SAME = sameRoute && root.dataset.route === location.hash && vk === LAST_VK; LAST_VK = vk; } // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
       paint(`<div id="net" class="net" hidden></div>${html}`);
     } else {
       root.className = "client";
-      const main = await clientView(); scrollY = window.scrollY; PAINT_SAME = sameRoute && root.dataset.route === location.hash;
+      const main = await clientView(); scrollY = window.scrollY; { const vk = location.hash + "|" + (window.IMA_VIEW_KEY || ""); PAINT_SAME = sameRoute && root.dataset.route === location.hash && vk === LAST_VK; LAST_VK = vk; }
       paint(`<div id="net" class="net" hidden></div>${S.preview ? `<div class="pvbar"><span>Viendo como <b>${esc(S.preview.name)}</b> · lo que toques se guarda en su cuenta</span><span class="row gap"><button class="btn tiny" data-a="recFree" title="Graba la pantalla mostrándole la app (con tu cara) y mándaselo">🎥 Grabar</button><button class="btn tiny" data-a="asCoach">Volver al panel</button></span></div>` : ""}<main class="cmain">${main}<p class="ver">${esc(CONFIG.appName)} · v${CONFIG.appVersion}</p></main>${clientTabs()}`);
     }
     if (!sameRoute) root.querySelector(".cmain, .cpanel")?.classList.add("enter");

@@ -43,6 +43,7 @@ async function ciOutbox() {
 }
 export async function clientView() {
   const [r, a] = S.route; ciOutbox();
+  window.IMA_VIEW_KEY = `${S.cid || ""}|${S.date || ""}`; // v1.118.0: otro día / otro cliente (vista previa) = otra pantalla
   // Solo entrenamiento: sus metas salen de su calculadora (settings/calc), que maneja él
   if (S.raw && (S.raw.service || "") === "entrenamiento") S.raw.selfCalc = await db.get(`${P()}/settings/calc`).catch(() => null);
   S.client = applyStage(S.raw || {}, S.date); // objetivos de la etapa vigente
