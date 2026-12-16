@@ -752,7 +752,8 @@ function prepHtml() {
     <li>Guárdala. Después registras solo los gramos que te sirves, y la app calcula sus macros.</li></ol></div>
   <label>Nombre de la preparación<input id="pN" value="${esc(p.name)}" placeholder="Ej: Lentejas con arroz" data-a-input="prepName"></label>
   <div class="card-t mt">Ingredientes crudos</div><div id="prepL"></div>
-  <button class="btn small" data-a="prepAdd">＋ Ingrediente</button>
+  <div class="prep-acts"><button class="btn small" data-a="prepAdd">＋ Ingrediente</button><button class="btn small scanbtn" data-a="scan" data-prep="1" title="Escanear el código de barras del envase">${BARCODE}<span>Escanear</span></button><button class="btn small ${FS.prepQuick ? "on" : ""}" data-a="prepQuick">⚡ Añadir rápido</button></div>
+  <div id="prepQ">${FS.prepQuick ? prepQuickHtml() : ""}</div>
   <label class="mt">Peso total de la preparación lista (g)<input id="pW" type="text" inputmode="decimal" value="${p.cooked}" placeholder="Ej: 1850" data-a-input="prepW"></label>
   <div id="prepT" class="prep-tot"></div>
   <button class="btn primary big" data-a="prepSave">Guardar preparación</button>`;
@@ -762,19 +763,21 @@ async function drawPrep() {
   const L = $("#prepL"); if (!L) return;
   // v1.80.2 (Joaquín): sin <datalist> (en Android salía como sugerencias del teclado y no se podía elegir). Buscador propio con lista bajo el ingrediente.
   // v1.81.0 (Joaquín): cada ingrediente se puede anotar en gramos o en su medida casera / porción (como al registrar una comida)
-  L.innerHTML = FS.prep.ings.map((it, k) => { const f = prepFood(it.name), ops = f ? unitOpts(f) : [["g", "g", 1]], u = ops.find((o) => o[0] === it.u) ? it.u : "g";
+  L.innerHTML = FS.prep.ings.map((it, k) => { const f = ingFood(it), ops = f ? unitOpts(f) : [["g", "g", 1]], u = ops.find((o) => o[0] === it.u) ? it.u : "g";
     const sel = `<select class="pu" data-a-change="prepUnit" data-k="${k}" aria-label="Unidad"${ops.length < 2 ? " disabled" : ""}>${ops.map((o) => `<option value="${o[0]}" ${o[0] === u ? "selected" : ""}>${o[0] === "g" ? "g" : esc(o[1].replace(/\s*\([^)]*g\)$/, ""))}</option>`).join("")}</select>`;
     return `<div class="prep-ing"><div class="prep-row"><input value="${esc(it.name)}" placeholder="Busca el ingrediente…" autocomplete="off" data-a-input="prepQ" data-k="${k}"><input class="pg" type="text" inputmode="decimal" value="${it.g}" placeholder="${u === "g" ? "g" : "cant."}" data-a-input="prepIng" data-k="${k}" data-f="g" aria-label="Cantidad">${sel}<button class="icon-btn" data-a="prepDel" data-k="${k}" aria-label="Quitar">✕</button></div>${f ? `<small class="muted prep-ok" id="pok${k}">${prepOk(f, it)}</small>` : ""}<div class="prep-sug" id="ps${k}"></div><small class="warn" id="pw${k}"></small></div>`; }).join("");
   prepTot();
 }
-const PREP_WARN = "No está en la base: elige uno de la lista o créalo antes como producto.";
+const PREP_WARN = "No está en la base: elige uno de la lista, escanéalo o usa ⚡ Añadir rápido.";
+// v1.121.0: un ingrediente puede traer su propio alimento (it.f, por 100 g): escaneado o "añadido rápido"
+const ingFood = (it) => it.f || prepFood(it.name);
 const prepFood = (n) => { const k = norm(String(n || "").trim()); return k ? PREP_POOL?.find((f) => norm(f.name) === k) : null; };
 // gramos reales de un ingrediente según su unidad (g, medida casera o porción)
-const ingG = (it, f = prepFood(it.name)) => { const q = num(it.g) || 0; if (!f || !q) return 0; const o = unitOpts(f).find((x) => x[0] === (it.u || "g")); return q * (o ? o[2] : 1); };
-const prepOk = (f, it) => `✓ ${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g${(it.u || "g") !== "g" && ingG(it, f) ? ` · <b>= ${r0(ingG(it, f))} g</b>` : ""}`;
+const ingG = (it, f = ingFood(it)) => { const q = num(it.g) || 0; if (!f || !q) return 0; const o = unitOpts(f).find((x) => x[0] === (it.u || "g")); return q * (o ? o[2] : 1); };
+const prepOk = (f, it) => `✓ ${it.f?.quick ? "Añadido rápido · " : it.f?.code ? "Escaneado · " : ""}${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g${(it.u || "g") !== "g" && ingG(it, f) ? ` · <b>= ${r0(ingG(it, f))} g</b>` : ""}`;
 function prepCalc() {
   const t = { kcal: 0, cho: 0, fat: 0, prot: 0, g: 0 };
-  for (const it of FS.prep.ings) { const f = prepFood(it.name), g = ingG(it, f); if (!f || !g) continue; const m = itemMacros({ ...f, g }); for (const k of ["kcal", "cho", "fat", "prot"]) t[k] += m[k]; t.g += g; }
+  for (const it of FS.prep.ings) { const f = ingFood(it), g = ingG(it, f); if (!f || !g) continue; const m = itemMacros({ ...f, g }); for (const k of ["kcal", "cho", "fat", "prot"]) t[k] += m[k]; t.g += g; }
   return t;
 }
 function prepTot() {
@@ -784,33 +787,82 @@ function prepTot() {
 act("cMode", (el) => { FS.cmode = el.dataset.m; renderFoodTab(); });
 act("prepName", (el) => { FS.prep.name = el.value; });
 act("prepW", (el) => { FS.prep.cooked = el.value; prepTot(); });
-act("prepIng", (el) => { const k = +el.dataset.k, it = FS.prep.ings[k]; it[el.dataset.f] = el.value; if (el.dataset.f === "name") { const w = $("#pw" + k); if (w) w.textContent = it.name && !prepFood(it.name) ? PREP_WARN : ""; }
-  const ok = $("#pok" + k), f = prepFood(it.name); if (ok && f) ok.innerHTML = prepOk(f, it); prepTot(); });
+act("prepIng", (el) => { const k = +el.dataset.k, it = FS.prep.ings[k]; it[el.dataset.f] = el.value; if (el.dataset.f === "name") { const w = $("#pw" + k); if (w) w.textContent = it.name && !ingFood(it) ? PREP_WARN : ""; }
+  const ok = $("#pok" + k), f = ingFood(it); if (ok && f) ok.innerHTML = prepOk(f, it); prepTot(); });
 act("prepUnit", (el) => { const it = FS.prep.ings[+el.dataset.k]; it.u = el.value; if (el.value !== "g" && (num(it.g) || 0) > 20) it.g = "1"; drawPrep(); });
 const PREP_SUG = {};
 act("prepQ", (el) => {
-  const k = +el.dataset.k, it = FS.prep.ings[k]; it.name = el.value; prepTot();
+  const k = +el.dataset.k, it = FS.prep.ings[k]; it.name = el.value;
+  if (it.f) { if (el.value.trim()) { it.f.name = el.value; return; } delete it.f; drawPrep(); return; }
+  prepTot();
   const q = norm(el.value.trim()), box = $("#ps" + k), w = $("#pw" + k); if (!box) return;
   if (q.length < 2) { box.innerHTML = ""; if (w) w.textContent = ""; return; }
   const words = q.split(/\s+/), M = (PREP_POOL || []).filter((f) => { const n = norm(f.name + " " + (f.brand || "")); return words.every((x) => n.includes(x)); })
     .sort((a, b) => (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1) || a.name.length - b.name.length).slice(0, 8);
   PREP_SUG[k] = M;
   box.innerHTML = M.map((f, i) => `<div class="fi" data-a="prepPick" data-k="${k}" data-i="${i}"><span>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ""}<small>${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g</small></span><span class="add">＋</span></div>`).join("");
-  if (w) w.textContent = !M.length && !prepFood(it.name) ? PREP_WARN : "";
+  if (w) w.textContent = !M.length && !ingFood(it) ? PREP_WARN : "";
 });
 act("prepPick", (el) => {
   const k = +el.dataset.k, f = PREP_SUG[k]?.[+el.dataset.i]; if (!f) return;
-  const it = FS.prep.ings[k]; it.name = f.name; it.u = "g"; drawPrep(); setTimeout(() => $$("#prepL .pg")[k]?.focus(), 0);
+  const it = FS.prep.ings[k]; it.name = f.name; it.u = "g"; delete it.f; drawPrep(); setTimeout(() => $$("#prepL .pg")[k]?.focus(), 0);
 });
 act("prepAdd", () => { FS.prep.ings.push({ name: "", g: "", u: "g" }); drawPrep(); setTimeout(() => { const x = $$("#prepL input[data-a-input=prepQ]"); x[x.length - 1]?.focus(); }, 0); });
 act("prepDel", (el) => { FS.prep.ings.splice(+el.dataset.k, 1); if (!FS.prep.ings.length) FS.prep.ings.push({ name: "", g: "", u: "g" }); drawPrep(); });
+// v1.121.0 (Joaquín): en la preparación casera también se puede escanear el envase de un ingrediente y "añadir rápido" uno con sus datos
+function prepQuickHtml() {
+  return `<div class="card prep-quick"><div class="card-t">⚡ Añadir rápido un ingrediente</div><p class="muted small">Para algo que no está en la base: copia los datos de la etiqueta para la cantidad que usaste.</p>
+  <div class="row gap"><label class="grow">Nombre<input id="pqN" placeholder="Ej: salsa de tomate"></label><label style="width:96px">Gramos usados<input id="pqG" type="text" inputmode="decimal" placeholder="Ej: 200"></label></div>
+  <div class="grid4"><label>Kcal<input id="pqK" type="text" inputmode="decimal"></label><label>CHO<input id="pqC" type="text" inputmode="decimal"></label><label>Lípidos<input id="pqF" type="text" inputmode="decimal"></label><label>Proteína<input id="pqP" type="text" inputmode="decimal"></label></div>
+  <p class="muted small">Calorías y macros de esos gramos (no por 100 g).</p>
+  <div class="row gap"><button class="btn primary grow" data-a="prepQuickAdd">Agregar ingrediente</button><button class="btn ghost" data-a="prepQuick">Cancelar</button></div></div>`;
+}
+act("prepQuick", () => { FS.prepQuick = !FS.prepQuick; const b = $("#prepQ"); if (b) b.innerHTML = FS.prepQuick ? prepQuickHtml() : ""; $$('[data-a="prepQuick"].btn.small').forEach((x) => x.classList.toggle("on", !!FS.prepQuick)); if (FS.prepQuick) setTimeout(() => $("#pqN")?.focus(), 0); });
+// agrega un ingrediente con su propio alimento: reemplaza la última fila si está vacía
+function prepPush(f, g = "") {
+  const L = FS.prep.ings, last = L[L.length - 1], it = { name: f.name, g: g === "" ? "" : String(g), u: "g", f };
+  if (last && !String(last.name || "").trim() && !num(last.g)) L[L.length - 1] = it; else L.push(it);
+  drawPrep(); if (g === "") setTimeout(() => $$("#prepL .pg")[FS.prep.ings.length - 1]?.focus(), 0);
+}
+act("prepQuickAdd", async () => {
+  const name = ($("#pqN")?.value || "").trim(), g = num($("#pqG")?.value), k = num($("#pqK")?.value);
+  if (!name) return toast("Ponle nombre al ingrediente"); if (!g) return toast("Indica cuántos gramos usaste"); if (k == null) return toast("Indica al menos las calorías");
+  const C = num($("#pqC").value) || 0, L = num($("#pqF").value) || 0, Pr = num($("#pqP").value) || 0, km = 4 * C + 9 * L + 4 * Pr;
+  if (k > 40 && Math.abs(k - km) / k > 0.2 && !(await confirmBox(km ? `Las calorías (${Math.round(k)}) no calzan con los macros que pusiste (suman ${Math.round(km)} kcal). Revisa la etiqueta. ¿Agregar igual?` : "Pusiste solo calorías. Completa también carbohidratos, grasas y proteína para que la preparación quede bien. ¿Agregar igual?", "Agregar igual"))) return;
+  const x = 100 / g, rd = (v) => Math.round(v * x * 10) / 10;
+  FS.prepQuick = false; $("#prepQ").innerHTML = ""; $$('[data-a="prepQuick"].btn.small').forEach((b) => b.classList.remove("on"));
+  prepPush({ name, quick: true, src: "quick", kcal: rd(k), cho: rd(C), fat: rd(L), prot: rd(Pr) }, g); toast("Ingrediente agregado ✓");
+});
+// código escaneado → busca el producto (tuyo, base de IMA, envasados chilenos, Open Food Facts) y lo deja como ingrediente
+async function prepCode(code) {
+  // escribir el código a mano (iPhone, o "Escribir el código") cierra la hoja de alimentos: se vuelve a abrir en la preparación, con lo anotado
+  if (!$("#prepL")) { FS.tab = "crear"; FS.cmode = "prep"; await openFoodSheet(); }
+  code = String(code || "").trim(); if (!code) return;
+  const add = (f, msg) => { if (msg) toast(msg); prepPush({ ...f, code }); };
+  const mine = (await db.list(P() + "/foods")).find((f) => f.code === code);
+  if (mine && !foodEmpty(mine)) return add(mine, "Encontrado ✓");
+  const shared = await db.get(BC(code));
+  if (shared && !foodEmpty(shared)) { saveBarcode(shared); return add(shared, "Encontrado en la base de IMA ✓"); }
+  const cl = (await getOffCL()).find((f) => f.code === code);
+  if (cl) { saveBarcode(cl); return add(cl, "Encontrado ✓"); }
+  const notFound = (m) => { toast(m); FS.prepQuick = true; const b = $("#prepQ"); if (b) b.innerHTML = prepQuickHtml(); const n = $("#pqN"), kn = mine || shared; if (n && kn?.name && kn.name !== "Producto") n.value = kn.name; setTimeout(() => $("#pqN")?.focus(), 0); };
+  if (!navigator.onLine) return notFound("Sin conexión: copia los datos de la etiqueta en ⚡ Añadir rápido");
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,brands,nutriments,serving_quantity`).then((r) => r.json());
+    if (r.status !== 1) return notFound("Este código no está en ninguna base. Copia los datos de la etiqueta en ⚡ Añadir rápido");
+    const f = offToFood(r.product, code);
+    if (f.incomplete) { notFound(`Encontré “${f.name}”, pero sin tabla nutricional. Cópiala en ⚡ Añadir rápido`); const n = $("#pqN"); if (n) n.value = f.name; return; }
+    saveBarcode(f); add(f, "Encontrado ✓");
+  } catch { notFound("No se pudo consultar Open Food Facts. Copia los datos en ⚡ Añadir rápido"); }
+}
 act("prepSave", async () => {
   const name = ($("#pN")?.value || "").trim(), t = prepCalc(), w = num(FS.prep.cooked) || 0;
   if (!name) return toast("Ponle nombre a la preparación"); if (!t.g) return toast("Agrega los ingredientes con su cantidad"); if (!w) return toast("Falta el peso total de la preparación lista");
   const food = { type: "alimento", prep: true, name, src: "custom", kcal: (t.kcal * 100) / w, cho: (t.cho * 100) / w, fat: (t.fat * 100) / w, prot: (t.prot * 100) / w, cookedG: w,
-    ings: FS.prep.ings.filter((x) => ingG(x)).map((x) => ({ name: x.name, g: Math.round(ingG(x) * 10) / 10, ...((x.u || "g") !== "g" ? { u: x.u, q: num(x.g) } : {}) })) };
+    ings: FS.prep.ings.filter((x) => ingG(x)).map((x) => ({ name: x.name, g: Math.round(ingG(x) * 10) / 10, ...((x.u || "g") !== "g" ? { u: x.u, q: num(x.g) } : {}),
+      ...(x.f?.code ? { code: x.f.code } : {}), ...(x.f?.quick ? { quick: true, kcal: x.f.kcal, cho: x.f.cho, fat: x.f.fat, prot: x.f.prot } : {}) })) };
   const id = uid(); await db.set(`${P()}/foods/${id}`, food); toast("Preparación guardada ✓");
-  FS.prep = { ings: [{ name: "", g: "", u: "g" }], cooked: "", name: "" }; PREP_POOL = null; FS.cmode = "prod";
+  FS.prep = { ings: [{ name: "", g: "", u: "g" }], cooked: "", name: "" }; FS.prepQuick = false; PREP_POOL = null; FS.cmode = "prod";
   FS.tab = "frec"; $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
 });
 // v1.81.0 (Joaquín): foto de la tabla nutricional → kcal y macros se copian solos (el cliente revisa antes de crear)
@@ -904,9 +956,9 @@ act("itemDel", async (el) => { const d = await getDay(S.date); d.meals[el.datase
 
 // Código de barras: cámara (Chrome Android) + Open Food Facts
 act("scan", async (el) => {
-  const into = el.dataset.into;
+  const into = el.dataset.into, lookupCode = el.dataset.prep ? prepCode : lookupCodeFood;
   if (!("BarcodeDetector" in window)) {
-    const code = await promptBox("Tu navegador no puede escanear. Escribe el código de barras:"); if (code) return into ? ($("#" + into).value = code) : lookupCode(code); return;
+    const code = await promptBox("Tu navegador no puede escanear. Escribe el código de barras:"); if (el.dataset.prep) return prepCode(code); if (code) return into ? ($("#" + into).value = code) : lookupCode(code); return;
   }
   const holder = document.createElement("div"); holder.className = "scanner";
   holder.innerHTML = `<video playsinline muted></video><div class="scan-frame"></div><p>Apunta al código de barras</p><button class="btn" id="scanX">Cancelar</button><button class="btn ghost small" id="scanM">Escribir el código</button>`;
@@ -914,7 +966,7 @@ act("scan", async (el) => {
   const video = holder.querySelector("video"); let stream, stop = false;
   const end = () => { stop = true; stream?.getTracks().forEach((t) => t.stop()); holder.remove(); };
   holder.querySelector("#scanX").onclick = end;
-  holder.querySelector("#scanM").onclick = async () => { end(); const c = await promptBox("Código de barras"); if (c) into ? ($("#" + into).value = c) : lookupCode(c); };
+  holder.querySelector("#scanM").onclick = async () => { end(); const c = await promptBox("Código de barras"); if (el.dataset.prep) return prepCode(c); if (c) into ? ($("#" + into).value = c) : lookupCode(c); };
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
     video.srcObject = stream; await video.play();
@@ -962,7 +1014,7 @@ async function createFromCode(code, f, msg) {
   const set = (id, v) => { const el = $("#" + id); if (el && v) el.value = v; };
   set("nCode", code); set("nN", f?.name && f.name !== "Producto" ? f.name : ""); set("nB", f?.brand);
 }
-async function lookupCode(code) {
+async function lookupCodeFood(code) {
   code = String(code).trim();
   // Lo guardado (tuyo o de la base compartida) se usa solo si tiene datos; si quedó en 0 se vuelve a buscar
   const mine = (await db.list(P() + "/foods")).find((f) => f.code === code);

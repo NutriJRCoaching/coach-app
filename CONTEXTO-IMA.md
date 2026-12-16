@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 15-dic-2026, versión **1.120.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 16-dic-2026, versión **1.121.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1473,3 +1473,14 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín: "no me aparece que mis clientes tengan pendiente enviar sus check-in, tiene que aparecer". Con datos reales: Gabriel y René SÍ tenían "No ha enviado el check-in de la semana 3", pero desde v1.116 eso va en `A.cli` (lo del cliente) y el rediseño de v1.119.3/v1.120 lo escondía (Clientes decía "Al día", menú los plegaba en "al día"). Vicente (check-in lunes) no lo había enviado y no salía porque `ciOverdue` esperaba a que pasara el día de check-in + 1.
 - `ciDueNow` (data.js, reemplaza a `ciOverdue` en alerts.js): la semana cuyo check-in ya tocaba desde el MISMO día de check-in; ese día el aviso dice "Hoy le toca enviar el check-in de la semana N (aún no lo envía)" y después "No ha enviado el check-in de la semana N" (ambos en `CLIENT_TASK`). Plazo de 3 días igual.
 - Dónde se ve lo del cliente (no suma a tus pendientes): **Hoy** → tarjeta "Le toca a tus clientes" (`waitCard`, arriba de Ayer en resumen, check-ins primero y conteo de check-ins sin enviar); **Clientes** → 2ª insignia "Cliente: N" en Estado y la lista "Le toca al cliente" al desplegar; **menú** → grupo "Le toca al cliente" entre "Con pendientes" y "al día".
+
+## v1.121.0 (16-dic) — Preparación casera: escanear y "añadir rápido" ingredientes (pedido de Joaquín)
+- Joaquín: "en crear una preparación casera, que se pueda escanear el código (dijo QR; es el de barras del envase) y poner la opción de agregar rápido".
+- **Crear → Preparación casera**, bajo los ingredientes: `＋ Ingrediente` · `Escanear` (mismo act `scan` con `data-prep="1"`) · `⚡ Añadir rápido` (act `prepQuick`, abre `prepQuickHtml()` en `#prepQ`).
+- Un ingrediente puede traer **su propio alimento** `it.f` (por 100 g); `ingFood(it) = it.f || prepFood(it.name)` reemplaza a `prepFood` en `ingG`, `prepCalc`, `drawPrep`. Al escribir sobre su nombre solo lo renombra (si lo borra entero vuelve a ser ingrediente de la base); elegir uno de la lista quita `it.f`.
+- **Escanear** → `prepCode(code)`: busca igual que el escáner normal (tus alimentos → base compartida `barcodes` → envasados chilenos → Open Food Facts) y agrega el ingrediente con el cursor en la cantidad (`prepPush`, reemplaza la última fila si está vacía; ofrece "Porción" si el producto la trae). Lo encontrado se guarda en la base compartida (`saveBarcode`). Si no está o no hay señal, abre ⚡ Añadir rápido con el nombre si se conoce. El act `scan` ahora llama `lookupCodeFood` (antes `lookupCode`) en el modo normal.
+- Escribir el código a mano (iPhone sin `BarcodeDetector`, o "Escribir el código") abre `promptBox`, que cierra la hoja de alimentos: `prepCode` la vuelve a abrir en Crear → Preparación casera con todo lo anotado (también si cancela).
+- **⚡ Añadir rápido**: nombre, gramos usados, kcal/CHO/lípidos/proteína **de esos gramos** (no por 100 g); se pasa a por 100 g (`quick: true`) para que cambiar los gramos escale. Mismo aviso que "Añadir rápido" si las kcal no calzan con los macros (±20 %).
+- Al guardar, `ings` anota `code` de los escaneados y `quick` + macros por 100 g de los rápidos. La fila muestra "✓ Escaneado · …" o "✓ Añadido rápido · …".
+- CSS: bloque "v1.121.0" al final de app.css (`.prep-acts`, `.prep-quick`). Probado en demo (rápido + código de envasado chileno escrito a mano + guardar).
+
