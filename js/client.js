@@ -746,17 +746,21 @@ act("quickAdd", async () => {
 let PREP_POOL = null;
 function prepHtml() {
   const p = (FS.prep ||= { ings: [{ name: "", g: "", u: "g" }], cooked: "", name: "" }); PREP_POOL = null;
+  if (p.editId) return `<button class="btn ghost small" data-a="prepCancel">‹ Mis alimentos</button><h3>Editar preparación</h3>
+  <p class="muted small">Revisa cada ingrediente: debajo sale cuánto aporta. Si uno no aparece con ✓, no se está contando.</p>` + prepBody(p);
   return `<div class="guide"><b>Para lo que cocinas en casa y comes en varias porciones</b> (lentejas, cazuela, queque, salsa…).<ol>
     <li>Anota cada ingrediente <b>crudo</b>: todo lo que echaste a la olla, incluido el aceite. Puedes anotarlo en gramos o en medida casera (taza, cucharada, unidad…).</li>
     <li>Cuando esté lista, <b>pesa la preparación completa</b> (sin la olla: pesa la olla vacía antes y réstala).</li>
-    <li>Guárdala. Después registras solo los gramos que te sirves, y la app calcula sus macros.</li></ol></div>
-  <label>Nombre de la preparación<input id="pN" value="${esc(p.name)}" placeholder="Ej: Lentejas con arroz" data-a-input="prepName"></label>
+    <li>Guárdala. Después registras solo los gramos que te sirves, y la app calcula sus macros.</li></ol></div>` + prepBody(p);
+}
+function prepBody(p) {
+  return `<label>Nombre de la preparación<input id="pN" value="${esc(p.name)}" placeholder="Ej: Lentejas con arroz" data-a-input="prepName"></label>
   <div class="card-t mt">Ingredientes crudos</div><div id="prepL"></div>
   <div class="prep-acts"><button class="btn small" data-a="prepAdd">＋ Ingrediente</button><button class="btn small scanbtn" data-a="scan" data-prep="1" title="Escanear el código de barras del envase">${BARCODE}<span>Escanear</span></button><button class="btn small ${FS.prepQuick ? "on" : ""}" data-a="prepQuick">⚡ Añadir rápido</button></div>
   <div id="prepQ">${FS.prepQuick ? prepQuickHtml() : ""}</div>
   <label class="mt">Peso total de la preparación lista (g)<input id="pW" type="text" inputmode="decimal" value="${p.cooked}" placeholder="Ej: 1850" data-a-input="prepW"></label>
   <div id="prepT" class="prep-tot"></div>
-  <button class="btn primary big" data-a="prepSave">Guardar preparación</button>`;
+  <button class="btn primary big" data-a="prepSave">${p.editId ? "Guardar cambios" : "Guardar preparación"}</button>`;
 }
 async function drawPrep() {
   if (!PREP_POOL) { const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta" && !f.prep); PREP_POOL = [...custom, ...(await getFoodBase())]; }
@@ -770,11 +774,12 @@ async function drawPrep() {
 }
 const PREP_WARN = "No está en la base: elige uno de la lista, escanéalo o usa ⚡ Añadir rápido.";
 // v1.121.0: un ingrediente puede traer su propio alimento (it.f, por 100 g): escaneado o "añadido rápido"
-const ingFood = (it) => it.f || prepFood(it.name);
+const ingFood = (it) => it.f || prepFood(it.name) || (it.code ? PREP_POOL?.find((f) => String(f.code) === String(it.code)) : null);
 const prepFood = (n) => { const k = norm(String(n || "").trim()); return k ? PREP_POOL?.find((f) => norm(f.name) === k) : null; };
 // gramos reales de un ingrediente según su unidad (g, medida casera o porción)
 const ingG = (it, f = ingFood(it)) => { const q = num(it.g) || 0; if (!f || !q) return 0; const o = unitOpts(f).find((x) => x[0] === (it.u || "g")); return q * (o ? o[2] : 1); };
-const prepOk = (f, it) => `✓ ${it.f?.quick ? "Añadido rápido · " : it.f?.code ? "Escaneado · " : ""}${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g${(it.u || "g") !== "g" && ingG(it, f) ? ` · <b>= ${r0(ingG(it, f))} g</b>` : ""}`;
+const prepOk = (f, it) => { const g = ingG(it, f), m = g ? itemMacros({ ...f, g }) : null;
+  return `✓ ${it.f?.quick ? "Añadido rápido · " : it.f?.code ? "Escaneado · " : ""}${r0(f.kcal)} kcal · C ${r1(f.cho)} · L ${r1(f.fat)} · P ${r1(f.prot)} por 100 g${(it.u || "g") !== "g" && g ? ` · <b>= ${r0(g)} g</b>` : ""}${m ? `<br>Aporta: <b>${r0(m.kcal)} kcal</b> · C ${r0(m.cho)} · L ${r0(m.fat)} · <b>P ${r0(m.prot)} g</b>` : ""}`; };
 function prepCalc() {
   const t = { kcal: 0, cho: 0, fat: 0, prot: 0, g: 0 };
   for (const it of FS.prep.ings) { const f = ingFood(it), g = ingG(it, f); if (!f || !g) continue; const m = itemMacros({ ...f, g }); for (const k of ["kcal", "cho", "fat", "prot"]) t[k] += m[k]; t.g += g; }
@@ -784,7 +789,7 @@ function prepTot() {
   const t = prepCalc(), w = num(FS.prep.cooked) || 0, el = $("#prepT"); if (!el) return;
   el.innerHTML = t.g ? `Toda la olla: <b>${r0(t.kcal)} kcal</b> · C ${r0(t.cho)} · L ${r0(t.fat)} · P ${r0(t.prot)} (${r0(t.g)} g crudos)${w ? `<br>Por 100 g de preparación lista: <b>${r0((t.kcal * 100) / w)} kcal</b> · C ${r1((t.cho * 100) / w)} · L ${r1((t.fat * 100) / w)} · P ${r1((t.prot * 100) / w)}` : `<br><span class="muted">Falta el peso total de la preparación lista.</span>`}` : `<span class="muted">Agrega los ingredientes con su cantidad.</span>`;
 }
-act("cMode", (el) => { FS.cmode = el.dataset.m; renderFoodTab(); });
+act("cMode", (el) => { if (FS.prep?.editId) { FS.prep = null; FS.prepQuick = false; } FS.cmode = el.dataset.m; renderFoodTab(); });
 act("prepName", (el) => { FS.prep.name = el.value; });
 act("prepW", (el) => { FS.prep.cooked = el.value; prepTot(); });
 act("prepIng", (el) => { const k = +el.dataset.k, it = FS.prep.ings[k]; it[el.dataset.f] = el.value; if (el.dataset.f === "name") { const w = $("#pw" + k); if (w) w.textContent = it.name && !ingFood(it) ? PREP_WARN : ""; }
@@ -858,12 +863,22 @@ async function prepCode(code) {
 act("prepSave", async () => {
   const name = ($("#pN")?.value || "").trim(), t = prepCalc(), w = num(FS.prep.cooked) || 0;
   if (!name) return toast("Ponle nombre a la preparación"); if (!t.g) return toast("Agrega los ingredientes con su cantidad"); if (!w) return toast("Falta el peso total de la preparación lista");
+  // v1.122.0: un ingrediente escrito que no se eligió de la lista (o sin cantidad) quedaba fuera del cálculo sin aviso
+  const lost = FS.prep.ings.filter((x) => String(x.name || "").trim() && !ingG(x)).map((x) => `${x.name.trim()}${ingFood(x) ? " (sin cantidad)" : ""}`);
+  if (lost.length) { const ok = await confirmBox(`Estos ingredientes NO se están contando: ${lost.join(", ")}. Elígelos de la lista (o escanéalos / ⚡ Añadir rápido) y ponles cantidad. ¿Guardar igual sin ellos?`, "Guardar igual"); if (!$("#fsb")) await openFoodSheet(); if (!ok) return; }
   const food = { type: "alimento", prep: true, name, src: "custom", kcal: (t.kcal * 100) / w, cho: (t.cho * 100) / w, fat: (t.fat * 100) / w, prot: (t.prot * 100) / w, cookedG: w,
     ings: FS.prep.ings.filter((x) => ingG(x)).map((x) => ({ name: x.name, g: Math.round(ingG(x) * 10) / 10, ...((x.u || "g") !== "g" ? { u: x.u, q: num(x.g) } : {}),
       ...(x.f?.code ? { code: x.f.code } : {}), ...(x.f?.quick ? { quick: true, kcal: x.f.kcal, cho: x.f.cho, fat: x.f.fat, prot: x.f.prot } : {}) })) };
+  if (FS.prep.editId) {
+    const id = FS.prep.editId, f0 = (await db.get(`${P()}/foods/${id}`)) || {}, upd = { ...f0, ...food }; delete upd.id;
+    await db.set(`${P()}/foods/${id}`, upd);
+    FS.prep = null; FS.prepQuick = false; PREP_POOL = null; FS.cmode = "mine";
+    await fixLogged(id, name, { kcal: food.kcal, cho: food.cho, fat: food.fat, prot: food.prot });
+    toast("Preparación actualizada ✓"); return $("#fsb") ? renderFoodTab() : openFoodSheet();
+  }
   const id = uid(); await db.set(`${P()}/foods/${id}`, food); toast("Preparación guardada ✓");
   FS.prep = { ings: [{ name: "", g: "", u: "g" }], cooked: "", name: "" }; FS.prepQuick = false; PREP_POOL = null; FS.cmode = "prod";
-  FS.tab = "frec"; $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
+  FS.tab = "frec"; if (!$("#ftabs")) await openFoodSheet(); $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
 });
 // v1.81.0 (Joaquín): foto de la tabla nutricional → kcal y macros se copian solos (el cliente revisa antes de crear)
 act("lblPhoto", () => { const i = $("#lblFile"); if (i) { i.value = ""; i.click(); } });
@@ -901,13 +916,41 @@ function mineHtml(custom) {
 function editFoodHtml(f) {
   const por = f.portion || null, k = por ? por / 100 : 1, v = (x) => (x == null ? "" : r1(x * k));
   return `<button class="btn ghost small" data-a="cMode" data-m="mine">‹ Mis alimentos</button><h3>Editar ${f.prep ? "preparación" : "alimento"}</h3>
-  ${f.prep ? `<p class="muted small">Aporte por 100 g de la preparación lista (calculado con tus ingredientes). Corrige si hace falta.</p>` : ""}
+  ${f.prep ? prepSummary(f) : ""}
   <label>Nombre *<input id="nN" value="${esc(f.name)}"></label>
   ${f.prep ? "" : `<label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl" ${f.type === "supl" ? "selected" : ""}>Suplemento</option></select></label><label>Marca<input id="nB" value="${esc(f.brand || "")}"></label>
   <label>Tamaño de la porción (g)<input id="nPor" type="text" inputmode="decimal" value="${por || ""}" placeholder="Vacío = valores por 100 g"></label>`}
   <p class="muted small">${f.prep ? "Por 100 g:" : "Aporte por porción indicada (o por 100 g si no indicas porción):"}</p>
   <div class="grid4"><label>Kcal<input id="nK" type="text" inputmode="decimal" value="${v(f.kcal)}"></label><label>CHO<input id="nC" type="text" inputmode="decimal" value="${v(f.cho)}"></label><label>Lípidos<input id="nF" type="text" inputmode="decimal" value="${v(f.fat)}"></label><label>Proteína<input id="nP" type="text" inputmode="decimal" value="${v(f.prot)}"></label></div>
   <div class="row gap"><button class="btn danger" data-a="mineDel" data-id="${esc(f.id)}">Borrar</button><button class="btn primary big grow" data-a="mineSave" data-id="${esc(f.id)}">Guardar cambios</button></div>`;
+}
+// v1.122.0 (Joaquín): ver los ingredientes de una preparación y poder editarlos (antes solo se veía el resultado por 100 g)
+function prepSummary(f) {
+  const L = f.ings || [];
+  return `<div class="card prep-sum"><div class="card-t">Ingredientes que anotaste</div>
+  ${L.length ? `<ul>${L.map((x) => `<li><span>${esc(x.name)}${x.quick ? ' <small class="muted">(rápido)</small>' : ""}</span><b>${x.u && x.q ? `${r1(x.q)} ${x.u === "por" ? "porc." : "med."} = ` : ""}${r0(x.g)} g</b></li>`).join("")}</ul>` : `<p class="muted small">Esta preparación no tiene ingredientes guardados.</p>`}
+  ${f.cookedG ? `<p class="small">Peso total de la preparación lista: <b>${r0(f.cookedG)} g</b></p>` : ""}
+  ${L.length ? `<button class="btn primary" data-a="prepEdit" data-id="${esc(f.id)}">✎ Editar ingredientes y peso</button>` : ""}</div>
+  <p class="muted small">O corrige directo el aporte por 100 g:</p>`;
+}
+act("prepEdit", async (el) => {
+  const f = await db.get(`${P()}/foods/${el.dataset.id}`); if (!f) return toast("No se encontró");
+  FS.prep = { editId: el.dataset.id, name: f.name, cooked: f.cookedG ? String(r1(f.cookedG)) : "",
+    ings: (f.ings || []).map((x) => x.quick ? { name: x.name, g: String(x.g), u: "g", f: { name: x.name, quick: true, src: "quick", kcal: x.kcal, cho: x.cho, fat: x.fat, prot: x.prot } }
+      : { name: x.name, g: String(x.u && x.q ? x.q : x.g), u: x.u || "g", ...(x.code ? { code: x.code } : {}) }) };
+  if (!FS.prep.ings.length) FS.prep.ings.push({ name: "", g: "", u: "g" });
+  FS.prepQuick = false; FS.cmode = "prep"; renderFoodTab();
+});
+act("prepCancel", () => { FS.prep = null; FS.prepQuick = false; FS.cmode = "mine"; renderFoodTab(); });
+// Lo ya anotado con un alimento guarda una copia de sus macros: ofrecer corregir también eso (últimos 30 días)
+async function fixLogged(id, name, m) {
+  const days = await getDays(addDays(ymd(), -30), ymd()), hits = [];
+  for (const [dk, d] of Object.entries(days)) { let n = 0; for (const items of Object.values(d.meals || {})) for (const it of items) if (it.fid === id) n++; if (n) hits.push([dk, n]); }
+  const n = sum(hits, (h) => h[1]);
+  if (n && (await confirmBox(`Ya lo anotaste ${n} ${n === 1 ? "vez" : "veces"} en los últimos 30 días. ¿Corregir también esos registros con los datos nuevos?`, "Corregir"))) {
+    for (const [dk] of hits) { const d = await getDay(dk), meals = {}; for (const [ml, items] of Object.entries(d.meals || {})) meals[ml] = items.map((it) => (it.fid === id ? { ...it, name, ...m } : it)); await setDay(dk, { meals }); }
+    refresh();
+  }
 }
 act("mineEdit", (el) => { FS.cmode = "edit"; FS.editId = el.dataset.id; renderFoodTab(); });
 act("mineSave", async (el) => {
@@ -920,14 +963,7 @@ act("mineSave", async (el) => {
   const upd = { name, ...m, ...extra };
   await db.set(`${P()}/foods/${id}`, upd);
   if (f0.code) db.set(BC(f0.code), { name, code: String(f0.code), brand: upd.brand || "", portion: por, ...m, by: S.cid, at: Date.now() });
-  // Lo ya anotado con este alimento guarda una copia de sus macros: ofrecer corregir también eso (últimos 30 días)
-  const days = await getDays(addDays(ymd(), -30), ymd()), hits = [];
-  for (const [dk, d] of Object.entries(days)) { let n = 0; for (const items of Object.values(d.meals || {})) for (const it of items) if (it.fid === id) n++; if (n) hits.push([dk, n]); }
-  const n = sum(hits, (h) => h[1]);
-  if (n && (await confirmBox(`Ya lo anotaste ${n} ${n === 1 ? "vez" : "veces"} en los últimos 30 días. ¿Corregir también esos registros con los datos nuevos?`, "Corregir"))) {
-    for (const [dk] of hits) { const d = await getDay(dk), meals = {}; for (const [ml, items] of Object.entries(d.meals || {})) meals[ml] = items.map((it) => (it.fid === id ? { ...it, name, ...m } : it)); await setDay(dk, { meals }); }
-    refresh();
-  }
+  await fixLogged(id, name, m);
   toast("Cambios guardados ✓"); FS.cmode = "mine"; $("#fsb") ? renderFoodTab() : openFoodSheet();
 });
 act("mineDel", async (el) => {
