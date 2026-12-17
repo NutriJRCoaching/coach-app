@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 16-dic-2026, versión **1.121.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 17-dic-2026, versión **1.122.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1483,4 +1483,13 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - **⚡ Añadir rápido**: nombre, gramos usados, kcal/CHO/lípidos/proteína **de esos gramos** (no por 100 g); se pasa a por 100 g (`quick: true`) para que cambiar los gramos escale. Mismo aviso que "Añadir rápido" si las kcal no calzan con los macros (±20 %).
 - Al guardar, `ings` anota `code` de los escaneados y `quick` + macros por 100 g de los rápidos. La fila muestra "✓ Escaneado · …" o "✓ Añadido rápido · …".
 - CSS: bloque "v1.121.0" al final de app.css (`.prep-acts`, `.prep-quick`). Probado en demo (rápido + código de envasado chileno escrito a mano + guardar).
+
+## v1.122.0 (17-dic) — Ver y editar los ingredientes de una preparación casera (pedido de Joaquín)
+- Joaquín hizo una "ensalada primavera con carne molida" (500 g de cada uno) y la app le daba ~6 g de proteína por 100 g; quería ver qué había anotado. Antes, Crear → Mis alimentos → una preparación solo mostraba el aporte por 100 g.
+- **Ficha de una preparación** (`editFoodHtml` → `prepSummary(f)`): tarjeta "Ingredientes que anotaste" (nombre, cantidad en medida/porción si la usó, gramos), el peso total de la preparación lista y el botón **"✎ Editar ingredientes y peso"** (act `prepEdit`). Debajo sigue la corrección directa del aporte por 100 g.
+- `prepEdit` carga la preparación en el editor (`FS.prep.editId`, ingredientes con su unidad; los rápidos con su `f` por 100 g; los escaneados con `code`, que `ingFood` también reconoce por código en `PREP_POOL`). `prepHtml` en modo edición muestra "Editar preparación" + "‹ Mis alimentos" (act `prepCancel`) sin la guía; `prepBody(p)` es el formulario común. Al guardar se reescribe el MISMO documento (`{...f0, ...food}`) y se ofrece corregir lo ya anotado en los últimos 30 días (`fixLogged`, sacado de `mineSave`, que ahora también lo usa). Cambiar de modo (`cMode`) sale de la edición.
+- Cada ingrediente muestra cuánto **aporta** (kcal · C · L · **P g**) bajo su "✓ … por 100 g" (`prepOk`), para encontrar el que no calza.
+- **Arreglo**: un ingrediente escrito pero no elegido de la lista (o sin cantidad) quedaba fuera del cálculo sin avisar. Ahora `prepSave` lo detecta y pregunta "Estos ingredientes NO se están contando: … ¿Guardar igual sin ellos?" (si cancela, vuelve al editor con todo; `confirmBox` cierra la hoja y se reabre con `openFoodSheet`).
+- Ojo para el caso de Joaquín: 500 g de lechuga + 500 g de carne molida 10 % cruda ≈ 107 g de proteína; con ~1.000 g de preparación lista son ~11 g/100 g. ~6 g/100 g calza con haber pesado la preparación con la olla (~1.700 g) o con un ingrediente que no se contó. No se revisaron sus datos reales (no hay acceso desde este entorno).
+- CSS: bloque "v1.122.0" al final de app.css (`.prep-sum`). Probado en demo (crear con ingrediente no elegido → aviso; ver ingredientes; editar la carne a 600 g → actualiza el mismo alimento).
 

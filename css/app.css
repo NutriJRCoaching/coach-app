@@ -1811,3 +1811,9 @@ tr.dayrow { scroll-margin-top: 90px; }
 .prep-acts .btn.on { border-color: var(--acc); color: var(--acc); }
 .prep-quick { margin-top: 10px; }
 .prep-quick .grid4 label, .prep-quick .row label { margin-top: 6px; }
+
+/* v1.122.0 · Ingredientes de una preparación guardada */
+.prep-sum ul { list-style: none; margin: 4px 0 8px; padding: 0; }
+.prep-sum li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.prep-sum li:last-child { border-bottom: 0; }
+.prep-sum li b { white-space: nowrap; }
