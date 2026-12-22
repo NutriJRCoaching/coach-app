@@ -402,7 +402,7 @@ act("meExAdd", (el) => { const m = cur().meals[+el.dataset.i]; (m.items ||= []).
 act("meLeg", (el) => { cur().leg = el.checked; redraw(); });
 act("mePhase", (el) => { loadMW(S._coachClient, el.dataset.p); redraw(false); }); // lo de la etapa anterior ya quedó guardado solo
 act("meFrom", (el) => { const P = el.dataset.p ? S._coachClient.plans?.[el.dataset.p] : null; Object.assign(MW, { menus: clone(P?.menus || []), pauta: clone(P?.pauta || {}), pautaLeg: clone(P?.pautaLeg || {}), targets: {}, calc: {}, k: 0 }); if (!P) MW.menus = [newMenu("Opción 1")]; MW.exists = true; redraw(); toast(P ? `Copia del plan de ${el.dataset.p}: ajusta las metas y la pauta` : "Plan vacío creado"); });
-act("meTg", (el) => { if (el.value === "") delete MW.targets[el.dataset.k]; else MW.targets[el.dataset.k] = num(el.value); const kg = S._coachClient?.lastKg; if (kg) MW.calc.kg = Math.round(kg * 10) / 10; redraw(); });
+// (v1.124.0) aquí había un segundo act("meTg") más antiguo que pisaba a la calculadora de metas de arriba: eliminado
 act("mePauta", (el) => { const p = el.dataset.p === "l" ? MW.pautaLeg : MW.pauta; if (el.value === "") delete p[el.dataset.g]; else p[el.dataset.g] = num(el.value); MW.openPauta = true; redraw(); });
 act("mePautaOpen", (el) => { MW.openPauta = !el.parentElement.open; });
 act("mePautaCopy", async () => {

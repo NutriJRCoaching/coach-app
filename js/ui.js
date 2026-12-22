@@ -2,7 +2,8 @@
 import { esc } from "./util.js";
 
 const actions = {};
-export const act = (name, fn) => (actions[name] = fn);
+// v1.124.0: dos módulos con la misma acción se pisaban sin aviso (la ✕ de recurrentes no hacía nada): ahora queda en la consola
+export const act = (name, fn) => { if (actions[name] && actions[name] !== fn) console.warn("IMA: acción repetida", name); return (actions[name] = fn); };
 export const beforeActs = []; // v1.92.0: antes de cada acción (historial de Deshacer del panel)
 export const afterActs = [];
 // v1.116.3 (15-dic, fichas mezcladas): acciones que aún están guardando. Antes de cambiar de pantalla/cliente se espera a que

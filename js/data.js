@@ -166,6 +166,15 @@ export const ratioCls = (k, n) => (!n ? "" : k / n >= 0.7 ? "g" : k / n >= 0.4 ?
 export const schedFor = (c, wkey) => c?.weekSched?.[wkey] || c?.schedule || {};
 // Rutinas en el orden en que tocan en la semana del cliente (v1.53.1): días fijos según su semana (que puede partir cualquier día),
 // rotación según su orden; las que no están en el calendario van al final.
+// v1.124.0 (Joaquín): un color por rutina (en la semana, el calendario y el panel), para ver de un vistazo cuál hizo cada día
+// aunque haya movido los días. r.color lo puede elegir el coach; si no, va por el orden de las rutinas.
+export const RCOLORS = ["#3B82F6", "#F59E0B", "#10B981", "#A855F7", "#EC4899", "#06B6D4", "#F97316", "#84CC16"];
+export function routineColor(ordered, rid) {
+  const r = (ordered || []).find((x) => x.id === rid); if (!r) return "#8A8F98";
+  if (r.color) return r.color;
+  const used = new Set(ordered.filter((x) => x.color).map((x) => x.color)), free = RCOLORS.filter((c) => !used.has(c)), auto = ordered.filter((x) => !x.color);
+  return (free.length ? free : RCOLORS)[auto.indexOf(r) % (free.length || RCOLORS.length)];
+}
 export function routinesInOrder(c, routines) {
   const pos = new Map();
   if (c?.rotation?.on) (c.rotation.order || []).forEach((id, i) => pos.has(id) || pos.set(id, i));
@@ -356,11 +365,13 @@ export function changesWeek(r, sessions) {
 }
 // Semana a la que van los ajustes del coach (v1.51, regla de Joaquín): si el cliente aún no entrena en su semana actual,
 // los ajustes son para ESTA semana; si ya entrenó al menos una vez, esperan a la siguiente. Antes de partir: su semana 1.
-export function targetWeek(c, sessions, today = ymd()) {
+// v1.124.0 (Joaquín: "estoy ajustando con la última sesión de referencia: es para la próxima vez que haga esa sesión"): con `rid`
+// se mira solo ESA rutina: si todavía no la hace esta semana, los ajustes son para esta semana aunque ya haya hecho otras.
+export function targetWeek(c, sessions, today = ymd(), rid = null) {
   const st = appStart(c);
   if (st && today < st) return weekInfo(c, st);
   const w = weekInfo(c, today);
-  const trained = (sessions || []).some((s) => s.status === "fin" && !s.imported && s.weekKey === w.key);
+  const trained = (sessions || []).some((s) => s.status === "fin" && !s.imported && s.weekKey === w.key && (!rid || s.routineId === rid));
   return trained ? weekInfo(c, addDays(w.last, 1)) : w;
 }
 // Estado de revisión de una rutina para la semana destino: ok (revisada: con ajustes o sin cambios) · due (tiene datos nuevos
@@ -1251,3 +1262,17 @@ export function exTrend(sessions, routineId, exId, name) {
   }
   return out;
 }
+// v1.124.0 (Joaquín): series o ejercicios que no se hicieron en una sesión (para el resumen del cliente y el panel)
+export function skippedList(s) {
+  const out = [];
+  for (const e of s.exercises || []) {
+    if (e.extra) continue;
+    const empty = (x) => (x.w === "" || x.w == null) && (x.r === "" || x.r == null) && !x.done;
+    const n = e.sides ? Math.ceil(e.sets.length / 2) : e.sets.length, miss = [];
+    for (let k = 0; k < n; k++) { const xs = e.sides ? [e.sets[2 * k], e.sets[2 * k + 1]].filter(Boolean) : [e.sets[k]]; if (xs.every(empty)) miss.push(k + 1); }
+    if (!miss.length) continue;
+    out.push({ name: e.name, all: miss.length === n, miss });
+  }
+  return out;
+}
+

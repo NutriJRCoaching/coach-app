@@ -59,7 +59,7 @@ export async function clientView() {
   if (S.feat.selfTrain) { const rs = await getRoutines(S.cid); S.client.schedule = {}; rs.forEach((r) => (r.days || []).forEach((d) => (S.client.schedule[d] = r.id))); }
   if (["inicio", "comida", "agua", "peso", "sueno", undefined, ""].includes(r)) S.rtNames = Object.fromEntries((await getRoutines(S.cid)).map((x) => [x.id, x.name]));
   const views = { inicio: home, comida: food, agua: waterView, pasos: stepsView, digestion: digestView, entreno: trainView, sesion: () => sessionView(a), encuesta: () => surveyView(a), resumen: () => summaryView(a),
-    progreso: progress, timeline: timelineView, peso: weightView, sueno: sleepView, fotos: photosView, medidas: measuresView,
+    progreso: progress, timeline: timelineView, semana: weekNutView, peso: weightView, sueno: sleepView, fotos: photosView, medidas: measuresView,
     mas: more, plan: planView, calc: calcView, videos: videosView, compras: () => shoppingView(head), checkin: () => checkinView(a), guias: guidesView, equipo: equipView, info: infoView, ajustes: settingsView };
   return (views[r] || home)();
 }
@@ -146,8 +146,8 @@ async function home() {
 
   ${""/* v1.102.2: la lista de metas con la comparación semana a semana es solo para el panel del coach (Joaquín); el cliente ve "Tu foco de esta semana" */}
   <div class="grid2">
-    ${has("home_kcal") ? `<a class="card tile ringtile" href="#comida"><div class="card-t">${duo("kcal")}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<small class="lv0">llevas</small><b>${r0(tot.kcal).toLocaleString("es-CL")}</b><small class="of">${c.kcal ? "de " + (+c.kcal).toLocaleString("es-CL") + " kcal" : "kcal"}</small>`, { size: 92, stroke: 8, color: "var(--i-kcal)", over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${c.kcal ? (tot.kcal > c.kcal ? `${r0(tot.kcal - c.kcal).toLocaleString("es-CL")} sobre tu meta` : `te quedan ${r0(c.kcal - tot.kcal).toLocaleString("es-CL")}`) : ""}</div></a>
-    <a class="card tile mactile" href="#comida"><div class="card-t">${duo("macros")}Macros</div>
+    ${has("home_kcal") ? `<a class="card tile ringtile" href="#semana"><div class="card-t">${duo("kcal")}Calorías ${status(tot.kcal, c.kcal)}</div>${ring(c.kcal ? tot.kcal / c.kcal : 0, `<small class="lv0">llevas</small><b>${r0(tot.kcal).toLocaleString("es-CL")}</b><small class="of">${c.kcal ? "de " + (+c.kcal).toLocaleString("es-CL") + " kcal" : "kcal"}</small>`, { size: 92, stroke: 8, color: "var(--i-kcal)", over: c.kcal && tot.kcal > c.kcal * 1.05 })}<div class="muted small center">${c.kcal ? (tot.kcal > c.kcal ? `${r0(tot.kcal - c.kcal).toLocaleString("es-CL")} sobre tu meta` : `te quedan ${r0(c.kcal - tot.kcal).toLocaleString("es-CL")}`) : ""}</div></a>
+    <a class="card tile mactile" href="${has("macro_guide") ? "#calc" : has("plan_menus") || has("plan_pdf") || has("plan_pauta") ? "#plan" : "#comida"}"><div class="card-t">${duo("macros")}Macros</div>
       <div class="mstack">${[["CHO", tot.cho, c.cho, "y", "c"], ["Lípidos", tot.fat, c.fat, "b", "l"], ["Proteína", tot.prot, c.prot, "g", "p"]].map(([l, v, g, cl, d]) => `<div class="mst ${cl}"><div class="row between"><span><i class="mdot ${d}"></i>${l}</span><span><b>${r0(v)}</b><small class="de"> de ${g || "–"} g</small>${g && v >= g * 0.95 ? ' <i class="ok">✓</i>' : ""}</span></div>${mini(v, g, cl)}</div>`).join("")}</div></a>` : ""}
     ${has("home_water") ? `<a class="card tile ringtile" href="#agua"><div class="card-t">${duo("agua")}Agua ${done(water, waterGoal)}</div>${ring(water / waterGoal, `<small class="lv0">llevas</small><b>${r1(water / 1000)}</b><small class="of">de ${r1(waterGoal / 1000)} L</small>`, { size: 86, stroke: 8, color: "var(--i-agua)" })}<div class="foot">${WB.map((ml) => `<button class="btn tiny" data-a="water" data-ml="${ml}">+${ml}</button>`).join("")}</div></a>` : ""}
     ${has("home_steps") ? `<a class="card tile ringtile" href="#pasos"><div class="card-t">${duo("pasos")}Pasos ${done(day.steps, c.steps)}</div>${ring((day.steps || 0) / (c.steps || 8000), `<small class="lv0">llevas</small><b>${(day.steps || 0).toLocaleString("es-CL")}</b><small class="of">de ${((c.steps || 8000) / 1000).toLocaleString("es-CL")} mil</small>`, { size: 86, stroke: 8, color: "var(--i-pasos)" })}<div class="foot"><button class="btn tiny" data-a="stepsEdit">${day.steps ? `✎ ${Math.round((day.steps / (c.steps || 8000)) * 100)} % de tu meta` : "＋ Anotar pasos"}</button></div></a>` : ""}
@@ -286,7 +286,10 @@ act("stepsEdit", async () => {
 });
 act("stepsSave", async () => {
   const st = num($("#stepsI").value) || 0; await setDay(S.date, { steps: st }); closeSheet(); refresh();
-  const m = stepsMsg(st, S.client?.steps || 8000); if (m) setTimeout(() => sheet(m.title, `<div class="nightbox"><div class="nb-ic">${m.ic}</div><p>${m.body}</p><button class="btn primary big" data-a="closeSheet">${m.btn}</button></div>`), 350);
+  // v1.124.0 (Joaquín): en un día que ya terminó no tiene sentido "te faltan X pasos / camina N minutos": solo se celebra si cumplió
+  const goal = S.client?.steps || 8000, past = S.date < ymd(), m = past ? (st >= goal ? stepsMsg(st, goal) : null) : stepsMsg(st, goal);
+  if (past && !m) toast("Pasos anotados");
+  if (m) setTimeout(() => sheet(m.title, `<div class="nightbox"><div class="nb-ic">${m.ic}</div><p>${m.body}</p><button class="btn primary big" data-a="closeSheet">${m.btn}</button></div>`), 350);
 });
 // Cuánto te falta y una caminata sugerida (~100 pasos por minuto)
 export function stepsMsg(st, goal) {
@@ -373,7 +376,7 @@ async function food() {
     const ph = photos.filter((p) => p.meal === m);
     return `<div class="card meal ${items.length ? "" : "empty"}"><div class="mh"><div><b>${m}</b><small class="mtot"><b>${r0(mt.kcal)} kcal</b><i class="mc">C ${r0(mt.cho)}</i><i class="ml">L ${r0(mt.fat)}</i><i class="mp">P ${r0(mt.prot)}</i></small></div>
     <div class="row"><button class="icon-btn" data-a="mealMenu" data-m="${m}">⋯</button><button class="icon-btn add" data-a="addFood" data-m="${m}">${I.plus}</button></div></div>
-    ${REC.filter((r) => r.meal === m).map((r) => `<div class="fi recsug"><span>🔁 ${esc(r.it.name)}<small>${r.it.per100 === false ? "" : r0(r.it.g) + " g · "}${r0(itemMacros(r.it).kcal)} kcal · ¿lo comiste hoy?</small></span><span class="row gap"><button class="btn tiny primary" data-a="recDo" data-id="${r.id}">Comí</button><button class="btn tiny ghost" data-a="recDo" data-id="${r.id}" data-v="no">Hoy no</button><button class="icon-btn" data-a="recStop" data-id="${r.id}" title="Dejar de sugerir">✕</button></span></div>`).join("")}
+    ${REC.filter((r) => r.meal === m).map((r) => `<div class="fi recsug"><span>🔁 ${esc(r.it.name)}<small>${r.it.per100 === false ? "" : r0(r.it.g) + " g · "}${r0(itemMacros(r.it).kcal)} kcal · ¿lo comiste hoy?</small></span><span class="row gap"><button class="btn tiny primary" data-a="recDo" data-id="${r.id}">Comí</button><button class="btn tiny ghost" data-a="recDo" data-id="${r.id}" data-v="no">Hoy no</button><button class="icon-btn" data-a="recurX" data-id="${r.id}" title="Quitar">✕</button></span></div>`).join("")}
     ${items.map((it, i) => `<div class="fi" data-a="editItem" data-m="${m}" data-i="${i}">${(() => { const x = itemMacros(it); return `<span>${esc(it.name)}<small>${r0(it.g)} g</small><small class="imac"><i class="mc">C ${r1(x.cho)}</i><i class="ml">L ${r1(x.fat)}</i><i class="mp">P ${r1(x.prot)}</i></small></span><span>${r0(x.kcal)} kcal</span>`; })()}</div>`).join("")}
     ${m === nextEmpty && saved.length && S.date >= addDays(ymd(), -1) ? `<div class="qsaved">⭐ ${saved.map((r) => `<button class="chip" data-a="addRecipe" data-id="${r.id}" data-m="${m}">${esc(r.name)}</button>`).join("")}</div>` : ""}
     ${day.mealNotes?.[m] ? `<div class="note">📝 ${esc(day.mealNotes[m])}</div>` : ""}
@@ -396,7 +399,7 @@ act("mealMenu", (el) => {
   const m = el.dataset.m;
   sheet(m, `<button class="btn block" data-a="mealNote" data-m="${m}">📝 Añadir nota</button>
   <label class="btn block">📷 Añadir foto<input type="file" accept="image/*" hidden data-a-change="mealPhoto" data-m="${m}"></label>
-  <button class="btn block" data-a="mealCopy" data-m="${m}">⧉ Copiar desde ayer</button>
+  <button class="btn block" data-a="mealCopy" data-m="${m}">⧉ Copiar de otro día…</button>
   ${S.date !== ymd() ? `<button class="btn block" data-a="mealToToday" data-m="${m}">⇢ Copiar esta comida a hoy</button>` : ""}
   <button class="btn block" data-a="mealRecipe" data-m="${m}">⭐ Guardar esta comida <small class="muted">(para repetirla con un toque)</small></button>
   <button class="btn block danger" data-a="mealClear" data-m="${m}">Vaciar comida</button>`);
@@ -411,10 +414,24 @@ act("mealPhoto", async (el) => {
   await db.set(`${P()}/photos/${id}`, { kind: "comida", meal: el.dataset.m, date: S.date, week: weekInfo(S.client, S.date).key, data, at: Date.now() });
   closeSheet(); toast("Foto guardada"); refresh();
 });
-act("mealCopy", async (el) => {
-  const m = el.dataset.m, y = await getDay(addDays(S.date, -1)), d = await getDay(S.date);
-  if (!(y.meals?.[m] || []).length) return toast("Ayer no hay nada en " + m);
-  await setDay(S.date, { meals: { ...(d.meals || {}), [m]: [...(d.meals?.[m] || []), ...y.meals[m]] } }); closeSheet(); refresh();
+// v1.124.0 (Joaquín: "mi comida 5 de hoy puede ser mi comida 1 de ayer"): se ve el día anterior completo (y se puede ir más atrás)
+// y se elige qué comida copiar a la comida de hoy.
+async function mealCopySheet(m, src) {
+  const y = await getDay(src), ms = mealList(y).filter((k) => (y.meals?.[k] || []).length), extra = Object.keys(y.meals || {}).filter((k) => !ms.includes(k) && (y.meals[k] || []).length);
+  const list = [...ms, ...extra], back = addDays(src, -1), fwd = addDays(src, 1), maxD = addDays(S.date, -1);
+  const it = (x) => `${esc(x.name)}${x.per100 === false ? "" : ` <small class="muted">${r0(x.g)} g</small>`}`;
+  sheet(`Copiar a ${m}`, `<div class="row between"><button class="btn small ghost" data-a="mealCopyDay" data-m="${esc(m)}" data-d="${back}">‹</button><b>${src === addDays(ymd(), -1) ? "Ayer · " : ""}${fmtDate(src)}</b><button class="btn small ghost" data-a="mealCopyDay" data-m="${esc(m)}" data-d="${fwd}" ${fwd > maxD ? "disabled" : ""}>›</button></div>
+    ${list.length ? list.map((k) => { const items = y.meals[k], kc = items.reduce((t, x) => t + itemMacros(x).kcal, 0);
+      return `<div class="card mt"><div class="row between"><b>${esc(k)}</b><small class="muted">${r0(kc)} kcal</small></div><div class="small">${items.map(it).join(" · ")}</div>
+        <button class="btn primary block mt" data-a="mealCopyFrom" data-m="${esc(m)}" data-src="${esc(k)}" data-d="${src}">Copiar a ${esc(m)}</button></div>`; }).join("")
+      : `<p class="muted center pad">Ese día no tiene comidas registradas.</p>`}`);
+}
+act("mealCopy", (el) => mealCopySheet(el.dataset.m, addDays(S.date, -1)));
+act("mealCopyDay", (el) => mealCopySheet(el.dataset.m, el.dataset.d));
+act("mealCopyFrom", async (el) => {
+  const m = el.dataset.m, y = await getDay(el.dataset.d), d = await getDay(S.date), items = (y.meals?.[el.dataset.src] || []).map(({ t, ...x }) => x);
+  if (!items.length) return toast("Esa comida está vacía");
+  await setDay(S.date, { meals: { ...(d.meals || {}), [m]: [...(d.meals?.[m] || []), ...items] } }); closeSheet(); toast(`Copiado: ${el.dataset.src} → ${m}`); refresh();
 });
 act("mealToToday", async (el) => {
   const m = el.dataset.m, src = await getDay(S.date), items = (src.meals?.[m] || []).map(({ t, ...x }) => x); if (!items.length) return toast("Esta comida está vacía");
@@ -434,9 +451,18 @@ act("recDo", async (el) => {
   const L = await recurring(), r = L.find((x) => x.id === el.dataset.id); if (!r) return;
   const d = await getDay(S.date), done = { ...(d.recDone || {}), [r.id]: el.dataset.v === "no" ? "no" : true };
   const meals = el.dataset.v === "no" ? d.meals || {} : { ...(d.meals || {}), [r.meal]: [...(d.meals?.[r.meal] || []), { ...r.it }] };
-  await setDay(S.date, { meals, recDone: done }); refresh();
+  await setDay(S.date, { meals, recDone: done }); closeSheet(); refresh();
 });
-act("recStop", async (el) => { if (!(await confirmBox("¿Dejar de sugerirlo? Lo ya registrado se mantiene.", "Dejar de sugerir"))) return; const L = (await recurring()).filter((x) => x.id !== el.dataset.id); await db.set(`${P()}/settings/recurring`, { items: L }); refresh(); });
+// v1.124.0 (Joaquín: "presiono la X y no pasa nada"): el nombre "recStop" lo usaba también la grabadora (recorder.js) y le ganaba.
+// Ahora la ✕ pregunta: quitarlo solo de hoy o dejar de sugerirlo (ya no es recurrente).
+act("recurX", async (el) => {
+  const r = (await recurring()).find((x) => x.id === el.dataset.id); if (!r) return;
+  sheet("Quitar sugerencia", `<p>🔁 <b>${esc(r.it.name)}</b> · ${esc(r.meal)}</p>
+    <button class="btn block" data-a="recDo" data-id="${r.id}" data-v="no">Quitar solo de hoy</button>
+    <button class="btn danger block" data-a="recurStop" data-id="${r.id}">Dejar de sugerirlo (ya no lo como seguido)</button>
+    <p class="muted small">Lo que ya registraste se mantiene.</p>`);
+});
+act("recurStop", async (el) => { const L = (await recurring()).filter((x) => x.id !== el.dataset.id); await db.set(`${P()}/settings/recurring`, { items: L }, false); closeSheet(); toast("Listo: ya no te lo sugiero"); refresh(); });
 act("mealClear", async (el) => { if (!(await confirmBox("¿Vaciar " + el.dataset.m + "?"))) return; const d = await getDay(S.date); await setDay(S.date, { meals: { ...(d.meals || {}), [el.dataset.m]: [] } }); closeSheet(); refresh(); });
 act("mealRecipe", async (el) => {
   const d = await getDay(S.date), items = d.meals?.[el.dataset.m] || []; if (!items.length) return toast("La comida está vacía");
@@ -2069,7 +2095,31 @@ export function weeksTable(raw, days, routines, sessions, today = ymd()) {
 }
 // Mes que se ve en el calendario nutricional del Timeline (se puede avanzar o retroceder)
 const TLM = { m: null };
-act("tlMonth", (el) => { TLM.m = el.dataset.m; refresh(); });
+act("tlMonthC", (el) => { TLM.m = el.dataset.m; refresh(); });
+// v1.124.0 (Joaquín): tocar Calorías en el inicio abre cómo va la semana: cada día con sus calorías y macros y el promedio vs la meta
+let WKN = 0; // semanas hacia atrás
+async function weekNutView() {
+  const raw = S.raw || {}, today = ymd(), base = weekInfo(raw, today), w = weekInfo(raw, addDays(base.first, -7 * WKN)), t = applyStage(raw, w.first);
+  const days = await getDays(w.first, w.last), ph = t.phase || "";
+  const D3 = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  const rows = w.days.map((d) => { const x = days[d] || {}, reg = Object.values(x.meals || {}).some((m) => m.length); return { d, reg, fut: d > today, T: reg ? dayTotals(x) : null }; });
+  const R = rows.filter((r) => r.reg), av = (k) => (R.length ? R.reduce((a, r) => a + r.T[k], 0) / R.length : null);
+  const goal = { kcal: t.kcal, cho: t.cho, fat: t.fat, prot: t.prot };
+  const cell = (k, v) => (v == null ? `<td class="dim">—</td>` : `<td class="${judge(k, v, goal[k], ph)}">${r0(v).toLocaleString("es-CL")}</td>`);
+  return `${head("Tu semana", "inicio")}
+  <div class="card"><div class="row between"><button class="icon-btn" data-a="wkNav" data-n="1">‹</button><div class="center"><b>Semana ${w.n}</b><div class="muted small">${fmtDate(w.first)} – ${fmtDate(w.last)}${ph ? ` · ${esc(ph)}` : ""}</div></div><button class="icon-btn" data-a="wkNav" data-n="-1" ${WKN ? "" : "disabled"}>›</button></div>
+  <div class="stats3 mt"><div><b>${R.length}/${rows.filter((r) => !r.fut).length || 0}</b><small>Días registrados</small></div><div><b>${av("kcal") != null ? r0(av("kcal")).toLocaleString("es-CL") : "—"}</b><small>Kcal promedio</small></div><div><b>${goal.kcal ? (+goal.kcal).toLocaleString("es-CL") : "—"}</b><small>Tu meta</small></div></div></div>
+  <div class="card" style="padding:8px"><table class="xl wkn"><thead><tr><th></th><th>Kcal</th><th>CHO</th><th>Lip</th><th>Prot</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr class="${r.d === today ? "cur" : ""}" ${r.reg ? `data-a="wkDay" data-d="${r.d}" role="button"` : ""}><td><b>${D3[parseYmd(r.d).getDay()]}</b> <small class="muted">${parseYmd(r.d).getDate()}</small></td>${r.reg ? ["kcal", "cho", "fat", "prot"].map((k) => cell(k, r.T[k])).join("") : `<td colspan="4" class="dim small">${r.fut ? "" : "sin registro"}</td>`}</tr>`).join("")}
+    <tr class="avgrow"><td><b>Promedio</b></td>${["kcal", "cho", "fat", "prot"].map((k) => cell(k, av(k))).join("")}</tr>
+    <tr class="goalrow"><td><b>🎯 Meta</b></td>${["kcal", "cho", "fat", "prot"].map((k) => `<td>${goal[k] ? r0(goal[k]).toLocaleString("es-CL") : "—"}</td>`).join("")}</tr>
+  </tbody></table>
+  <div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span></div>
+  <p class="muted small center">Toca un día para ver lo que comiste.</p></div>
+  ${has("prog_timeline") ? `<a class="btn block" href="#timeline">Ver todas las semanas (Timeline)</a>` : ""}`;
+}
+act("wkNav", (el) => { WKN = Math.max(0, WKN + +el.dataset.n); refresh(); });
+act("wkDay", (el) => { S.date = el.dataset.d; go("comida"); });
 async function timelineView() {
   const raw = S.raw || {}, today = ymd(), cur = weekInfo(raw, today);
   const [days, routines, sessions] = await Promise.all([getDays(raw.startDate || addDays(today, -90), today), getRoutines(S.cid), getSessions(S.cid)]);
@@ -2077,7 +2127,7 @@ async function timelineView() {
   const next = st.find((s) => +s.from > cur.n), curStage = stageAt(raw, today);
   return `${head("Timeline", "progreso")}
   ${has("macro_guide") ? (() => { const sc = raw.selfCalc; return `<a class="card" href="#calc"><div class="card-t">Tu objetivo</div>${sc?.kcal ? `<b>${esc(sc.goalName || "")}</b> · ${(+sc.kcal).toLocaleString("es-CL")} kcal · P ${sc.prot} · G ${sc.fat} · C ${sc.cho} g<div class="muted small">Lo eliges tú en tu calculadora de macros · toca para ajustarlo</div>` : `<span class="muted small">Aún no calculas tus macros: toca para hacerlo.</span>`}</a>`; })()
-  : `<div class="card"><div class="card-t">Calendario nutricional</div>${monthCal(raw, { month: TLM.m || today.slice(0, 7), nav: "tlMonth" })}
+  : `<div class="card"><div class="card-t">Calendario nutricional</div>${monthCal(raw, { month: TLM.m || today.slice(0, 7), nav: "tlMonthC" })}
   ${curStage ? `<div class="note"><b style="color:${phaseColor(curStage.phase)}">${esc(curStage.phase)}</b> · semanas ${curStage.from} a ${curStage.to}${curStage.note ? ` · ${esc(curStage.note)}` : ""}</div>` : ""}
   ${next ? `<div class="small muted">Próxima etapa: <b style="color:${phaseColor(next.phase)}">${esc(next.phase)}</b> desde la semana ${next.from}</div>` : ""}</div>`}
   ${has("feedback") ? await fbHistoryCard() : ""}

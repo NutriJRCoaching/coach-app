@@ -158,7 +158,7 @@ async function drawME() {
   <textarea id="meT" rows="3" placeholder="Ej: codos pegados, bajar en 3 segundos, asiento en el 4" data-a-input="meTips">${esc(e.notes || "")}</textarea>
   <div class="small mt"><b>Foto de la máquina</b> <small class="muted">(opcional · también la ves al entrenar, en Tips)</small></div>
   <div class="thumbs">${photos.map((p, k) => `<span class="thw"><img src="${p}" data-zoom alt=""><button class="thx" data-a="mePhotoDel" data-k="${k}" aria-label="Eliminar foto">✕</button></span>`).join("")}<label class="padd">📷<input type="file" accept="image/*" capture="environment" hidden data-a-change="mePhoto"></label></div>
-  <div class="row gap mt">${ME.k >= 0 ? `<button class="btn danger" data-a="meDel">Quitar</button>` : ""}<button class="btn primary big grow" data-a="meOk">${ME.k < 0 ? "Agregar a la rutina" : "Listo"}</button></div>`, { full: true });
+  <div class="row gap mt">${ME.k >= 0 ? `<button class="btn danger" data-a="mrExDel">Quitar</button>` : ""}<button class="btn primary big grow" data-a="meOk">${ME.k < 0 ? "Agregar a la rutina" : "Listo"}</button></div>`, { full: true });
 }
 const repsWarn = () => (ME.lo < 4 || ME.hi > 12 ? "⚠ Lo recomendado es entre 4 y 12 repeticiones." : ME.hi - ME.lo > 4 ? "Tip: un rango más acotado (ej. 6–8) te ayuda a saber cuándo subir el peso." : "");
 act("meBack", () => { ME = null; drawMR(); });
@@ -186,7 +186,7 @@ act("mePhotoDel", async (el) => {
   const n = (await db.get(`${P()}/exnotes/${ME.e.id}`).catch(() => null)) || {}, ph = [...(n.photos || [])]; ph.splice(+el.dataset.k, 1);
   await db.set(`${P()}/exnotes/${ME.e.id}`, { photos: ph }); ME.e.photo = ph.length > 0; drawME();
 });
-act("meDel", () => { MR.exercises.splice(ME.k, 1); ME = null; drawMR(); });
+act("mrExDel", () => { MR.exercises.splice(ME.k, 1); ME = null; drawMR(); });
 act("meOk", () => {
   const e = ME.e; e.name = ($("#meN")?.value || e.name).trim(); e.notes = $("#meT")?.value ?? e.notes;
   if (!e.name) return toast("Ponle nombre al ejercicio"); if (!e.cat) return toast("Elige el grupo muscular");
