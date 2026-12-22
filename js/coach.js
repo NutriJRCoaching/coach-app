@@ -18,7 +18,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
+import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -807,6 +807,7 @@ async function sessionsView(c, w) {
     <div class="row gap small">${sesPills(s, RD)}</div></div>
     ${surveyPills(sv) ? `<div class="row gap small" style="flex-wrap:wrap">${surveyPills(sv)}</div>` : ""}
     ${ogymHtml(s)}
+    ${(() => { const L = skippedList(s); return L.length ? `<div class="skipbox small"><b>⏭ Quedó pendiente:</b> ${L.map((x) => `${esc(x.name)} (${x.all ? "no lo hizo" : "S" + x.miss.join(", S")})`).join(" · ")}</div>` : ""; })()}
     ${oi?.changed ? orderHtml(s) : ""}
     <details class="rdet" id="rdet-${s.id}"><summary class="small muted">Preparación para la sesión</summary>${readyHtml(RD, { title: c.sex === "F" ? "¿Qué tan preparada llegó?" : "¿Qué tan preparado llegó?" })}</details>
     ${s.comment ? `<div class="note">💬 ${esc(s.comment)}</div>` : ""}
@@ -871,10 +872,12 @@ async function routinesView(c) {
   const rv = reviewWindow(c, routines, sessions);
   const edDirty = ed && (exDiff(ed.exercises, RE.orig) || (ed.note || "") !== (RE.origNote || ""));
   const T = targetWeek(c, sessions), trained = T.key !== weekInfo(c, ymd()).key && ymd() >= (appStart(c) || "");
+  // v1.124.0: ajustes que quedaron para la semana siguiente con la regla anterior, en rutinas que aún no hace esta semana → esta semana
+  for (const r of routines) { const tw = targetWeek(c, sessions, ymd(), r.id).key; if (r.changes?.week && r.changes.week > tw) { r.changes = { ...r.changes, week: tw }; db.set(`clients/${c.id}/routines/${r.id}`, { changes: r.changes }); if (RE?.r?.id === r.id && RE.r.changes) RE.r.changes = { ...RE.r.changes, week: tw }; } }
   const RST = { ok: "", due: "por revisar", wait: "" };
   return `<section class="tsec next"><div class="tsec-h"><span class="tnum">2</span><div><b>Ajustes para la semana ${T.n}</b> <small class="muted">${fmtDate(T.first)} – ${fmtDate(T.last)}</small>
-    <div class="muted small">${trained ? "Ya entrenó esta semana: lo que cambies lo verá desde su semana " + T.n + "." : "Aún no entrena esta semana: lo que cambies lo ve desde su próximo entrenamiento."} Se guarda solo (↶ Deshacer o Ctrl+Z).</div></div></div>
-  <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}">${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${v.k === "ok" ? "<small>revisada</small>" : v.edited ? "<small>con ajustes · sin marcar</small>" : RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><button class="btn ghost" data-a="tplOpen">Plantillas</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
+    <div class="muted small">${trained ? "Cada rutina: si aún no la hace esta semana, lo que cambies lo ve la próxima vez que la haga (esta semana); si ya la hizo, desde su semana " + T.n + "." : "Aún no entrena esta semana: lo que cambies lo ve desde su próximo entrenamiento."} Se guarda solo (↶ Deshacer o Ctrl+Z).</div></div></div>
+  <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}" style="--rc:${routineColor(routines, r.id)}"><i class="rdot"></i>${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${v.k === "ok" ? "<small>revisada</small>" : v.edited ? "<small>con ajustes · sin marcar</small>" : RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><button class="btn ghost" data-a="tplOpen">Plantillas</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
   ${muscleCard(c, routines, lib)}
   ${ed ? blockGrid(c, ed, sessions, rv) + `<details class="card-d" ${RE.openDetail ? "open" : ""}><summary class="card-t" data-a="rDetail">Ejercicios de ${esc(ed.name)}: agregar, quitar u ordenar · video, tips, tempo, descanso y reemplazos</summary>${routineEditor(ed, lib)}</details>` : `<p class="muted">Crea la primera rutina.</p>`}
   </section>
@@ -1065,9 +1068,10 @@ function wkCell(cl, pv, wk, last) {
 function blockGrid(c, r, sessions, rv) {
   const B = routineBlock(r, sessions), weeks = B.weeks;
   // Semana a la que van los cambios (igual que al guardar): la siguiente si ya se abrió la revisión; si no, la actual (o la 1 si aún no parte)
-  const T = targetWeek(c, sessions), nextN = T.n, rs = routineReview(r, T, sessions);
+  const T = targetWeek(c, sessions), rs = routineReview(r, T, sessions);
+  const TR = targetWeek(c, sessions, ymd(), r.id), nextN = TR.n; // semana en que el cliente verá lo que ajustes en ESTA rutina
   migrateWSug(r);
-  wWeekCheck(r, T, sessions, c);
+  wWeekCheck(r, TR, sessions, c);
   // v1.68: verde/rojo contando el RIR (16×9 RIR 0 = 16×8 RIR 1 → neutro); unilateral mira los dos lados
   const prog = (y, p) => blockSetK(y, p);
   const rirS = (v) => (v === "" || v == null ? "" : v === "F" ? "Fallo" : "RIR " + esc(v));
@@ -1128,6 +1132,7 @@ act("gRir", (el) => { const e = RE.r.exercises[+el.dataset.k], v = el.value.spli
 function routineEditor(r, lib) {
   const T = ["Excéntrica", "Pausa abajo", "Concéntrica", "Pausa arriba"];
   return `<div class="card" data-rdirty><p class="muted small">Lo fijo de cada ejercicio (no cambia semana a semana): nombre y orden, video, tips de ejecución, tempo, descanso y reemplazos. Las series, reps, RIR, kg sugerido y comentarios de cada semana van en la tabla de arriba.</p><div class="row gap"><input class="h-in" value="${esc(r.name)}" data-a-change="rName" placeholder="Nombre de la rutina"><button class="btn ghost" data-a="rDup">Duplicar</button><button class="btn danger" data-a="rDel">Eliminar</button></div>
+    <div class="rcolors"><small class="muted">Color de la rutina (semana y calendario):</small>${RCOLORS.map((col) => `<button class="${r.color === col ? "on" : ""}" style="background:${col}" data-a="rColor" data-c="${col}" title="${col}"></button>`).join("")}${r.color ? `<button class="lnk" data-a="rColor" data-c="" style="width:auto;height:auto;background:none">automático</button>` : ""}</div>
   ${r.exercises.map((e, k) => { const tp = String(e.tempo || "").split("-"); return `<div class="exed"><div class="row gap"><b class="exn">${k + 1}</b><input class="grow exname" list="exlib" value="${esc(e.name)}" data-a-change="exF" data-k="${k}" data-f="name" placeholder="Ejercicio (escribe y elige de la biblioteca)">
     <button class="icon-btn" data-a="exMove" data-k="${k}" data-n="-1" title="Subir">↑</button><button class="icon-btn" data-a="exMove" data-k="${k}" data-n="1" title="Bajar">↓</button><button class="icon-btn" data-a="exDel" data-k="${k}" title="Quitar">✕</button></div>
     <div class="exgrid"><div><label>Descanso sugerido (s)<input type="number" value="${e.rest || ""}" data-a-change="exF" data-k="${k}" data-f="rest" placeholder="180"></label>
@@ -1243,7 +1248,9 @@ async function saveRoutine(R, silent) {
   const ss = await getSessions(cid), c = await getClient(cid), rv0 = reviewWindow(c, await getRoutines(cid), ss), w0 = weekInfo(c, ymd());
   // v1.51 (regla de Joaquín): si aún no entrena esta semana, los ajustes son para esta semana; si ya entrenó, para la siguiente.
   // Mientras tanto el cliente sigue con la versión anterior (routineFor usa changes.base).
-  const w = targetWeek(c, ss);
+  const w = targetWeek(c, ss, ymd(), r.id);
+  // v1.124.0: ajustes guardados antes para una semana posterior (regla anterior) y la rutina aún no se hace: pasan a esta semana
+  if (r.changes?.week && r.changes.week > w.key && !r.isNew) r.changes = { ...r.changes, week: w.key };
   const sameWk = r.changes?.week === w.key, hasBase = sameWk && r.changes.base != null;
   const old = JSON.parse(hasBase ? r.changes.base : R.orig), oldNote = hasBase ? r.changes.baseNote || "" : R.origNote || "";
   const pre = hasBase ? r.changes.pre || [] : sameWk ? r.changes.list || [] : []; // avisos guardados con la versión anterior (sin base)
@@ -1269,6 +1276,7 @@ async function saveRoutine(R, silent) {
   else { resetAlerts(); if (libN) toast(`${libN} ejercicio${libN > 1 ? "s" : ""} nuevo${libN > 1 ? "s" : ""} agregado${libN > 1 ? "s" : ""} a la biblioteca`); }
 }
 act("rSave", () => saveRoutine(RE, false));
+act("rColor", async (el) => { if (!RE?.r) return; const c = el.dataset.c || null; RE.r.color = c; await db.set(`clients/${RE.cid}/routines/${RE.r.id}`, { color: c }); refresh(); });
 // Guardado automático y Deshacer (undo.js): la rutina que está abierta en Entrenamiento
 undoSource("rutina", {
   ctx: () => (RE?.r && document.querySelector("[data-rdirty]") ? RE : null),

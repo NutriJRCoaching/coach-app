@@ -1817,3 +1817,23 @@ tr.dayrow { scroll-margin-top: 90px; }
 .prep-sum li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
 .prep-sum li:last-child { border-bottom: 0; }
 .prep-sum li b { white-space: nowrap; }
+
+/* v1.124.0 · color por rutina */
+.rdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--rc, var(--muted)); margin-right: 7px; vertical-align: 1px; flex: none; }
+.slot[style*="--rc"] { border-left: 3px solid var(--rc); }
+.mcal .mc.on { background: var(--rc, var(--acc)); box-shadow: none; }
+.mcal .mc.og { background: color-mix(in srgb, var(--rc, var(--acc)) 28%, transparent); color: var(--rc, var(--acc)); }
+.legend-mini .lgr { white-space: nowrap; display: inline-flex; align-items: center; }
+.rcolors { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.rcolors button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.rcolors button.on { border-color: var(--txt); box-shadow: 0 0 0 2px var(--bg) inset; }
+.rtab .rdot { margin-right: 6px; }
+/* v1.124.0 · series saltadas en el resumen */
+.skipbox { border: 1px dashed var(--y, #F5B544); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.skipbox b { color: var(--y, #F5B544); }
+.skipped-set { opacity: .6; text-decoration: line-through; }
+/* v1.124.0 · Tu semana */
+.wkn td, .wkn th { text-align: center; }
+.wkn td:first-child { text-align: left; white-space: nowrap; }
+.wkn tr[data-a] { cursor: pointer; }
+.wkn .avgrow td, .wkn .goalrow td { border-top: 1px solid var(--line); background: var(--surf2); }
