@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 17-dic-2026, versión **1.122.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 21-dic-2026, versión **1.123.0**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1492,4 +1492,9 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - **Arreglo**: un ingrediente escrito pero no elegido de la lista (o sin cantidad) quedaba fuera del cálculo sin avisar. Ahora `prepSave` lo detecta y pregunta "Estos ingredientes NO se están contando: … ¿Guardar igual sin ellos?" (si cancela, vuelve al editor con todo; `confirmBox` cierra la hoja y se reabre con `openFoodSheet`).
 - Ojo para el caso de Joaquín: 500 g de lechuga + 500 g de carne molida 10 % cruda ≈ 107 g de proteína; con ~1.000 g de preparación lista son ~11 g/100 g. ~6 g/100 g calza con haber pesado la preparación con la olla (~1.700 g) o con un ingrediente que no se contó. No se revisaron sus datos reales (no hay acceso desde este entorno).
 - CSS: bloque "v1.122.0" al final de app.css (`.prep-sum`). Probado en demo (crear con ingrediente no elegido → aviso; ver ingredientes; editar la carne a 600 g → actualiza el mismo alimento).
+
+## v1.123.0 (21-dic) — Lector de etiquetas más robusto y escáner que no acepta lecturas malas
+- **Foto de la tabla nutricional** (label-ocr.js; Joaquín: "le subí una foto súper clara y no la lee"). Probado en node con tesseract.js + `@tesseract.js-data/spa` y fotos sintéticas (sombra, giro, ruido): la versión anterior (modo de página por defecto) se saltaba la tabla entera o filas sueltas. Ahora `readWith(worker, img, makeCanvas, toInput, onProgress)`: (1) endereza la foto (`skewOf`, −12°…12°), (2) blanco y negro con umbral LOCAL (`binarize`, Bradley; invierte si es letra clara sobre fondo oscuro) o gris con contraste por percentiles (`stretch`), (3) lee en PSM 6, 6 con `stretch`, PSM 4 y PSM 11 e interpreta TODOS los textos juntos (cada intento se salta filas distintas); para al tener los 4 datos con calorías que cuadran (mínimo 2 pasadas), (4) si no, prueba la foto girada 90°/270°. `parseLabel`: filas aunque el lector se coma el comienzo ("ere total" = grasa total, "FW de C. disp." = HdC), "100 9" como encabezado, porción "30 9", par de números que cuadra con la porción si hay basura al lado, y corrige un valor ×10 si se perdió la coma. Pendiente: probar con la foto real de Joaquín.
+- **Escáner** (client.js `scan`): solo EAN-13/EAN-8/UPC-A/UPC-E (sin code_128), dígito verificador correcto (`codeOk`) y el mismo código leído 2 veces seguidas. Búsqueda (`findSaved`, usada por `lookupCodeFood` y `prepCode`) con variantes UPC-A ↔ EAN-13 con 0 adelante (`codeAlts`).
+- Rutinas (consulta, sin cambio de código): los ajustes de "Anterior A (LD)" del 21-dic quedaron para la **semana 7** (`changes.week = S07`) porque ese día ya había entrenado (Posterior A, S06): regla v1.51 de `targetWeek` (si ya entrenó esa semana, los cambios esperan a la siguiente). Ojo: `changesWeek` (regla 27-nov) mira si hizo ESA rutina, pero `saveRoutine` usa `targetWeek` (cualquier entreno). Pendiente que Joaquín decida si una rutina que aún no hace esa semana debe tomar los cambios al tiro.
 

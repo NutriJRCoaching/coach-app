@@ -844,11 +844,9 @@ async function prepCode(code) {
   if (!$("#prepL")) { FS.tab = "crear"; FS.cmode = "prep"; await openFoodSheet(); }
   code = String(code || "").trim(); if (!code) return;
   const add = (f, msg) => { if (msg) toast(msg); prepPush({ ...f, code }); };
-  const mine = (await db.list(P() + "/foods")).find((f) => f.code === code);
+  const { mine, shared, cl } = await findSaved(code);
   if (mine && !foodEmpty(mine)) return add(mine, "Encontrado ✓");
-  const shared = await db.get(BC(code));
   if (shared && !foodEmpty(shared)) { saveBarcode(shared); return add(shared, "Encontrado en la base de IMA ✓"); }
-  const cl = (await getOffCL()).find((f) => f.code === code);
   if (cl) { saveBarcode(cl); return add(cl, "Encontrado ✓"); }
   const notFound = (m) => { toast(m); FS.prepQuick = true; const b = $("#prepQ"); if (b) b.innerHTML = prepQuickHtml(); const n = $("#pqN"), kn = mine || shared; if (n && kn?.name && kn.name !== "Producto") n.value = kn.name; setTimeout(() => $("#pqN")?.focus(), 0); };
   if (!navigator.onLine) return notFound("Sin conexión: copia los datos de la etiqueta en ⚡ Añadir rápido");
@@ -990,6 +988,23 @@ act("itemSave", async (el) => {
 });
 act("itemDel", async (el) => { const d = await getDay(S.date); d.meals[el.dataset.m].splice(+el.dataset.i, 1); await setDay(S.date, { meals: d.meals }); closeSheet(); refresh(); });
 
+// Dígito verificador de EAN-13 / EAN-8 / UPC-A (UPC-E se acepta tal cual)
+function codeOk(v, fmt) {
+  v = String(v || ""); if (!/^\d{6,14}$/.test(v)) return false;
+  if (fmt === "upc_e") return true;
+  if (![8, 12, 13].includes(v.length)) return false;
+  const d = v.split("").map(Number), chk = d.pop(); let sum = 0;
+  d.reverse().forEach((x, i) => (sum += x * (i % 2 === 0 ? 3 : 1)));
+  return (10 - (sum % 10)) % 10 === chk;
+}
+// El mismo producto puede estar guardado como UPC-A (12 dígitos) o como EAN-13 con un 0 adelante
+const codeAlts = (c) => [c, /^\d{12}$/.test(c) ? "0" + c : null, /^0\d{12}$/.test(c) ? c.slice(1) : null].filter(Boolean);
+async function findSaved(code) {
+  const alts = codeAlts(code), foods = await db.list(P() + "/foods"), mine = foods.find((f) => alts.includes(f.code));
+  let shared = null; for (const a of alts) { shared = await db.get(BC(a)).catch(() => null); if (shared && !foodEmpty(shared)) break; }
+  const cl = (await getOffCL()).find((f) => alts.includes(f.code));
+  return { mine, shared, cl };
+}
 // Código de barras: cámara (Chrome Android) + Open Food Facts
 act("scan", async (el) => {
   const into = el.dataset.into, lookupCode = el.dataset.prep ? prepCode : lookupCodeFood;
@@ -1006,13 +1021,19 @@ act("scan", async (el) => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
     video.srcObject = stream; await video.play();
-    const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
+    const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+    let prev = "", seen = 0;
     // Lee una vez y espera al menos 1 segundo mostrando el código antes de cargar los datos
 
     const loop = async () => {
       if (stop) return;
       try {
-        const r = await det.detect(video), v = r[0]?.rawValue || "";
+        // v1.123.0 (Joaquín: "escaneo cosas y no las reconoce pero después sí, como que lee mal"): una lectura suelta podía
+        // traer un dígito malo (código que no existe). Ahora solo vale un código con su dígito verificador correcto y leído
+        // igual 2 veces seguidas.
+        const r = (await det.detect(video)).filter((b) => codeOk(b.rawValue, b.format)), v0 = r[0]?.rawValue || "";
+        if (v0 && v0 === prev) seen++; else { prev = v0; seen = v0 ? 1 : 0; }
+        const v = seen >= 2 ? v0 : "";
         if (v) {
           stop = true; navigator.vibrate?.(80);
           holder.querySelector(".scan-frame").classList.add("hit"); holder.querySelector("p").innerHTML = `✓ Código detectado<br><b>${esc(v)}</b><br><span class="scan-load">Cargando datos del producto…</span>`;
@@ -1053,11 +1074,9 @@ async function createFromCode(code, f, msg) {
 async function lookupCodeFood(code) {
   code = String(code).trim();
   // Lo guardado (tuyo o de la base compartida) se usa solo si tiene datos; si quedó en 0 se vuelve a buscar
-  const mine = (await db.list(P() + "/foods")).find((f) => f.code === code);
+  const { mine, shared, cl } = await findSaved(code);
   if (mine && !foodEmpty(mine)) return pickFood(mine);
-  const shared = await db.get(BC(code));
-  if (shared && !foodEmpty(shared)) { saveBarcode(shared); toast("Encontrado en la base de IMA ✓"); return pickFood({ ...shared, id: "bc-" + code, src: "bc" }); }
-  const cl = (await getOffCL()).find((f) => f.code === code);
+  if (shared && !foodEmpty(shared)) { saveBarcode(shared); toast("Encontrado en la base de IMA ✓"); return pickFood({ ...shared, id: "bc-" + (shared.code || code), src: "bc" }); }
   if (cl) { saveBarcode(cl); toast("Encontrado ✓"); return pickFood({ ...cl, src: "off" }); }
   const known = mine || shared;
   if (!navigator.onLine) return known ? createFromCode(code, known, "Este producto está guardado sin datos. Copia la tabla del envase (o vuelve a escanear con señal).") : toast("Sin conexión: no se puede buscar el código");
