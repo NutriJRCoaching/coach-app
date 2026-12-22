@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 22-dic-2026, versión **1.124.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 22-dic-2026, versión **1.124.1**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1505,5 +1505,5 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - **Copiar comida**: "⧉ Copiar de otro día…" muestra el día anterior completo (‹ › para ir más atrás) y se elige qué comida copiar a la comida actual (`mealCopySheet`, `mealCopyFrom`).
 - **Color por rutina**: `RCOLORS` + `routineColor(ordenadas, rid)` (data.js; `r.color` lo elige el coach en Entrenamiento → "Ejercicios de…" → Color, o automático por orden). Se ve en la semana del cliente (borde y punto), Todas tus rutinas, el calendario mensual (día pintado del color de la rutina hecha; dos rutinas = diagonal) con leyenda, y las pestañas de rutinas del panel.
 - **Series saltadas**: `skippedList(s)` (data.js). Resumen del cliente: recuadro "⏭ Quedó pendiente" + filas "Serie saltada"; panel del coach: línea en la tarjeta de cada sesión.
-- **Inicio**: Calorías → nueva pantalla `#semana` ("Tu semana": cada día con kcal/CHO/lip/prot coloreados vs la meta, promedio y meta, ‹ › semanas anteriores, tocar un día abre su comida, botón al Timeline). Macros → `#plan` (o `#calc` en solo entrenamiento).
+- **Inicio**: Calorías → nueva pantalla `#semana` ("Tu semana": cada día con kcal/CHO/lip/prot coloreados vs la meta, promedio y meta, ‹ › semanas anteriores, tocar un día abre su comida, botón al Timeline). Macros → `#comida` (registro de comidas; v1.124.1, Joaquín no lo quiere al plan).
 
