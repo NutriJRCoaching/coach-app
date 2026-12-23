@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 22-dic-2026, versión **1.124.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 22-dic-2026, versión **1.124.2**.
 
 ## Qué es
 **IMA · Inteligencia Muscular Aplicada** (antes "Team JR"). Es la app de coaching de Joaquín Rojas (nutricionista y coach online), inspirada en tracked.gg.
@@ -1506,4 +1506,7 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - **Color por rutina**: `RCOLORS` + `routineColor(ordenadas, rid)` (data.js; `r.color` lo elige el coach en Entrenamiento → "Ejercicios de…" → Color, o automático por orden). Se ve en la semana del cliente (borde y punto), Todas tus rutinas, el calendario mensual (día pintado del color de la rutina hecha; dos rutinas = diagonal) con leyenda, y las pestañas de rutinas del panel.
 - **Series saltadas**: `skippedList(s)` (data.js). Resumen del cliente: recuadro "⏭ Quedó pendiente" + filas "Serie saltada"; panel del coach: línea en la tarjeta de cada sesión.
 - **Inicio**: Calorías → nueva pantalla `#semana` ("Tu semana": cada día con kcal/CHO/lip/prot coloreados vs la meta, promedio y meta, ‹ › semanas anteriores, tocar un día abre su comida, botón al Timeline). Macros → `#comida` (registro de comidas; v1.124.1, Joaquín no lo quiere al plan).
+
+## v1.124.2 (23-dic) — Orden de la semana cuando hoy es descanso
+- Caso Felipe (semana sáb–vie; plan lun Anterior A, mar Posterior A, jue Anterior B, vie Posterior B): hizo Anterior A el lunes, no hizo el martes y el miércoles (descanso) la app mostraba Posterior B como pendiente y el jueves Posterior A. `weekPlan` → `shift()`: si hoy NO hay entreno en el plan, lo siguiente en el orden queda en el primer día atrasado como pendiente (para hacerlo ya) y los días que vienen siguen el orden (`[P[0], ...F, ...P.slice(1)]`); si hoy hay entreno, igual que antes (`[...F, ...P]`). Probado con node: Felipe → mar Posterior A (pendiente), jue Anterior B, vie Posterior B.
 

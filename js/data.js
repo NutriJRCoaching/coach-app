@@ -219,7 +219,12 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const n = slots.length, base = last ? last.ord : -1, dist = (o) => (o - base + n) % n || n;
     const R = pend.map((x) => ({ rid: x.rid, name: x.name, ord: x.ord })).sort((a, b) => dist(a.ord) - dist(b.ord));
     const F = pend.filter((x) => x.date >= today), P = pend.filter((x) => x.date < today);
-    [...F, ...P].forEach((x, i) => { const o = R[i]; if (x.rid !== o.rid) x.moved = true; Object.assign(x, o); if (x.date < today) x.queued = true; });
+    // v1.124.2 (Joaquín, caso Felipe: hizo Anterior A el lunes, no hizo Posterior A el martes y hoy miércoles es descanso): si hoy no
+    // hay entreno en el plan, lo siguiente en el orden (Posterior A) queda como pendiente para hacerlo ya, y los días que vienen siguen
+    // con lo que corresponde después (jue Anterior B, vie Posterior B). Antes jueves tomaba Posterior A y Posterior B quedaba atrás.
+    const todaySlot = F.some((x) => x.date === today);
+    const order = todaySlot || !P.length ? [...F, ...P] : [P[0], ...F, ...P.slice(1)];
+    order.forEach((x, i) => { const o = R[i]; if (x.rid !== o.rid) x.moved = true; Object.assign(x, o); if (x.date < today) x.queued = true; });
   };
   // v1.86.0 (Joaquín): rutinas SOS (nombre con "SOS" o r.sos) — p. ej. un fullbody para semanas en que solo puede entrenar 2 o 3 días.
   // Una sesión SOS cuenta como entrenado: ocupa un día de la semana (el mismo día; si no, el primero pendiente antes; si no, el primero pendiente).
