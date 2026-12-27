@@ -1512,6 +1512,12 @@ Pedido de Joaquín: que el informe del bloque se genere solo desde la app, con p
 - `client.blockNotes[S01] = { gen, ex: {rutina_ejercicio: texto}, same: {rutina_ejercicio: true} }`, en `PRIV` (solo coach). La clave es la semana en que parte el bloque.
 - **Preparación** solo en entrenamientos con las preguntas de antes de entrenar. **Fotos**: primera y última del bloque de cada ángulo, con el ajuste guardado (`adj`). Cada sección sale solo si hay datos.
 
+## v1.128.1 (27-dic) — Revisión en el motor de Safari (iPhone)
+- Probado con WebKitGTK 2.52 (mismo motor que Safari), user agent de iPhone, sin las funciones que el iPhone no tiene (vibrar, `BarcodeDetector`, `Notification` sin instalar). Paquete apt `gir1.2-webkit2-4.1` + python3.12.
+- `--sat` / `--sab`: espacio de la hora/cámara y de la barra de abajo. **Todo elemento nuevo `sticky; top: 0` o `fixed; bottom: …` tiene que sumarlas** (en Android y PC valen 0). En tema claro la franja de la hora va oscura.
+- Fecha/hora en Safari (`.ios input[type=date]`), mensaje de avisos para iPhone (hay que instalar la app), botón "Ver y calificar" negro en tema claro (`--card2` no existía).
+- En iPhone el código de barras se escribe a mano (Safari no trae lector).
+
 ## v1.128.0 (27-dic) — Todas las rutinas en una pantalla y bloque nuevo como borrador
 Pedido de Joaquín: diseñar ocupaba mucho espacio y había que saltar de un lado a otro; al terminar un bloque quería pasar directo a diseñar el siguiente, con un kg sugerido en vez del último peso usado.
 - **Tablero (js/board.js)**: Entrenamiento → "Ver y editar todas sus rutinas juntas". Una tarjeta por rutina (días L–D ahí mismo) y una fila por ejercicio: series · reps · RIR · kg. Un valor para todas las series o uno por serie ("8 / 6"); Enter baja; fila final para agregar; "⋯" abre comentario, descanso, tempo, video, tips, unilateral, biserie, mover, pasar a otra rutina y quitar. Arriba, series por grupo muscular en vivo. Los cambios guardan con `saveRoutine` (mismas reglas de ajustes por semana). La revisión semana a semana sigue igual.
