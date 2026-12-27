@@ -251,7 +251,7 @@ function paint(html) {
       // v1.107.0 (Joaquín: "se me borró lo que había anotado"): en el panel, un campo que editaste y aún no se guarda no se pisa al
       // redibujar (pendientes en vivo), mientras lo guardado en el servidor no haya cambiado. Antes solo se protegía el campo con el cursor.
       // v1.116.3 (15-dic, fichas mezcladas): SOLO en la misma pantalla del mismo cliente. Antes también al pasar a OTRO cliente: el
-      // pendiente o pago que escribiste en Cliente quedaba en el formulario de Cliente/Cliente y se guardaba en su ficha al cambiar algo.
+      // pendiente o pago que escribiste en un cliente quedaba en el formulario de otro y se guardaba en su ficha al cambiar algo.
       if (PAINT_SAME && root.classList.contains("coach") && /^(INPUT|TEXTAREA)$/.test(from.tagName) && !/^(checkbox|radio|file|range|button|submit|hidden)$/.test(from.type) && from.value !== from.defaultValue) {
         const sameField = from.id ? from.id === to.id : ["rid", "k", "j", "f", "aChange", "aInput"].every((k) => from.dataset[k] === to.dataset[k]);
         const toDefault = to.tagName === "TEXTAREA" ? to.textContent : to.getAttribute("value") || "";

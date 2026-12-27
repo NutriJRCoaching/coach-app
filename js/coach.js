@@ -97,7 +97,7 @@ const LVT = { r: "urgente", y: "pendiente", g: "al día" };
 const lvDuo = (A) => { const a = levelOf(A), b = levelOf(A.cli || []); return `<span class="lv2" title="Tú: ${LVT[a]} · Cliente: ${LVT[b]}"><i class="${a}"></i><i class="${b}"></i></span>`; };
 const pdx = (cid, t) => `<button class="pdx" data-a="pendX" data-cid="${cid}" data-t="${esc(t)}" title="Descartar este pendiente (ya no aplica)" aria-label="Descartar">✕</button>`;
 const chip = (a, cid) => `<span class="pchip"><a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>${pdx(cid, a.t)}</span>`;
-// v1.110.0 (Joaquín: "dame la opción de descartar pendientes", ej. el check-in de la semana 2 de Cliente cuando ya va en la 4):
+// v1.110.0 (Joaquín: "dame la opción de descartar pendientes", ej. el check-in de la semana 2 de una clienta cuando ya va en la 4):
 // ✕ junto a cada pendiente lo esconde (c.dismissed = [{t, at}]); "Descartados" en la ficha permite restaurarlo. Se limpian solos a los 60 días.
 async function setDismissed(cid, fn) {
   const c = await getClient(cid), cut = addDays(ymd(), -60), list = fn((c.dismissed || []).filter((d) => d.at >= cut));
@@ -153,57 +153,6 @@ const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline
 let CW = null; // semana que está viendo el coach
 let PF = null; // último cliente precargado
 
-// v1.116.2: reparación única de la ficha de Cliente (pisada con los datos de Cliente el 15-dic por el error de arriba).
-// Vuelve sus datos de la ficha al respaldo del 4-dic y devuelve cada acceso a su dueño. Sus registros (días, entrenos, check-ins…) no se tocaron.
-const VIC_FIX = {};
-let VIC_DONE = false;
-async function repairCliente() {
-  if (VIC_DONE) return; VIC_DONE = true;
-  const V = "id-cliente", R = "id-cliente";
-  try {
-    const v = await raw0get("clients/" + V); if (!v) return;
-    let fixed = false;
-    if (v.name === "Cliente Demo") { const { planNotes, ...f } = VIC_FIX; await db.set("clients/" + V, { ...f, plan: { ...(v.plan || {}), notes: planNotes }, repairedAt: Date.now() }); fixed = true; }
-    else if (v.email === "cliente@ejemplo.cl") { await db.set("clients/" + V, { email: "cliente@ejemplo.cl" }); fixed = true; } // nombre ya corregido a mano, correo aún de Cliente
-    // v1.117.2: los accesos se revisan SIEMPRE (aunque Joaquín ya haya corregido el nombre a mano)
-    const ra = await raw0get("access/cliente@ejemplo.cl"); if (!ra || ra.cid !== R) { await db.set("access/cliente@ejemplo.cl", { cid: R, name: "Cliente Demo", ok: true, at: Date.now() }); fixed = true; }
-    const va = await raw0get("access/cliente@ejemplo.cl"); if (!va || va.cid !== V) { await db.set("access/cliente@ejemplo.cl", { cid: V, name: "Cliente Demo", ok: true, at: Date.now() }); fixed = true; }
-    if (!fixed) return;
-    resetAlerts(); setTimeout(() => toast("Accesos de Cliente y Cliente revisados y corregidos ✓", 6000), 800);
-  } catch (e) { console.error("repairCliente", e); VIC_DONE = false; }
-}
-const raw0get = (p) => db.get(p);
-// v1.117.3: los 3 pendientes escritos a mano de Cliente Demo (que él ya resolvió el 14-15-dic) se copiaron a Cliente, Cliente y
-// Cliente por el error de los formularios. Se quitan de TODAS las fichas (una sola vez; no toca ningún otro pendiente).
-const MARTIN_TODOS = [];
-let MT_DONE = false;
-// v1.117.4: comparación con el respaldo del 13-dic (Joaquín) → campos que se copiaron de otra ficha el 14/15-dic. Cada uno se
-// devuelve a lo del 13-dic SOLO si todavía tiene el valor copiado (si ya lo corregiste a mano, no se toca).
-const M_GOAL = \"\";
-const R_NOTES = \"\";
-const M_DATE0 = \"\";
-const MIX_FIX = [
-  ["id-cliente", (c) => (c.goal === M_GOAL ? { goal: "" } : {})], // Cliente
-  ["id-cliente", (c) => ({ ...(c.goal === M_GOAL ? { goal: "" } : {}), ...((c.dates || []).some((d) => d.label === M_DATE0) ? { dates: [] } : {}) })], // Cliente
-  ["id-cliente", (c) => ({ ...(c.goal === M_GOAL ? { goal: "" } : {}), ...((c.notes || "").trim() === R_NOTES ? { notes: "" } : {}), ...((c.dates || []).some((d) => d.label === M_DATE0) ? { dates: [] } : {}), ...(c.payDate === "" ? {} : {}) })], // Cliente
-];
-let MIX_DONE = false;
-async function fixMixedFields(clients) {
-  if (MIX_DONE) return; MIX_DONE = true; let n = 0;
-  try {
-    for (const [id, fn] of MIX_FIX) { const c = clients.find((x) => x.id === id); if (!c) continue; const d = fn(c);
-      if (Object.keys(d).length) { await db.set("clients/" + id, d); Object.assign(c, d); n++; } }
-    if (n) { resetAlerts(); setTimeout(() => toast(`Se corrigieron los datos cruzados en ${n} ficha${n > 1 ? "s" : ""} (objetivo, notas, fechas de interés y pago de Cliente) ✓`, 6500), 2500); }
-  } catch (e) { console.error("fixMixedFields", e); MIX_DONE = false; }
-}
-async function cleanClienteTodos(clients) {
-  if (MT_DONE) return; MT_DONE = true; let n = 0;
-  try {
-    for (const c of clients) { if (c.id === "id-cliente") continue; /* los de Cliente se quedan en Cliente */ const T = c.todo || []; const keep = T.filter((t) => !MARTIN_TODOS.includes(String(t).replace(/^!\s*/, "").trim()));
-      if (keep.length !== T.length) { await db.set("clients/" + c.id, { todo: keep }); c.todo = keep; n++; } }
-    if (n) { resetAlerts(); setTimeout(() => toast(`Se quitaron los pendientes de Cliente que se habían copiado a ${n} ficha${n > 1 ? "s" : ""} ✓`, 6000), 1200); }
-  } catch (e) { console.error("cleanClienteTodos", e); MT_DONE = false; }
-}
 // v1.119.0/1 (Joaquín: estilo "B1 · Carbón + Inter"): los títulos de tarjeta que partían con un emoji muestran un ícono de línea
 // gris (como en la propuesta) en su lugar. Se hace sobre el HTML antes de pintar (sin parpadeo).
 const OL = (d) => `<svg class="cti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -225,10 +174,8 @@ const EMO_RX = /(class="(?:card-t|card-tt)[^"]*"[^>]*>)\s*((?:\p{Extended_Pictog
 export const decorateCoach = (html) => html.replace(EMO_RX, (m, open, emo) => `${open}${OL(OLI[EMO_ICON[emo.replace(/[\uFE0F\u200D]/g, "")]] || OLI.foco)}`);
 export async function coachView() {
   window.IMA_VIEW_KEY = "";
-  await repairCliente();
   const [, sec, cid, tab] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  await cleanClienteTodos(all0); await fixMixedFields(all0);
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
   S.coachAlerts = { clients, ALL }; watchPresence(clients);
@@ -1181,7 +1128,7 @@ function routineEditor(r, lib) {
   <button class="btn" data-a="exAdd">＋ Añadir ejercicio</button></div>`;
 }
 // v1.68: si el campo pertenece a otra rutina (se cambió de pestaña con el campo aún activo), no se escribe en la rutina abierta.
-// Así apareció "305" en el Jalón de Cliente: era el kg de la Pantorrilla en Prensa (mismo n° de ejercicio en la otra rutina).
+// Así apareció "305" en un Jalón: era el kg de la Pantorrilla en Prensa (mismo n° de ejercicio en la otra rutina).
 const wrongR = (el) => { if (el.dataset.rid && el.dataset.rid !== RE?.r?.id) { toast("Ese cambio era de otra rutina: no se guardó. Vuelve a escribirlo en su rutina.", 4000); return true; } return false; };
 act("flagInfo", (el) => toast(el.title, 7000));
 act("exTrendC", async (el) => { const e = RE?.r?.exercises?.[+el.dataset.k]; if (!e) return; sheet("Progreso · " + e.name, exTrendHtml(exTrend(await getSessions(RE.cid), RE.r.id, e.id, e.name), e.name), { wide: true }); });
@@ -1623,7 +1570,7 @@ function ciAnswers(ci, c) {
     const col = SEC_COL[sec.t] || "var(--acc)";
     if (sec.freq) { const qs = sec.q.filter(([k]) => show(ci[k])); if (!qs.length) return "";
       // v1.66.1: el color solo sale si Joaquín definió lo ideal para ESE cliente (c.freqGoals), porque depende de su plan
-      // (ej. el jamón de pavo es embutido pero está en el plan de Cliente). Sin ideal, el número va neutro.
+      // (ej. el jamón de pavo es embutido pero puede estar en el plan de un cliente). Sin ideal, el número va neutro.
       const goalTxt = (g) => (g ? (g[0] === ">" ? `ideal: ${g[1] === 7 ? "todos los días" : "al menos " + g[1] + "×"}` : `ideal: ${g[1] === 0 ? "nunca" : "máx. " + g[1] + "×"}`) : "");
       // v1.115.0 (Joaquín): "◐ vs semana anterior" superpone la respuesta de la semana anterior (barra fantasma + cambio), sin recargar
       // Sin check-in de la semana anterior (ej. su primera semana, como Cliente) → se compara con su FORMULARIO DE INGRESO (c.freqIntake),
@@ -1821,7 +1768,7 @@ async function preanalysis(c0, w) {
   if (steps && c.steps) add("num", steps >= c.steps ? "g" : steps < c.steps * 0.7 ? "r" : "m", `Pasos: <b>${r0(steps).toLocaleString("es-CL")}</b> de ${c.steps.toLocaleString("es-CL")}`);
   if (water && c.water) add("num", water < c.water * 0.7 ? "r" : "m", `Agua: <b>${r1(water / 1000)} L</b> de ${r1(c.water / 1000)} L`);
   if (sl) add("num", sl < (c.sleep || 8) - 1 ? "r" : "m", `Sueño: <b>${r1(sl)} h</b> en promedio`);
-  // alimentación: los 4 macros (ej. Cliente sentía que le costaba la proteína, pero lo que más se desvió fueron los carbohidratos y las grasas)
+  // alimentación: los 4 macros (ej. alguien siente que le cuesta la proteína, pero lo que más se desvió fueron los carbohidratos y las grasas)
   if (food.length) {
     const kcal = T("kcal"), jk = judge("kcal", kcal, c.kcal, ph);
     add("food", jk === "hic" || (c.kcal && Math.abs(kcal - c.kcal) / c.kcal > 0.1) ? "r" : "m", `Calorías: <b>${r0(kcal)}</b> de ${c.kcal || "—"} en promedio${c.kcal ? ` (${pct(kcal, c.kcal)})` : ""} · ${food.length} días registrados`);
@@ -1932,7 +1879,7 @@ async function fbBlock(c, w) {
 }
 // v1.96: editor del foco por tema (Sueño, Alimentación…). Se guarda como líneas "Tema:" / "- meta" en #fbG (lo lee fbSave)
 let GE = [], GE_KEY = null, FBK = null;
-// v1.107.0 (Joaquín: "anoté el foco por tema de Cliente y de repente se me borró todo"): el panel se redibuja solo (pendientes en vivo)
+// v1.107.0 (Joaquín: "anoté el foco por tema y de repente se me borró todo"): el panel se redibuja solo (pendientes en vivo)
 // y cada redibujo volvía a cargar el foco desde lo PUBLICADO, borrando lo que estabas escribiendo. Ahora lo que escribes en la retro
 // (link, resumen, capítulos, mensaje y foco por tema) queda en un borrador en este navegador hasta que publiques o lo descartes.
 function fbDraftGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }
@@ -2168,8 +2115,8 @@ document.addEventListener("rendered", async () => {
 act("waterSug", () => { const v = $("#wSug").dataset.v; if (v) $('#dataF [name="water"]').value = v; });
 act("dataSave", () => saveData(true));
 // Se guarda solo al cambiar cualquier campo (antes había que bajar hasta "Guardar" y era fácil olvidarlo)
-// v1.116.2 (15-dic, se borró Cliente): el guardado esperaba 0,3 s y usaba el cliente ABIERTO en ese momento (CW.cid). Si en ese
-// instante tocabas otro cliente, el formulario de Cliente se guardaba en la ficha de Cliente (nombre, correo, pagos…) y movía el acceso.
+// v1.116.2 (15-dic, fichas mezcladas): el guardado esperaba 0,3 s y usaba el cliente ABIERTO en ese momento (CW.cid). Si en ese
+// instante tocabas otro cliente, el formulario de uno se guardaba en la ficha del otro (nombre, correo, pagos…) y movía el acceso.
 // Ahora el formulario lleva su cliente (data-cid), los datos se leen al cambiar el campo y se guardan al tiro si sales de la ficha.
 act("dataAuto", (el, e) => { if (e?.target?.closest("[data-a-change]") !== el) return; const snap = dataSnap(); if (!snap) return; clearTimeout(DSV); DSVP = snap; DSV = setTimeout(() => { DSVP = null; saveData(false, snap); }, 300); });
 let DSV = null, DSVP = null;

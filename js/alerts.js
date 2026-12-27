@@ -172,7 +172,7 @@ export function alertsFor(c, x) {
     const prev = weekInfo(c, addDays(w.first, -7));
     for (const k of [w.key, prev.n >= 1 ? prev.key : null]) if (k && ci[k] && !answered(k)) { add("r", `Check-in de la semana ${+k.slice(1)} sin responder`, "checkins"); if (ci[k].llamada === "Sí") add("r", `📞 Pide una llamada rápida${ci[k].llamadaDet ? ": " + ci[k].llamadaDet : ""}`, "checkins"); }
     const due = ciDueNow(c, today); // v1.120.1: se avisa desde el mismo día de check-in
-    // v1.110.0 (Joaquín, caso Cliente): si ya mandó el de una semana posterior, o pasó el plazo de 3 días, el atrasado ya no se pide
+    // v1.110.0 (Joaquín): si ya mandó el de una semana posterior, o pasó el plazo de 3 días, el atrasado ya no se pide
     const later = x.checkins.some((k) => +String(k.id).slice(1) > due.n);
     if (active && !c.checkinForm && due.n >= 1 && due.last >= appStart(c) && !ciSkip(c, due) && !ci[due.key] && !later && today <= ciDeadline(c, due)) add("y", due.hoy ? `Hoy le toca enviar el check-in de la semana ${due.n} (aún no lo envía)` : `No ha enviado el check-in de la semana ${due.n}`, "checkins");
     if (c.checkinForm && c.checkinDay != null && new Date().getDay() === +c.checkinDay) add("i", "Hoy le toca el check-in por formulario", "checkins");

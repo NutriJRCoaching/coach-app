@@ -67,7 +67,7 @@ function buildBase(lib) {
 }
 // Registro con aporte REAL por 100 g (INTA/USDA en español) + alimentos que agregue el coach (library/foods).
 // v1.102.2: la lista del coach se pide UNA vez y se espera máximo 1,5 s; si no llega, se usa al tiro la base sola y se completa
-// sola cuando llegue. (En v1.99.3 se esperaban 4 s en CADA letra sin guardar nada: con señal mala Cliente nunca veía resultados.)
+// sola cuando llegue. (En v1.99.3 se esperaban 4 s en CADA letra sin guardar nada: con señal mala un cliente nunca veía resultados.)
 export async function getFoodBase() {
   if (foodCache) return foodCache;
   if (!libP) libP = Promise.resolve().then(() => db.get("library/foods")).catch(() => null).then((lib) => (foodCache = buildBase(lib)));
@@ -219,7 +219,7 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const n = slots.length, base = last ? last.ord : -1, dist = (o) => (o - base + n) % n || n;
     const R = pend.map((x) => ({ rid: x.rid, name: x.name, ord: x.ord })).sort((a, b) => dist(a.ord) - dist(b.ord));
     const F = pend.filter((x) => x.date >= today), P = pend.filter((x) => x.date < today);
-    // v1.124.2 (Joaquín, caso Cliente: hizo Anterior A el lunes, no hizo Posterior A el martes y hoy miércoles es descanso): si hoy no
+    // v1.124.2 (Joaquín, caso real: hizo Anterior A el lunes, no hizo Posterior A el martes y hoy miércoles es descanso): si hoy no
     // hay entreno en el plan, lo siguiente en el orden (Posterior A) queda como pendiente para hacerlo ya, y los días que vienen siguen
     // con lo que corresponde después (jue Anterior B, vie Posterior B). Antes jueves tomaba Posterior A y Posterior B quedaba atrás.
     const todaySlot = F.some((x) => x.date === today);
@@ -1012,7 +1012,7 @@ export const ciOff = (c) => (c?.checkinDay == null || c.checkinDay === "" || !c.
 export const ciLate = (c) => { const o = ciOff(c); return o != null && o <= 2; };
 // Semana que cubre un check-in hecho hoy. open = es el momento de pedirlo (los 2 últimos días de la semana;
 // si es "atrasado": el último día de la semana, el día de check-in y el siguiente).
-// v1.98 (Joaquín, Cliente Demo): si el cliente entró a la app con menos de 4 días de esa semana por delante, esa semana
+// v1.98 (Joaquín): si el cliente entró a la app con menos de 4 días de esa semana por delante, esa semana
 // NO tiene check-in (no se le pide, no se avisa como atrasado y el coach no la ve como faltante): el primero es el de la
 // semana siguiente, en su día de check-in. Ese primer check-in es el que usa las preguntas de partida (CHECKIN_W1).
 export const CI_MIN_DAYS = 4;

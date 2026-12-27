@@ -541,11 +541,11 @@ async function renderFoodTab() {
   }
 }
 const resRow = (f) => `<div class="fi" data-a="selFood" data-id="${esc(f.id)}"><span>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ""}<small>${r0(f.kcal)} kcal · P ${r1(f.prot)} g por 100 g${f.cat ? " · " + esc(f.cat) : ""}</small></span><span class="add">＋</span></div>`;
-// v1.102.3: acepta cualquier cosa (un alimento sin nombre botaba el buscador entero: le pasó a Cliente)
+// v1.102.3: acepta cualquier cosa (un alimento sin nombre botaba el buscador entero: le pasó a un cliente)
 function norm(s) { return String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
 // v1.99.3: el buscador muestra AL INSTANTE lo que ya está en el celular (base INTA/USDA + alimentos propios) y después suma
 // lo lento (escaneados compartidos desde Firebase y los 8.392 envasados chilenos). Antes esperaba todo junto: con señal lenta
-// la lista quedaba en blanco y ni "Aceite de canola" aparecía (lo reportó Cliente el 8-dic). `SR_SEQ` evita que una búsqueda
+// la lista quedaba en blanco y ni "Aceite de canola" aparecía (lo reportó un cliente el 8-dic). `SR_SEQ` evita que una búsqueda
 // vieja que termina tarde pise a la nueva (o a la de Open Food Facts).
 let SR_SEQ = 0;
 const within = (p, ms, dflt) => Promise.race([Promise.resolve(p).catch(() => dflt), new Promise((r) => setTimeout(() => r(dflt), ms))]);
@@ -2134,7 +2134,7 @@ async function timelineView() {
   <div class="card" style="padding:8px">${weeksTable(raw, days, routines, sessions, today)}</div>
 `;
 }
-// v1.108 (Joaquín, caso Cliente): todas las retroalimentaciones que te mandó tu coach, semana a semana, para verlas aunque
+// v1.108 (Joaquín): todas las retroalimentaciones que te mandó tu coach, semana a semana, para verlas aunque
 // ya haya pasado la semana para la que eran (en el inicio solo aparece la de la semana en curso).
 let FBH = [];
 async function fbHistory() {
