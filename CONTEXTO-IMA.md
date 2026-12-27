@@ -853,7 +853,6 @@ Propuestas en el chat del 1-2 dic. OJO: "récords personales" ya existe (v1.64) 
 - "Cambios sin guardar" en las rutinas: resuelto en v1.39.0 (ya no existe el aviso; todo se guarda solo).
 
 PENDIENTE:
-000. (30-nov, pedido de Joaquín: recordárselo) **Subir a la app de TODOS los clientes**: su plan de alimentación (PDF en Plan alimentación → "PDF e indicaciones del plan"), la guía de porciones de intercambio y la guía para no pasar hambre (Biblioteca → guías).
 00. (30-nov, revisar con Joaquín) **Mensaje de pasos poco motivante**: `stepsMsg(st, goal)` en client.js (sale al guardar pasos) solo mira lo que falta para la meta del día → a la 1:00 con 2.000 pasos dice "75 minutos caminando". Joaquín quiere algo más amigable: proponer otra caminata para llegar al menos a X %, y/o mirar la semana completa (si la semana va sobre la meta, no es terrible, pero igual sumar un poco). Propuesta conversada: considerar la hora (de noche no pedir caminar), promedio de la semana primero, caminatas de máx. 15–20 min con meta intermedia, y lo mismo en el push de pasos (reminders.mjs). Faltan sus definiciones: máximo de minutos, hora de corte, promedio vs total semanal.
 0. ~~Llenar "Valor de cada pago ($)" en Datos de cada cliente~~ (hecho, Joaquín 27-dic). Ideas por decidir: hábitos asignados (Joaquín no está seguro: no quiere recargar la app) y aviso cuando el peso no va donde dice la etapa (sin cambiar el plan solo).
 1. Verificar en el celular la primera semana de rotación: "Próximo" / "Sugerido" / "Opcional" y que el check-in del domingo 29 sea la semana 1.
