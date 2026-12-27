@@ -42,7 +42,8 @@ export function flush() { clearTimeout(timer); for (const [name, ctx] of PEND) d
 async function doSave(name, ctx) {
   PEND.delete(name); saving++; bar();
   try { await SRC[name].save(ctx); lastErr = false; rebase(name); }
-  catch (e) { lastErr = true; console.error(e); toast("No se pudo guardar: revisa tu conexión", 4000); }
+  // v1.127.0: si falla, vuelve a la fila y se reintenta solo (antes quedaba "Sin guardar" y se perdía al salir de la pantalla)
+  catch (e) { lastErr = true; console.error(e); if (!PEND.has(name)) PEND.set(name, ctx); clearTimeout(timer); timer = setTimeout(flush, 8000); toast("No se pudo guardar: lo reintento en unos segundos", 4000); }
   finally { saving--; bar(); }
 }
 // Deshacer / rehacer solo lo que está abierto en pantalla

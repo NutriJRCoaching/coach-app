@@ -8,9 +8,22 @@ import { GROUPS } from "./foods.js";
 const C = (cid = S.cid) => "clients/" + cid;
 export const dayPath = (date, cid) => `${C(cid)}/days/${date}`;
 export const getDay = async (date, cid) => (await db.get(dayPath(date, cid))) || {};
-export const setDay = (date, data, cid) => db.set(dayPath(date, cid), data);
+// v1.127.0: de los mapas del día (comidas, notas, suplementos…) se guarda solo lo que cambió. Antes, al anotar la Comida 3 se volvían
+// a escribir la 1 y la 2 tal como las tenía ESTE dispositivo, y podían pisar lo anotado en otro (celular y computador, o la vista del coach).
+export async function setDay(date, data, cid) {
+  const path = dayPath(date, cid), prev = await getDay(date, cid);
+  if (db.unread?.(path)) return db.addTo(path, data);
+  const out = {}, nz = (x) => (Array.isArray(x) && !x.length ? null : x ?? null), same = (a, b) => JSON.stringify(nz(a)) === JSON.stringify(nz(b));
+  for (const [k, v] of Object.entries(data)) {
+    if (["meals", "mealNotes", "supps", "recDone", "rev"].includes(k) && v && typeof v === "object" && !Array.isArray(v)) {
+      const ch = Object.fromEntries(Object.entries(v).filter(([x, y]) => !same(y, prev[k]?.[x]))); if (Object.keys(ch).length) out[k] = ch;
+    } else out[k] = v;
+  }
+  return Object.keys(out).length ? db.set(path, out) : undefined;
+}
 export async function getDays(from, to, cid) {
-  const all = await db.list(C(cid) + "/days");
+  // Semanas pasadas: se piden solo esos días. Lo reciente (10 días) y los tramos largos salen de la lista guardada en el dispositivo.
+  const all = from < addDays(ymd(), -9) && diffDays(to, from) <= 14 ? await db.query(C(cid) + "/days", [["__id", ">=", from], ["__id", "<=", to]]) : await db.list(C(cid) + "/days");
   return Object.fromEntries(all.filter((d) => d.id >= from && d.id <= to).map((d) => [d.id, d]));
 }
 // Comidas del día: Comida 1…5 + las que agregue el cliente (+ nombres antiguos si tenían datos)
@@ -469,11 +482,12 @@ export function range(s) { const m = String(s ?? "").match(/(\d+)\s*[-–a]\s*(\
 export function setVerdict(ex, j) {
   const s = ex.sets[j]; if (!s || s.w === "" || s.r === "") return null;
   const t = ex.target[j] || ex.target[ex.target.length - 1] || {};
-  const rg = range(t.reps), tr = t.rir === "" || t.rir == null ? 1 : +t.rir;
+  // v1.127.0: si el plan PIDE fallo, llegar al fallo es cumplir (antes decía "baja el peso"); dejar reps en reserva arriba del rango = subir
+  const askF = t.rir === "F", rg = range(t.reps), tr = askF ? 0 : t.rir === "" || t.rir == null ? 1 : +t.rir;
   const r = +s.r, rir = s.rir === "" ? null : s.rir;
   if (s.tech === "peor") return { a: "mant", why: "la técnica empeoró: primero afírmala" };
-  if (rir === "F" || (rg && r < rg.lo - 1)) return { a: "baja", why: rir === "F" ? "llegaste al fallo" : "te faltaron 2 o más reps" };
-  if (rg && ((r >= rg.hi && rir != null && +rir > tr) || r > rg.hi)) return { a: "sube", why: "te sobró margen" };
+  if ((rir === "F" && !askF) || (rg && r < rg.lo - 1)) return { a: "baja", why: rir === "F" && !askF ? "llegaste al fallo" : "te faltaron 2 o más reps" };
+  if (rg && ((r >= rg.hi && rir != null && rir !== "F" && +rir > tr) || r > rg.hi)) return { a: "sube", why: "te sobró margen" };
   return { a: "mant", why: "" };
 }
 // Mensaje bajo el ejercicio: durante la sesión habla de la serie siguiente;

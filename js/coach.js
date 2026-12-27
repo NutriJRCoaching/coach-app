@@ -18,7 +18,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
+import { sessionProgress, revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -198,7 +198,7 @@ export async function coachView() {
   return `<aside class="side"><div class="brand"><img src="icons/logo.png?v=ima2" class="logo-sm" alt=""><span class="bt"><b>IMA</b><small>Panel coach</small></span><button class="icon-btn bell ${nR ? "ring" : ""}" data-a="coachBell" title="Pendientes">${I.bell}${nR + nY ? `<i class="bdg ${nR ? "" : "y"}">${nR + nY}</i>` : ""}</button><button class="icon-btn mmenu" data-a="mMenu" title="Más opciones">☰</button></div>
   <a href="#coach" class="nav ${!sec || sec === "hoy" ? "on" : ""}">${I.home}<span>Hoy</span>${nHoy ? `<i class="sbdg">${nHoy}</i>` : ""}</a>
   <a href="#coach/clientes" class="nav ${sec === "clientes" ? "on" : ""}">${I.users || I.menu}<span>Clientes</span><small class="sc">${clients.length}</small></a>
-  ${/* v1.119.3 (Joaquín, propuesta "Final 1"): arriba solo los clientes con pendientes tuyos; el resto plegado en "+ N clientes al día" */ (withP.length ? `<div class="side-g">Con pendientes</div>${withP.map(cLink).join("")}` : "")}${waitCl.length ? `<div class="side-g">Le toca al cliente</div>${waitCl.map(cLink).join("")}` : ""}${okCl.length ? `<details class="side-ok" ${okCl.some((c) => c.id === cid) ? "open" : ""}><summary class="side-okt">+ ${okCl.length} cliente${okCl.length > 1 ? "s" : ""} al día</summary>${okCl.map(cLink).join("")}</details>` : ""}
+  ${/* v1.127.0 (vista previa aprobada por Joaquín el 27-dic): todos los clientes a la vista por servicio; el punto partido dice si tiene algo tuyo (izq.) o del cliente (der.) */ SERVICE_GROUPS.map(([k]) => { const g = clients.filter((c) => (c.service || "") === k); return g.length ? `<div class="side-g">${{ completa: "Coaching 1 a 1", entrenamiento: "Solo entrenamiento", nutricion: "Solo nutrición" }[k] || "Sin definir"}</div>${g.map(cLink).join("")}` : ""; }).join("")}
   ${me ? `<div class="side-g">Yo</div><a href="#coach/c/${me.id}/${tab || "resumen"}" class="sub ${cid === me.id ? "on" : ""}"><span class="lv me"></span>Joacoach</a>` : ""}
   ${(() => { const ar = all0.filter((c) => c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || "")); // v1.81.5: archivados, plegados al final
     return ar.length ? `<details class="side-arch" ${ar.some((c) => c.id === cid) ? "open" : ""}><summary class="side-g">Archivados (${ar.length})</summary>${ar.map((c) => `<a href="#coach/c/${c.id}/resumen" class="sub ${cid === c.id ? "on" : ""}"><span class="lv arch"></span>${esc(c.name || "Sin nombre")}</a>`).join("")}</details>` : ""; })()}
@@ -506,13 +506,18 @@ async function summaryView(c0) {
   const pct = (v, g) => (v != null && g ? Math.round((v / g) * 100) : null);
   const stat = (lbl, val, sub = "", cls = "") => `<div class="sstat ${cls}"><small>${lbl}</small><b>${val}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   const kp = pct(kAvg, c.kcal), tr = trainSoFar(plan);
+  // v1.127.0: los entrenamientos de la semana (si aún no hay, los de la anterior) con cómo le fue y si ya los revisaste
+  const fin = sessions.filter((s) => s.status === "fin"), wkS = [now.key, weekInfo(c0, addDays(now.first, -7)).key].map((k) => fin.filter((s) => s.weekKey === k)).find((L) => L.length) || [];
+  const revd = new Set((S.coachAlerts?.ALL?.[cid]?.x?.sretros || []).map((x) => x.id)), ordR = routinesInOrder(c0, routines);
+  const sesHtml = wkS.length ? `<div class="sesl">${wkS.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).map((s) => { const p = sessionProgress(s, prevFor(sessions, s)), n = (k) => p[k].length, dn = n("down") + n("bad"), t = [n("up") && `${n("up")} subi${n("up") > 1 ? "eron" : "ó"}`, n("same") + n("part") + n("mix") && `${n("same") + n("part") + n("mix")} igual${n("same") + n("part") + n("mix") > 1 ? "es" : ""}`, dn && `${dn} baj${dn > 1 ? "aron" : "ó"}`].filter(Boolean).join(", ");
+    return `<div><i class="rdot" style="--rc:${routineColor(ordR, s.routineId)}"></i><b>${esc(s.routineName)}</b><small>${fmtDate(s.date)}</small><span>${t || "primera vez"}</span><em class="${revd.has(s.id) ? "" : "y"}">${revd.has(s.id) ? "Revisada" : "Por revisar"}</em></div>`; }).join("")}</div>` : "";
   return `${c0.paused ? `<div class="card pausecard"><b>⏸ Asesoría en pausa</b> desde el ${fmtDate(c0.paused.since)}${c0.paused.note ? ` · ${esc(c0.paused.note)}` : ""}. No se le piden check-ins y la campana no muestra sus pendientes. <button class="btn small" data-a="pauseOff">Retomar</button></div>` : ""}
-  <div class="sumgrid">
-  <a class="card sumc" href="#coach/c/${cid}/progreso"><div class="card-t">⚖️ Peso <span class="muted">(promedio 7 días)</span></div>
+  <div class="sumgrid sg2">
+  <a class="card sumc sg-peso" href="#coach/c/${cid}/progreso"><div class="card-t">⚖️ Peso <span class="muted">(promedio 7 días)</span></div>
     <div class="row between"><div class="big">${nf(wNow)} <small>kg</small></div>${wNow && wPrev ? dpill(wNow - wPrev, " kg", { good: Math.sign(pace?.exp ?? 0) }) : ""}</div>
-    ${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: wv, color: "var(--dim)", dots: true, noLine: true, r: 2 }, { vals: ma, color: "var(--txt)", w: 2.2 }], { h: 120, w: 420, unit: " kg" })}
+    ${lineChart(keys.map((k) => k.slice(8) + "/" + k.slice(5, 7)), [{ vals: wv, color: "var(--dim)", dots: true, noLine: true, r: 2 }, { vals: ma, color: "var(--txt)", w: 2.2 }], { ...(innerWidth < 900 ? { h: 130, w: 380 } : { h: 170, w: 760 }), unit: " kg" })}
     ${pace && pace.k !== "nodata" ? `<p class="small pace ${pace.k}">${paceTxt(pace).replace("Ritmo del peso: ", "")}</p>` : ""}</a>
-  <a class="card sumc" href="#coach/c/${cid}/checkins"><div class="card-t">📅 Semana ${now.n} <span class="muted">hasta hoy</span></div>
+  <a class="card sumc sg-sem" href="#coach/c/${cid}/checkins"><div class="card-t">📅 Semana ${now.n} <span class="muted">hasta hoy</span></div>
     <div class="sstats">${stat("Entrenos", `${tr.done}/${tr.due || plan.total}`, `de ${plan.total} en la semana`, tr.done >= tr.due ? "g" : "y")}
     ${c0.service === "entrenamiento" ? "" : stat("Comida", `${food.length}/${wd.length}`, "días con registro", food.length >= wd.length - 1 ? "g" : "y")}
     ${c0.service === "entrenamiento" ? "" : stat("Calorías", kAvg ? Math.round(kAvg).toLocaleString("es-CL") : "—", kp ? `${kp} % de la meta` : "promedio/día", kp ? (Math.abs(kp - 100) <= 5 ? "g" : Math.abs(kp - 100) <= 10 ? "y" : "r") : "")}
@@ -521,7 +526,7 @@ async function summaryView(c0) {
     ${stat("Sueño", sl.length ? nf(avgA(sl)) + " h" : "—", "promedio", sl.length ? (avgA(sl) >= 7 ? "g" : "y") : "")}</div></a>
   <a class="card sumc" href="#coach/c/${cid}/checkins"><div class="card-t">💬 Último check-in</div>${lastCi ? `<div class="row between"><b>Semana ${+lastCi.id.slice(1)}</b>${lastFb ? '<span class="badge g">Respondido</span>' : '<span class="badge r">Sin responder</span>'}</div>
     ${lastCi.foco ? `<p class="small"><span class="muted">Su foco:</span> ${esc(lastCi.foco)}</p>` : ""}${lastCi.barrera ? `<p class="small"><span class="muted">Barreras:</span> ${esc(String(lastCi.barrera).slice(0, 140))}</p>` : ""}` : '<p class="muted small">Aún no envía check-ins.</p>'}</a>
-  <a class="card sumc" href="#coach/c/${cid}/entrenos"><div class="card-t">🏋️ Entrenamiento</div><p class="small">Bloque ${B.length + 1} · desde la semana ${blkFrom} (${now.n - blkFrom + 1} semana${now.n - blkFrom ? "s" : ""})</p>
+  <a class="card sumc sg-ent" href="#coach/c/${cid}/entrenos"><div class="card-t">🏋️ Entrenamiento</div>${sesHtml}<p class="small muted">Bloque ${B.length + 1} · desde la semana ${blkFrom} (${now.n - blkFrom + 1} semana${now.n - blkFrom ? "s" : ""})</p>
     ${lims.length ? `<p class="small">🩹 ${lims.map((l) => `${esc(l.title || l.target)} · ${LIMIT_MODE[l.mode]}`).join(" · ")}</p>` : '<p class="small muted">Sin limitaciones activas</p>'}${newP.length ? `<p class="small r">Le molestó: ${newP.map((p) => esc(p.exName)).join(", ")}</p>` : ""}
     ${recoveryFlags({ days28: days, sessions }).map((t) => `<p class="small y">⚠ ${esc(t)}</p>`).join("")}</a>
   ${c0.service === "entrenamiento" ? "" : `<a class="card sumc" href="#coach/c/${cid}/etapas"><div class="card-t">🎯 Etapa</div><div class="big2"><i class="phdot" style="background:${phaseColor(c.phase)}"></i>${esc(c.phase || "Sin etapa")}</div><p class="small muted">${c.kcal ? `${(+c.kcal).toLocaleString("es-CL")} kcal · C ${c.cho ?? "–"} · L ${c.fat ?? "–"} · P ${c.prot ?? "–"}` : "Sin metas"}</p></a>`}
@@ -1334,7 +1339,7 @@ const basePor = (name) => { if (!BASE_POR) { BASE_POR = new Map(); for (const r 
 async function foodView(c0, w) {
   const c = applyStage(c0, w.first);
   const days = await getDays(w.first, w.last, c.id);
-  const photos = (await db.list(`clients/${c.id}/photos`)).filter((p) => p.kind === "comida" && p.week === w.key);
+  const photos = (await db.query(`clients/${c.id}/photos`, [["week", "==", w.key]])).filter((p) => p.kind === "comida");
   // Resumen de la semana (19-nov): macros del día a día vs meta, cuánto comió de cada grupo en la semana,
   // lo más consumido y lo que comió que NO está en su plan (para ver si es habitual y ajustar el plan)
   const regDays = w.days.filter((d) => Object.values(days[d]?.meals || {}).some((m) => m.length));
@@ -1459,7 +1464,7 @@ async function progView(c) {
   PV.photos = photos; PV.weeks = weeks; PV.name = c.name || ""; PV.c = c; PV.days = days;
   const pick = (wk, t) => photos.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   const meas = (await db.list(`clients/${c.id}/measures`)).sort((a, b) => a.id.localeCompare(b.id));
-  const equip = (await db.list(`clients/${c.id}/photos`)).filter((p) => p.kind === "equipo");
+  const equip = await db.query(`clients/${c.id}/photos`, [["kind", "==", "equipo"]]);
   const sess = (await getSessions(c.id)).filter((x) => x.status === "fin").sort((a, b) => a.startedAt - b.startedAt);
   const cy = await db.get(`clients/${c.id}/settings/cycle`).catch(() => null), cyP = cy?.on && cy.share ? [...(cy.periods || [])].sort((a, b) => b.start.localeCompare(a.start)).slice(0, 4) : [];
   // v1.101.0: metas semanales (solo nutrición): se establecen aquí; en Check-in queda la tabla de 4 columnas
@@ -2120,7 +2125,9 @@ act("dataSave", () => saveData(true));
 // Ahora el formulario lleva su cliente (data-cid), los datos se leen al cambiar el campo y se guardan al tiro si sales de la ficha.
 act("dataAuto", (el, e) => { if (e?.target?.closest("[data-a-change]") !== el) return; const snap = dataSnap(); if (!snap) return; clearTimeout(DSV); DSVP = snap; DSV = setTimeout(() => { DSVP = null; saveData(false, snap); }, 300); });
 let DSV = null, DSVP = null;
-window.addEventListener("hashchange", () => { if (DSVP) { clearTimeout(DSV); const s = DSVP; DSVP = null; saveData(false, s); } });
+const dsvNow = () => { if (DSVP) { clearTimeout(DSV); const s = DSVP; DSVP = null; saveData(false, s); } };
+window.addEventListener("hashchange", dsvNow); window.addEventListener("pagehide", dsvNow);
+document.addEventListener("visibilitychange", () => { if (document.hidden) setTimeout(dsvNow, 0); }); // v1.127.0: también si cierras o cambias de pestaña
 // v1.118.0: solo se guardan los campos que CAMBIASTE (no todo el formulario). Así un formulario viejo (otro dispositivo, otra
 // pestaña abierta desde antes, o uno que quedara mezclado) nunca pisa datos que no tocaste.
 const isDirty = (e) => (e.tagName === "SELECT" ? [...e.options].some((o) => o.selected !== o.defaultSelected) : /^(checkbox|radio)$/.test(e.type) ? e.checked !== e.defaultChecked : e.value !== e.defaultValue);

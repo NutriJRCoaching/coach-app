@@ -2,6 +2,9 @@
 import { esc } from "./util.js";
 
 const actions = {};
+// v1.127.0: acciones que leen el día y lo vuelven a guardar. Van en fila: dos toques rápidos (ej. +200 +200) ya no se pisan entre sí
+export const SERIAL = new Set(); let SQ = Promise.resolve(), SN = 0;
+const inLine = (name, run) => { if (!SERIAL.has(name)) return run(); const p = SN ? SQ.then(run) : Promise.resolve(run()); SN++; SQ = p.catch(() => {}).finally(() => SN--); return p; };
 // v1.124.0: dos módulos con la misma acción se pisaban sin aviso (la ✕ de recurrentes no hacía nada): ahora queda en la consola
 export const act = (name, fn) => { if (actions[name] && actions[name] !== fn) console.warn("IMA: acción repetida", name); return (actions[name] = fn); };
 export const beforeActs = []; // v1.92.0: antes de cada acción (historial de Deshacer del panel)
@@ -19,12 +22,14 @@ export function bindActions(doc) { for (const type of ["click", "change", "input
     const el = e.target.closest(`[data-a${type === "click" ? "" : "-" + type}]`);
     if (!el) return;
     const name = el.dataset[type === "click" ? "a" : "a" + type[0].toUpperCase() + type.slice(1)];
-    if (actions[name]) { if (type === "click" && el.tagName === "A" && !el.href) e.preventDefault(); beforeActs.forEach((f) => f(name)); let r; try { r = actions[name](el, e); } finally { const p = Promise.resolve(r); if (r && typeof r.then === "function") { ACTS_PENDING.add(p); p.catch(() => {}).finally(() => ACTS_PENDING.delete(p)); } p.finally(() => afterActs.forEach((f) => f(name))); } }
+    if (actions[name]) { if (type === "click" && el.tagName === "A" && !el.href) e.preventDefault(); if (SERIAL.has(name)) { e.preventDefault(); e.stopPropagation(); } beforeActs.forEach((f) => f(name)); let r; try { r = inLine(name, () => actions[name](el, e)); } finally { const p = Promise.resolve(r); if (r && typeof r.then === "function") { ACTS_PENDING.add(p); p.catch(() => {}).finally(() => ACTS_PENDING.delete(p)); } p.finally(() => afterActs.forEach((f) => f(name))); } }
   });
 } }
 bindActions(document);
 
+let BLK = 0; addEventListener("ima-blocked", () => (BLK = Date.now()));
 export function toast(msg, ms = 2200) {
+  if (Date.now() - BLK < 1500 && /guardad|✓/i.test(msg)) return; // el guardado se bloqueó para no borrar datos: no decir "Guardado ✓"
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.classList.add("show"), 10);
   setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 300); }, ms);
@@ -35,11 +40,13 @@ export function sheet(title, html, { wide = false, full = false, onClose } = {})
   closeSheet();
   const w = document.createElement("div"); w.className = "sheet-bg" + (full ? " full" : ""); w.id = "sheet";
   w.innerHTML = `<div class="sheet ${wide ? "wide" : ""} ${full ? "full" : ""}"><div class="sheet-h"><b>${esc(title)}</b><button class="icon-btn" data-a="closeSheet" aria-label="Cerrar">✕</button></div><div class="sheet-b">${html}</div></div>`;
-  w.addEventListener("click", (e) => { if (e.target === w) closeSheet(); });
+  // v1.127.0: tocar fuera de la ventana con algo escrito la cerraba y se perdía (un guion, un comentario, una preparación…)
+  w.addEventListener("click", (e) => { if (e.target !== w) return; if (sheetDirty(w)) return toast("Tienes algo escrito: guárdalo, o cierra con la ✕", 3000); closeSheet(); });
   w._onClose = onClose;
   document.body.appendChild(w); requestAnimationFrame(() => w.classList.add("open"));
   return w.querySelector(".sheet-b");
 }
+const sheetDirty = (w) => $$("textarea, input", w).some((i) => !/^(checkbox|radio|file|range|search|hidden|button)$/.test(i.type) && !/buscar/i.test(i.placeholder || "") && i.value.trim() && i.value !== i.defaultValue && i.offsetParent);
 export function closeSheet() { const s = $("#sheet"); if (s) { s._onClose?.(); s.remove(); } }
 act("closeSheet", closeSheet);
 

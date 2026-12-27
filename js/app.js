@@ -9,7 +9,8 @@ import { esc, ymd, addDays, parseYmd, weekKeyOf } from "./util.js";
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const isCoachEmail = async (email) => !!email && (await sha(email.trim().toLowerCase())) === CONFIG.coachEmailHash;
 import { clientView, clientTabs } from "./client.js";
-import { decorateCoach, coachView } from "./coach.js";
+// v1.127.0: el panel (≈ 600 KB de código) se carga solo si entra el coach: la app del cliente abre más rápido
+let CO = null; const loadCoach = async () => (CO ||= await import("./coach.js"));
 
 const root = document.getElementById("app");
 
@@ -200,6 +201,7 @@ export async function onUser(u) {
   if (!u) { S.role = null; return loginView(); }
   const isCoach = DEMO ? u.uid === "coach-demo" : await isCoachEmail(u.email);
   S.role = isCoach ? "coach" : "client";
+  if (isCoach) { if (!DEMO) await Promise.race([db.startCoach().catch((e) => console.warn("startCoach", e)), new Promise((r) => setTimeout(r, 5000))]); await loadCoach(); }
   if (isCoach) {
     db.set("users/" + u.uid, { role: "coach", email: u.email, name: "Coach" });
     try { const lost = localStorage.getItem("lostSess"); if (lost) { localStorage.removeItem("lostSess"); db.set("users/" + u.uid, { lostSessions: { [Date.now()]: JSON.parse(lost) } }); } } catch {} // v1.90.2: sesión perdida sin tocar "Cerrar sesión"
@@ -232,6 +234,7 @@ export async function onUser(u) {
 
 // ---------------------------------------------------------- RENDER
 let rendering = false, pending = false;
+let BG = false; // ¿el redibujo llegó solo (datos nuevos del servidor) y no por algo que tocaste?
 // v1.54: re-dibujo por diferencias (morphdom) en vez de reemplazar todo el HTML: solo cambia lo que cambió.
 // Se mantienen el scroll, el campo donde estás escribiendo, los audios/videos que suenan y las imágenes ya cargadas.
 let painted = false;
@@ -252,7 +255,8 @@ function paint(html) {
       // redibujar (pendientes en vivo), mientras lo guardado en el servidor no haya cambiado. Antes solo se protegía el campo con el cursor.
       // v1.116.3 (15-dic, fichas mezcladas): SOLO en la misma pantalla del mismo cliente. Antes también al pasar a OTRO cliente: el
       // pendiente o pago que escribiste en un cliente quedaba en el formulario de otro y se guardaba en su ficha al cambiar algo.
-      if (PAINT_SAME && root.classList.contains("coach") && /^(INPUT|TEXTAREA)$/.test(from.tagName) && !/^(checkbox|radio|file|range|button|submit|hidden)$/.test(from.type) && from.value !== from.defaultValue) {
+      // v1.127.0: también en la app del cliente, pero solo cuando el redibujo llega solo (ej. estaba anotando su sueño y entraban datos nuevos).
+      if (PAINT_SAME && (BG || root.classList.contains("coach")) && /^(INPUT|TEXTAREA)$/.test(from.tagName) && !/^(checkbox|radio|file|range|button|submit|hidden)$/.test(from.type) && from.value !== from.defaultValue) {
         const sameField = from.id ? from.id === to.id : ["rid", "k", "j", "f", "aChange", "aInput"].every((k) => from.dataset[k] === to.dataset[k]);
         const toDefault = to.tagName === "TEXTAREA" ? to.textContent : to.getAttribute("value") || "";
         if (sameField && toDefault === from.defaultValue) return false;
@@ -279,7 +283,7 @@ async function render() {
     if (S.role === "coach" && location.hash.startsWith("#coach")) S.viewAs = null;
     if (S.role === "coach" && S.viewAs !== "client") {
       root.className = "coach";
-      const html = decorateCoach(await coachView()); scrollY = window.scrollY; { const vk = location.hash + "|" + (window.IMA_VIEW_KEY || ""); PAINT_SAME = sameRoute && root.dataset.route === location.hash && vk === LAST_VK; LAST_VK = vk; } // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
+      const html = CO.decorateCoach(await CO.coachView()); scrollY = window.scrollY; { const vk = location.hash + "|" + (window.IMA_VIEW_KEY || ""); PAINT_SAME = sameRoute && root.dataset.route === location.hash && vk === LAST_VK; LAST_VK = vk; } // v1.116.1: la posición se toma JUSTO antes de pintar (no antes de cargar)
       paint(`<div id="net" class="net" hidden></div>${html}`);
     } else {
       root.className = "client";
@@ -295,6 +299,7 @@ async function render() {
     document.dispatchEvent(new Event("rendered"));
   } catch (e) { console.error(e); root.innerHTML = `<div class="pad"><p class="err">Ocurrió un error: ${esc(e.message)}</p><button class="btn" data-a="logout">Salir</button></div>`; }
   rendering = false;
+  BG = false;
   if (pending) { pending = false; render(); }
 }
 setRefresher(render);
@@ -307,7 +312,31 @@ db.onStale = (keys = []) => {
 let LAST_MOVE = 0, RWS = null;
 ["scroll", "wheel", "touchmove", "touchstart"].forEach((ev) => window.addEventListener(ev, () => (LAST_MOVE = Date.now()), { passive: true }));
 window.imaMoving = () => Date.now() - LAST_MOVE < 1500;
-function renderWhenStill() { clearTimeout(RWS); if (window.imaMoving()) RWS = setTimeout(renderWhenStill, 800); else render(); }
+function renderWhenStill() { clearTimeout(RWS); if (window.imaMoving()) RWS = setTimeout(renderWhenStill, 800); else { if (!rendering) BG = true; render(); } }
+// v1.127.0 · CAMBIO DE DÍA. Si la app quedaba abierta de un día para otro seguía en el día anterior y se anotaba ahí. Al volver a la
+// app (o al minuto, si está a la vista sin usarse) pasa sola al día nuevo; si estás usándola justo a medianoche se queda donde estás
+// y avisa arriba "Estás registrando el …", para no cortarte lo que anotas.
+let DAY0 = ymd(), LAST_USE = Date.now();
+["pointerdown", "keydown"].forEach((ev) => addEventListener(ev, () => (LAST_USE = Date.now()), { passive: true, capture: true }));
+function dayTick(back) {
+  const t = ymd(); if (t === DAY0 || document.hidden) return;
+  const busy = document.querySelector(".sheet-bg") || document.activeElement?.matches?.("input,textarea,select") || document.body.classList.contains("rec-on");
+  if (busy) return; // se reintenta en el próximo minuto
+  const was = DAY0; DAY0 = t; if (S.date === was && (back || Date.now() - LAST_USE > 5 * 60e3)) S.date = t;
+  if (S.user) render();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) dayTick(true); });
+addEventListener("pageshow", () => dayTick(true));
+setInterval(() => dayTick(false), 60 * 1000);
+// v1.127.0 · LO QUE ESTÁS ESCRIBIENDO. Un campo se guarda al salir de él; si cerrabas la app o la pestaña con el cursor adentro (ej.
+// las reps de la última serie), ese dato se perdía. Al ocultarse la app se guarda como si hubieras salido del campo.
+let FV = null; addEventListener("focusin", (e) => (FV = e.target?.matches?.("input,textarea") ? { el: e.target, v: e.target.value } : null));
+const saveTyping = () => {
+  const el = document.activeElement; if (!el?.matches?.("input,textarea") || /^(checkbox|radio|file)$/.test(el.type) || FV?.el !== el || FV.v === el.value || !el.closest("[data-a-change]")) return;
+  FV.v = el.value; el.dispatchEvent(new Event("change", { bubbles: true }));
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveTyping(); });
+addEventListener("pagehide", saveTyping);
 // v1.107.0 (Joaquín: "me movía dentro del panel y me llevaba a otro lado mientras grababa la retro"): mientras grabas no se puede salir
 // de la ficha del cliente (sí moverse entre sus pestañas). Un gesto de "atrás" del navegador o del trackpad queda anulado.
 let REC_BASE = null;

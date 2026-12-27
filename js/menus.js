@@ -66,9 +66,9 @@ export function menusHtml(c) {
   ${mn.noTime ? `<div class="note">🕒 <b>Sin horario fijo:</b> come cada 3 a 4 horas, como te acomode ese día.</div>` : ""}
   <p class="muted small">Toca un alimento para ver con qué lo puedes reemplazar.</p></div>
   ${(mn.meals || []).map((m, i) => `<div class="card pmeal" style="--mc:${mealColor(m, i)}"><div class="pmh"><b>${esc(m.name)}</b>${m.free ? `<span class="ptime">Libre durante el día</span>` : m.time && !mn.noTime ? `<span class="ptime">${esc(m.time)} hrs</span>` : ""}</div>
-    ${(m.items || []).map((it, j) => `<div class="fi" data-a="pvSwap" data-i="${i}" data-j="${j}"><span>${esc(it.name)}<small>${esc(itemLine(it))}</small>${isExtra(it) ? `<small class="pgrp">Extra</small>` : `<small class="pgrp">${esc(it.cat)}</small>`}</span>${isExtra(it) ? "" : '<span class="swap">⇄</span>'}</div>`).join("") || `<div class="muted small">Sin alimentos</div>`}
+    ${(m.items || []).map((it, j) => `<div class="fi" data-a="pvSwap" data-i="${i}" data-j="${j}"><span>${esc(it.name)}<small>${esc(itemLine(it))}</small>${isExtra(it) ? `<small class="pgrp">Extra</small>` : `<small class="pgrp">${esc(it.cat)}</small>`}</span>${isExtra(it) ? "" : '<span class="swap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></span>'}</div>`).join("") || `<div class="muted small">Sin alimentos</div>`}
     ${m.note ? `<div class="note">${esc(m.note)}</div>` : ""}</div>`).join("")}
-  ${has("plan_shop") ? `<a class="btn big block" href="#compras">🛒 Lista de compras</a>` : ""}`;
+  ${has("plan_shop") ? `<a class="btn big block" href="#compras">Lista de compras</a>` : ""}`;
 }
 act("pvOpt", (el) => { PV.k = +el.dataset.k; refresh(); });
 const optSeg = (menus, legTab) => `<div class="seg scroll">${menus.map((x, k) => `<button class="${k === PV.k ? "on" : ""}" data-a="pvOpt" data-k="${k}">${esc(x.name || "Opción " + (k + 1))}</button>`).join("")}${legTab ? `<button class="${PV.k === -1 ? "on" : ""}" data-a="pvOpt" data-k="-1">Día con legumbres</button>` : ""}</div>`;

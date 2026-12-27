@@ -15,10 +15,9 @@ function localNow(tz) {
   return { date, nm: (+p.hour % 24) * 60 + +p.minute, dow: new Date(date + "T12:00:00Z").getUTCDay() };
 }
 const addDays = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-function weekOf(start, date) {
-  const s = start || date, n = Math.max(0, Math.floor((new Date(date + "T12:00:00Z") - new Date(s + "T12:00:00Z")) / 864e5 / 7));
-  const first = addDays(s, n * 7); return { n: n + 1, first, last: addDays(first, 6), key: first };
-}
+// Código de la app: data.js usa cosas del navegador que aquí no existen, así que se le dan vacías
+Object.assign(globalThis, { window: globalThis, localStorage: { getItem: () => null, setItem() {}, removeItem() {}, length: 0 }, addEventListener() {}, dispatchEvent() {}, location: { hash: "" } });
+const APP = await import("../js/data.js");
 
 // Racha (igual que en la app, js/client.js anyLog): cualquier registro del día o un entrenamiento terminado
 const anyLog = (d) => !!(d && (Object.values(d.meals || {}).some((m) => (m || []).length) || d.weight || (d.water || []).length || d.steps || d.sleep?.bed || (d.cardio || []).length || d.depos != null));
@@ -43,6 +42,7 @@ async function run() {
   let sent = 0;
   for (const cdoc of clients.docs) {
     const cid = cdoc.id, c = cdoc.data();
+    if (c.archived) continue; // v1.127.0: quien dejó la asesoría no recibe nada
     const [rs, ps] = await Promise.all([db.doc(`clients/${cid}/settings/reminders`).get(), db.doc(`clients/${cid}/settings/push`).get()]);
     const r = rs.data(), tokens = Object.values(ps.data()?.tokens || {});
     if (!tokens.length) continue;
@@ -75,7 +75,8 @@ async function run() {
       if (got.length) await aRef.set({ ids: [...aDone, ...got].slice(-50) });
     }
     if (!r?.on) continue;
-    const { date, nm, dow } = localNow(r.tz || "America/Santiago");
+    const tz = r.tz || "America/Santiago", { date, nm } = localNow(tz);
+    process.env.TZ = tz; // "hoy" de js/data.js = el día del cliente (hay clientes en otro país)
     const logRef = db.doc(`clients/${cid}/settings/pushlog`), log = (await logRef.get()).data() || {};
     const done = new Set(log.date === date ? log.sent || [] : []);
     const day = (await db.doc(`clients/${cid}/days/${date}`).get()).data() || {};
@@ -100,19 +101,22 @@ async function run() {
     }
     if (r.steps?.checks) for (const [t, need, id] of [[toMin(sched.wake) + 360, 0.4, "medio"], [toMin(sched.bed) - 240, 0.75, "tarde"]])
       if (within(t) && st < goalSteps * need) add("pasos-" + id, "¿Cuántos pasos llevas? 👟", st ? `Llevas ${fmt(st)} de ${fmt(goalSteps)}. ¿Hacemos una caminata?` : "Anótalos y te digo cuánto te falta para tu meta", "#inicio");
-    if (r.train?.on && within(toMin(r.train.at), 240) && c.schedule?.[dow]) {
-      const ses = await db.collection(`clients/${cid}/sessions`).where("date", "==", date).get();
-      if (!ses.docs.some((d) => d.data().status === "fin")) {
-        const rt = (await db.doc(`clients/${cid}/routines/${c.schedule[dow]}`).get()).data();
-        add("ent", `Hoy te toca ${rt?.name || "entrenar"} 💪`, "Cuando termines, registra tu sesión", "#entreno");
-      }
+    // v1.127.0: qué rutina toca y si falta el check-in se calculan con el MISMO código de la app (js/data.js). Antes este archivo tenía
+    // su propia versión: nombraba la rutina del día fijo (sin rotación ni orden real) y pedía check-ins ya enviados.
+    if (r.train?.on && !c.paused && within(toMin(r.train.at), 240) && !done.has("ent")) {
+      const [rq, sq] = await Promise.all([db.collection(`clients/${cid}/routines`).get(), db.collection(`clients/${cid}/sessions`).where("date", ">=", addDays(date, -21)).get()]);
+      const rts = rq.docs.map((d) => ({ id: d.id, ...d.data() })), ses = sq.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const c2 = c.service === "nutricion" ? { ...c, schedule: Object.fromEntries(rts.flatMap((x) => (x.days || []).map((d) => [d, x.id]))) } : c;
+      const hoy = ses.some((x) => x.date === date && x.status === "fin") ? null : APP.weekPlan(c2, rts, ses, date).slots.find((x) => x.date === date && x.status === "hoy");
+      if (hoy) add("ent", `Hoy te toca ${hoy.name} 💪`, "Cuando termines, registra tu sesión", "#entreno");
     }
-    if (r.checkin?.on && !c.paused && within(toMin(r.checkin.at), 360)) {
-      const w = weekOf(c.startDate, date);
-      if (date >= addDays(w.last, -1) && !(await db.doc(`clients/${cid}/checkins/${w.key}`).get()).exists) add("chk-" + w.key, "Completa tu check-in semanal 📋", "Así tu coach puede ajustar tu plan", "#checkin");
-      // v1.72: recordatorio extra el día siguiente a que terminó la semana, si el check-in de esa semana aún no llega
-      const pw = weekOf(c.startDate, addDays(date, -1));
-      if (pw.key !== w.key && date === addDays(pw.last, 1) && !(await db.doc(`clients/${cid}/checkins/${pw.key}`).get()).exists) add("chk2-" + pw.key, "Te falta tu check-in de la semana pasada 📋", "Tómate 5 minutos: así tu coach te responde a tiempo", "#checkin");
+    if (r.checkin?.on && !c.paused && !c.checkinForm && c.startDate && within(toMin(r.checkin.at), 360)) {
+      const w = APP.ciDueNow(c, date);
+      if (w.n >= 1 && w.last >= APP.appStart(c) && !APP.ciSkip(c, w) && date <= APP.ciDeadline(c, w) && (w.hoy || date === addDays(APP.ciDue(c, w), 1))) {
+        const sent = (await db.doc(`clients/${cid}/checkins/${w.key}`).get()).exists;
+        if (!sent && w.hoy) add("chk-" + w.key, "Completa tu check-in semanal 📋", "Así tu coach puede ajustar tu plan", "#checkin");
+        else if (!sent) add("chk2-" + w.key, `Te falta tu check-in de la semana ${w.n} 📋`, "Tómate 5 minutos: así tu coach te responde a tiempo", "#checkin");
+      }
     }
 
     // v1.105 (Joaquín): aviso de racha en peligro. En la noche (≈3 h antes de dormir, entre 19:00 y 23:30), si hoy no ha anotado nada

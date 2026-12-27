@@ -34,7 +34,7 @@ const planTxt = (t) => `${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != n
 export async function autoClose(sessions) {
   if (S.preview) return false; let n = 0;
   for (const x of sessions) if (x.status === "curso" && Date.now() - (x.startedAt || 0) > 4 * 3600e3 && (x.exercises || []).some((e) => (e.sets || []).some((t) => t.done || t.w !== "" || t.r !== ""))) {
-    x.status = "fin"; x.endedAt = (x.startedAt || 0) + 90 * 60e3; x.autoClosed = true; n++;
+    x.status = "fin"; x.endedAt = x.endedAt || (x.startedAt || 0) + 90 * 60e3; x.autoClosed = true; n++;
     await db.set(`clients/${S.cid}/sessions/${x.id}`, { status: "fin", endedAt: x.endedAt, autoClosed: true });
   }
   // v1.103.5 (Joaquín: "dice que sigue en curso pero llené hasta el cuestionario"): una sesión SIN nada anotado (ni series ni encuesta)
@@ -62,7 +62,9 @@ export async function trainView() {
   <div class="progress"><i style="width:${plan.total ? Math.min(100, (plan.doneCount / plan.total) * 100) : 0}%"></i></div></div>
   ${cur ? `<div class="card row between" style="border-color:var(--acc)"><span><small class="muted">Sesión en curso${cur.date !== today ? " · desde el " + fmtDate(cur.date) : ""}</small><br><b>${esc(cur.routineName)}</b></span><span class="row gap"><button class="btn tiny ghost" data-a="discardById" data-id="${cur.id}">Descartar</button><a class="btn primary small" href="#sesion/${cur.id}">Continuar</a></span></div>` : ""}
   ${modded.size ? `<div class="modline">Tu coach ajustó ${modded.size === 1 ? "una rutina" : "algunas rutinas"} esta semana: lo ves en cada ejercicio al tocar <b>Ver</b> o <b>Empezar</b>.</div>` : ""}
-  ${plan.rotation ? rotCard(plan, today) : ""}
+  ${plan.rotation ? rotCard(plan, today) : (() => { // v1.127.0: lo de hoy (o lo pendiente que toca hacer ya) arriba y en grande
+    const h = plan.slots.find((x) => !x.rest && x.status === "hoy") || plan.slots.find((x) => !x.rest && x.status === "atrasado"); if (!h || cur) return ""; const R = routines.find((x) => x.id === h.rid);
+    return `<div class="card train-hero go big"><div class="tt"><small>${h.status === "hoy" ? `Hoy, ${fmtDate(today, true).toLowerCase()}` : "Pendiente, para cuando puedas"}</small><b>${esc(h.name)}</b><span class="small">${R?.exercises?.length || 0} ejercicios${modded.has(h.rid) ? ". Tu coach la ajustó" : ""}</span></div><div class="row gap"><button class="btn primary grow" data-a="startRoutine" data-r="${h.rid}">Empezar</button><button class="btn" data-a="viewRoutine" data-r="${h.rid}">Ver</button></div></div>`; })()}
   <div class="slots">${plan.slots.map((s) => s.rest
     ? `<div class="slot rest ${s.date === today ? "today" : ""}">${day(s.date)}<span class="rest-t">${s.date === today ? "Hoy · " : ""}Descanso${s.freeToday ? " <small>(puedes entrenar si quieres)</small>" : ""}</span>${s.freeToday && plan.next ? `<button class="btn tiny" data-a="startRoutine" data-r="${plan.next.rid}">Empezar</button>` : ""}</div>`
     : `<div class="slot ${s.status}" style="--rc:${s.sos ? "#8A8F98" : routineColor(routines, s.session?.routineId || s.rid)}">${day(s.date)}<span class="grow"><b class="rcn"><i class="rdot"></i>${esc(s.name)}</b>${s.sos ? ' <span class="badge b">SOS</span>' : ""}${s.status !== "hecho" && modded.has(s.rid) ? '<span class="badge r adj">Ajustada</span>' : ""}<span class="badge ${s.status}${s.rot && s.status === "proximo" ? " sugd" : ""}">${s.extra && s.status !== "hecho" ? "Opcional" : s.rot && s.status === "proximo" ? (s.sug ? "Sugerido" : "Para completar") : s.queued ? "Pendiente" : STATUS[s.status]}</span></span>
@@ -629,15 +631,16 @@ export async function surveyView(id) {
   <div class="card-t mt">La sesión</div>
   ${SURVEY.map(([k, l, n]) => `<div class="card-t">${l} <span class="muted">(1–${n})</span></div>${chips(k, Array.from({ length: n }, (_, i) => [i + 1, i + 1]), sv[k], "svChip")}`).join("")}
   <div class="card-t">¿Tuviste dolor o molestia articular?</div>${chips("articular", [["no", "No"], ["si", "Sí", "r"]], sv.articular, "svChip")}
-  <div id="artBox" ${sv.articular === "si" ? "" : "hidden"}><input id="artD" placeholder="¿Dónde y en qué ejercicio?" value="${esc(sv.articularDet || "")}"></div>
+  <div id="artBox" ${sv.articular === "si" ? "" : "hidden"}><input id="artD" data-a-change="svTxt" placeholder="¿Dónde y en qué ejercicio?" value="${esc(sv.articularDet || "")}"></div>
   <div class="card-t">¿Pudiste seguir el orden de la rutina tal cual?</div>${chips("orden", [["si", "Sí"], ["no", "No"]], sv.orden, "svChip")}
   <div id="ordBox" ${sv.orden === "no" ? "" : "hidden"}>${ordEditor(s)}</div>
-  <label>Comentario (opcional)<textarea id="svC" rows="2">${esc(s.comment || "")}</textarea></label>
+  <label>Comentario (opcional)<textarea id="svC" rows="2" data-a-change="svTxt">${esc(s.comment || "")}</textarea></label>
   <button class="btn primary big" data-a="svSave">Guardar y ver resumen</button><button class="btn ghost small block" data-a="svSkip">Omitir</button></div>`;
 }
 act("svChip", (el) => {
   const s = S.session; s.survey = s.survey || {}; s.survey[el.dataset.name] = isNaN(+el.dataset.v) ? el.dataset.v : +el.dataset.v;
   $$(`[data-a="svChip"][data-name="${el.dataset.name}"]`).forEach((b) => b.classList.toggle("on", b === el));
+  save(); // v1.127.0: cada respuesta queda guardada al tiro (si cerraba la app antes de "Guardar", se perdía la encuesta)
   if (el.dataset.name === "articular") $("#artBox").hidden = el.dataset.v !== "si";
   if (el.dataset.name === "orden") { if (el.dataset.v === "no" && !(s.survey.realOrder || []).length) { s.survey.realOrder = ordBase(s); } $("#ordBox").hidden = el.dataset.v !== "no"; $("#ordBox").innerHTML = ordEditor(s); save(); }
 });
@@ -652,6 +655,7 @@ act("ordMv", (el) => {
   [L[i], L[j]] = [L[j], L[i]]; s.survey.realOrder = L; save(); $("#ordBox").innerHTML = ordEditor(s);
 });
 const finish = () => { const s = S.session; if (s.survey?.orden !== "no" && s.survey?.realOrder) delete s.survey.realOrder; s.status = "fin"; s.endedAt = s.endedAt || Date.now(); save(); go("resumen/" + s.id); };
+act("svTxt", (el) => { const s = S.session; if (!s) return; s.survey = s.survey || {}; if (el.id === "artD") s.survey.articularDet = el.value; else s.comment = el.value; save(); });
 act("svSave", () => { const s = S.session; s.survey = s.survey || {}; s.survey.articularDet = $("#artD")?.value || ""; s.comment = $("#svC").value; finish(); });
 act("svSkip", finish);
 

@@ -16,6 +16,18 @@ service cloud.firestore {
     // Compatibilidad: fichas antiguas cuyo id es el uid de la cuenta (ej: tu propio registro)
     function isOwner(cid) { return request.auth != null && (request.auth.uid == cid || hasAccess(cid)); }
 
+    // v1.127: cliente con acceso activo. Crear una cuenta no basta para leer la biblioteca (ahí están los datos para transferir)
+    function isMember() {
+      return isCoach() || (request.auth != null && (
+        exists(/databases/$(database)/documents/clients/$(request.auth.uid))
+        || (request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/access/$(myEmail()))
+          && get(/databases/$(database)/documents/access/$(myEmail())).data.ok == true)));
+    }
+
+    // v1.127: notas, pendientes, fechas e historial de pagos de cada cliente. SOLO el coach (el cliente no puede leerlas)
+    match /private/{cid} { allow read, write: if isCoach(); }
+
     match /access/{em} {
       allow read: if isCoach() || (request.auth != null && myEmail() == em);
       allow write: if isCoach();
@@ -24,12 +36,12 @@ service cloud.firestore {
       allow read: if isCoach() || (request.auth != null && request.auth.uid == uid);
       allow write: if isCoach();
     }
-    // Códigos de barras escaneados: cualquiera con cuenta los lee y aporta
+    // Códigos de barras escaneados: cualquier cliente activo los lee y aporta
     match /barcodes/{code} {
-      allow read, create, update: if request.auth != null;
+      allow read, create, update: if isMember();
     }
     match /library/{doc} {
-      allow read: if request.auth != null;
+      allow read: if isMember();
       allow write: if isCoach();
     }
     match /clients/{cid} {
@@ -44,8 +56,8 @@ service cloud.firestore {
       match /feedbacks/{id} { allow read: if isCoach() || isOwner(cid); allow write: if isCoach(); }
       // Todo lo demás (días, sesiones, fotos, medidas, check-ins…): cliente y coach
       match /{sub}/{id} {
-        allow read: if isCoach() || isOwner(cid);
-        allow write: if isCoach() || (isOwner(cid) && !(sub in ['routines', 'feedbacks']));
+        allow read: if isCoach() || (isOwner(cid) && sub != 'prenotes');
+        allow write: if isCoach() || (isOwner(cid) && !(sub in ['routines', 'feedbacks', 'prenotes']));
       }
     }
   }

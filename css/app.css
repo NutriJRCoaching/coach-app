@@ -228,7 +228,7 @@ code { background: var(--surf2); padding: 1px 5px; border-radius: 5px; }
 .sessbar .rest-btn { white-space: nowrap; }
 
 /* Transición suave al cambiar de pantalla */
-.enter { animation: enter .22s cubic-bezier(.2,.7,.3,1) both; }
+.enter { animation: enter .22s cubic-bezier(.2,.7,.3,1) backwards; } /* v1.127.0: con "both" la barra del descanso (fija abajo) quedaba al final de la página y no a la vista */
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .enter { animation: none; } }
 /* Aviso de versión nueva */
@@ -1845,3 +1845,77 @@ tr.dayrow { scroll-margin-top: 90px; }
 .tdrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
 .tdrow .badge { white-space: normal; overflow-wrap: anywhere; text-align: left; text-transform: none; letter-spacing: 0; } .tdrow .btn { flex: none; }
 @media (max-width: 900px) { #tdL { padding-bottom: 64px; } } /* que la barra Deshacer no tape el último "Listo" */
+
+/* ================= v1.127.0 · Rediseño aprobado por Joaquín el 27-dic (lienzo "IMA · vista previa del rediseño") =================
+   Mismos colores de Carbón. Cambia la forma: tarjetas sin borde, lo de hoy arriba y en grande, calendarios con tinte suave,
+   semanas en filas. El rojo queda solo para el día elegido y la acción principal. Solo la app del cliente, salvo lo que diga .coach. */
+.client { --kbar: var(--ring-track); --hero: #f5f5f6; --hero-t: #0b0b0c; --hero-m: #55555c; --hero-2: #dedee2; }
+[data-theme="light"] .client { --hero: #17171a; --hero-t: #ffffff; --hero-m: #c4c4cb; --hero-2: #33333a; }
+.client .card, .client .streakc, .client .list { border-radius: 20px; }
+:root:not([data-theme="light"]) .client .card, :root:not([data-theme="light"]) .client .streakc, :root:not([data-theme="light"]) .client .list { border-color: transparent; background: #161618; }
+.client .card { padding: 15px 16px; margin: 10px 14px; }
+.client .ima2 .hirow h1 { font-size: 24px; letter-spacing: -.02em; }
+.client .ima2 .brand-t { letter-spacing: .06em; }
+.client .btn.block { width: auto; margin-left: 14px; margin-right: 14px; display: flex; } .client .card .btn.block, .client .sheet .btn.block { margin-left: 0; margin-right: 0; }
+.client .kbar { height: 6px; border-radius: 3px; background: var(--kbar); margin-top: 7px; overflow: hidden; } .client .kbar i { display: block; height: 100%; border-radius: 3px; background: var(--txt); }
+.client .kbar.w i { background: var(--i-agua); } .client .kbar.s i { background: var(--i-pasos); } .client .kbar.k { height: 10px; border-radius: 5px; margin: 12px 0 16px; } .client .kbar.k i { background: var(--i-kcal); border-radius: 5px; } .client .kbar.k.over i { background: var(--r); }
+/* Entreno de hoy */
+.client .train-hero { display: flex; align-items: center; gap: 12px; color: var(--txt); } .client .train-hero .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; } .client .train-hero .tt > b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.client .train-hero .tt small, .client .train-hero .tt .small { font-size: 12.5px; color: var(--muted); }
+:root .client .card.train-hero.go { background: var(--hero); color: var(--hero-t); border-radius: 22px; } .client .train-hero.go .tt small, .client .train-hero.go .tt .small { color: var(--hero-m); }
+.client .train-hero .btn.primary { min-height: 48px; padding: 0 22px; border-radius: 15px; font-size: 15px; font-weight: 700; flex: none; }
+.client .train-hero.big { flex-direction: column; align-items: stretch; padding: 18px; gap: 14px; } .client .train-hero.big .tt > b { font-size: 26px; } .client .train-hero.big .btn { min-height: 50px; border-radius: 15px; font-size: 15px; } .client .train-hero.big .btn.primary { flex: 1; } .client .train-hero.big .btn:not(.primary) { background: var(--hero-2); color: var(--hero-t); border: 0; padding: 0 20px; }
+/* Calorías y macros en una tarjeta */
+.client .kcard { display: flex; align-items: center; gap: 16px; border-radius: 22px; } .client .kc-l { flex: none; text-align: center; color: var(--txt); } .client .kc-l .ringin b { font-size: 24px; } .client .kc-q { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.client .kc-r { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 13px; color: var(--txt); font-size: 13px; } .client .km .row > span:first-child { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; } .client .km .row > span:last-child { white-space: nowrap; } .client .km b { font-size: 14px; } .client .km small { color: var(--muted); font-size: 12px; } .client .km .ok { font-style: normal; color: var(--g); }
+.client .km.c .kbar i { background: var(--mc); } .client .km.l .kbar i { background: var(--ml); } .client .km.p .kbar i { background: var(--mp); }
+/* Registros del día */
+.client .grid2.tiles { gap: 10px; } .client .tiles .card { margin: 0; padding: 13px 14px; border-radius: 20px; display: flex; flex-direction: column; } .client .tiles .card-t { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.client .tiles .big { font-size: 21px; margin-top: 2px; } .client .tiles .big small { font-size: 12px; } .client .tiles .foot { margin-top: auto; padding-top: 9px; } .client .tiles .foot .btn { min-height: 34px; border-radius: 11px; }
+.client .tiles .card:not(.wide) { min-height: 112px; }
+.client .streakc { margin: 10px 14px; }
+/* Tira de días */
+.client .strip { padding: 6px 10px 0; } .client .sd { border-radius: 14px; padding: 7px 0; font-size: 16px; font-weight: 800; }
+/* Comida */
+.client .foodsum { border-radius: 22px; } .client .fs-t { align-items: flex-end; } .client .fs-k b { font-size: 32px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; } .client .fs-k span, .client .fs-q { font-size: 13px; color: var(--muted); } .client .fs-q { padding-bottom: 4px; } .client .fs-q b { color: var(--txt); }
+.client .foodsum .mbars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .client .foodsum .mb { min-width: 0; } .client .foodsum .mb > small { font-size: 12px; color: var(--muted); display: block; } .client .foodsum .mb b { font-size: 18px; font-weight: 800; } .client .foodsum .mb div small { font-size: 12px; } .client .foodsum .mb .bar-o { margin: 5px 0 4px; } .client .foodsum .mb > small:last-child { font-size: 11px; }
+.client .planbtn { justify-content: space-between; min-height: 48px; border-radius: 16px; padding: 0 16px; font-weight: 700; margin: 10px 14px; background: var(--surf2); border-color: transparent; }
+.client .card.meal, .client .card.meal.empty { margin: 10px 14px; border-width: 1px; box-shadow: none; } :root:not([data-theme="light"]) .client .card.meal { border-color: transparent; } [data-theme="light"] .client .card.meal { border-color: var(--line); }
+.client .meal .mh b { font-size: 15px; } .client .meal.empty .mtot > *:not(.nada) { display: none; } .client .meal.empty .mh small { opacity: 1; } .client .meal .nada { font-size: 12.5px; }
+.client .meal .icon-btn { min-width: 44px; height: 44px; } .client .meal .icon-btn.add { color: var(--txt); } .client .meal .icon-btn.add svg { width: 34px; height: 34px; padding: 8px; box-sizing: border-box; border-radius: 11px; background: var(--surf2); } .client .meal .icon-btn.add.next svg { background: var(--acc); color: #fff; }
+/* Mi plan: bloques neutros, sin contorno de color */
+.client .card.pmeal { border: 1px solid transparent; box-shadow: none; padding-bottom: 6px; } [data-theme="light"] .client .card.pmeal { border-color: var(--line); }
+.client .pmeal .pmh { border: 0; } .client .pmeal .pmh b { background: none; border: 0; box-shadow: none; padding: 0; font-size: 18px; font-weight: 800; color: var(--txt); } .client .pmeal .ptime { background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.client .pmeal .fi { min-height: 54px; align-items: center; } .client .pmeal .fi > span:first-child { font-size: 15px; font-weight: 600; } .client .pmeal .pgrp { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--dim); } .client .pmeal .swap { color: var(--muted); width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; flex: none; background: none; border: 0; }
+/* Entreno: la semana en una sola tarjeta */
+.client .slots { background: var(--surf); border: 1px solid var(--line); border-radius: 20px; margin: 10px 14px; padding: 4px 14px; } :root:not([data-theme="light"]) .client .slots { background: #161618; border-color: transparent; }
+.client .slots .slot { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0; padding: 10px 0; min-height: 56px; box-shadow: none; opacity: 1; box-sizing: border-box; } .client .slots .slot:first-child { border-top: 0; }
+.client .slot .sd2 { width: 34px; text-align: center; font-size: 16px; font-weight: 800; color: var(--txt); flex: none; } .client .slot .sd2 b { font-size: 11px; font-weight: 600; color: var(--muted); }
+.client .slots .slot.rest { min-height: 0; padding: 6px 0; justify-content: flex-start; } .client .slot.rest .sd2 { position: static; display: flex; gap: 3px; justify-content: center; font-size: 12px; font-weight: 600; color: var(--dim); } .client .slot.rest .sd2 b { font-size: 12px; color: var(--dim); } .client .slot.rest .rest-t { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--dim); flex: 1; padding-left: 16px; } .client .slot.rest.today .rest-t { color: var(--txt); font-weight: 700; }
+.client .slot .rcn { font-size: 15px; } .client .slot.hoy .sd2 b { color: var(--acc-t); }
+.client .progress { height: 6px; }
+/* Calendarios: tinte suave con marca del color */
+.client .mcal .mgrid { gap: 5px; } .client .mcal .mc { background: none; border-radius: 11px; font-size: 14px; font-weight: 600; color: var(--dim); } .client .mcal .mc.on { background: color-mix(in srgb, var(--rc, var(--acc)) 20%, transparent); color: var(--txt); font-weight: 700; box-shadow: none; position: relative; } .client .mcal .mc.on::after { content: ""; position: absolute; bottom: 5px; left: 50%; width: 14px; height: 4px; margin-left: -7px; border-radius: 2px; background: var(--rc, var(--acc)); } .client .mcal .mc.td { outline: 0; box-shadow: inset 0 0 0 2px var(--txt); color: var(--txt); }
+.client .mc-d { border-radius: 11px; font-size: 14px; } .client .mc-d.st { background: color-mix(in srgb, var(--pc) 24%, transparent); color: var(--txt); } .client .mc-d.today { outline: 0; box-shadow: 0 0 0 2px var(--txt); background: var(--pc, var(--surf2)); color: #fff; }
+.client .hcal { gap: 5px; } .client .hcal b { border-radius: 11px; font-size: 14px; font-weight: 700; color: var(--txt); height: 44px; } .client .hcal b small { font-size: 10.5px; } .client .hcal b.fut { background: none; font-weight: 600; } .client .hcal b.dv { background: color-mix(in srgb, var(--dc) 17%, transparent); } .client .hcal b.dv small { color: color-mix(in srgb, var(--dc) 68%, #fff); opacity: 1; } [data-theme="light"] .client .hcal b.dv small { color: color-mix(in srgb, var(--dc) 55%, #000); }
+/* Pasos */
+.client .stephero { display: flex; align-items: center; gap: 18px; border-radius: 22px; } .client .stephero > :first-child { flex: none; } .client .stephero .ringin b { font-size: 25px; } .client .stephero .sh-t { font-size: 17px; } .client .stephero p { margin: 2px 0 12px; }
+.client .wk7 { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 132px; margin-top: 8px; } .client .wk7 > div { position: relative; height: 112px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; margin-bottom: 20px; } .client .wk7 i { width: 100%; border-radius: 8px; background: var(--dc); min-height: 3px; } .client .wk7 b { position: absolute; bottom: 5px; font-size: 11.5px; font-weight: 800; color: #0b0b0c; } .client .wk7 small { position: absolute; bottom: -19px; font-size: 11px; color: var(--muted); }
+.client .wk7 u { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--dim); bottom: auto; top: calc(112px - var(--g)); z-index: 1; }
+/* Timeline */
+:root .client .card.stagehero { background: color-mix(in srgb, var(--pc) 24%, #101013); border-radius: 22px; } [data-theme="light"] .client .card.stagehero { background: color-mix(in srgb, var(--pc) 14%, #fff); }
+.client .stagehero small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); } .client .stagehero > b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; } .client .stagehero p { margin: 0; font-size: 13px; }
+.client .stdots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 12px 0 10px; } .client .stdots i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--pc) 34%, transparent); } .client .stdots i.ok { background: color-mix(in srgb, var(--pc) 80%, #fff); } .client .stdots i.now { background: var(--txt); }
+.client .wlist { padding-bottom: 4px; } .client .wrow { border-top: 1px solid var(--line); padding: 12px 0; } .client .wr-t { display: flex; align-items: center; gap: 8px; } .client .wr-t i { width: 9px; height: 9px; border-radius: 5px; } .client .wr-t b { font-size: 15px; } .client .wr-t small { flex: 1; color: var(--muted); font-size: 12px; }
+.client .wr-n { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; margin-top: 9px; } .client .wr-n b { display: block; font-size: 16px; font-weight: 800; line-height: 1.2; } .client .wr-n small { font-size: 11px; color: var(--muted); }
+.client .wfull > summary { cursor: pointer; margin: 0; } .client .wfull[open] > summary { margin-bottom: 10px; }
+.client .xl th { background: var(--surf2) !important; color: var(--muted) !important; }
+.client .tabs a.on { background: none; } .client .tabs { border-top-color: var(--line); }
+/* ---------- Panel: Resumen sin tarjetas vacías */
+.coach .sg2 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; align-items: start; } .coach .sg2 > * { grid-column: span 2; } .coach .sg2 .sg-sem { grid-column: 1 / -1; order: -2; } .coach .sg2 .sg-peso { grid-column: span 4; order: -1; } .coach .sg2 .sg-sem + .sumc { order: -1; } .coach .sg2 .sg-ent { grid-column: span 4; }
+.coach .sg2 .sg-sem .sstats { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 16px; } .coach .sg2 .sg-sem .sstat { background: none; padding: 0; } .coach .sg2 .sg-sem .sstat small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500; } .coach .sg2 .sg-sem .sstat b { font-size: 28px; line-height: 1.15; display: block; }
+.coach .sesl > div { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; } .coach .sesl > div:first-child { border-top: 0; } .coach .sesl b { flex: 1 1 130px; font-size: 14px; } .coach .sesl small { color: var(--muted); width: 74px; font-size: 13px; } .coach .sesl span { flex: 1 1 170px; } .coach .sesl em { font-style: normal; font-weight: 700; font-size: 12px; color: var(--muted); width: 78px; text-align: right; } .coach .sesl em.y { color: var(--y); } .coach .sesl .rdot { margin: 0; }
+@media (max-width: 1100px) { .coach .sg2 { grid-template-columns: minmax(0, 1fr); } .coach .sg2 > *, .coach .sg2 .sg-peso, .coach .sg2 .sg-ent { grid-column: 1 / -1; } }
+.client .tiles .stepper-s { gap: 4px; } .client .tiles .card .row.between { flex-wrap: wrap; gap: 4px; } .client .legend-mini { flex-wrap: wrap; gap: 6px 12px; } .client .fi > span:last-child:not(.row):not(.swap) { white-space: nowrap; }
+.client .cal { gap: 5px; } .client .cal b { border-radius: 11px; font-size: 13px; font-weight: 700; } .client .cal b.dv { background: color-mix(in srgb, var(--dc) 26%, transparent); color: var(--txt); }
+.client .sessbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; } .client .sessbar .btn { padding: 8px 6px; white-space: nowrap; font-size: 13.5px; } .client .sessbar .rest-btn { padding: 9px 13px; }

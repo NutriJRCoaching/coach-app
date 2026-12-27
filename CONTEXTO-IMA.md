@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.126.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.127.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1499,3 +1499,25 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
+
+## v1.127.0 (27-dic) — Revisión a fondo: pérdida de datos, avisos, privacidad, velocidad y rediseño
+**Reglas de Firestore (firestore.rules): hay que publicarlas a mano en la consola.** La app funciona con las viejas y con las nuevas.
+- `private/{cid}`: `notes`, `todo`, `dismissed`, `dates`, `payLog` (lista `PRIV` en db.js) salen de la ficha, que el cliente puede leer. Transparente: `db.get/list/getServer/listServer` de `clients` los juntan y `db.set` los separa. Se activa solo si `private/_ok` se puede leer (`db.startCoach()`, LS `privOk`); `movePriv()` copia, espera confirmación y recién borra de la ficha. `joinPriv` suma si los dos lados tienen algo (panel con versión vieja).
+- `library` y `barcodes`: solo clientes con acceso activo (`isMember`), no cualquier cuenta. `prenotes`: solo coach.
+
+**Pérdida de datos (cliente y coach)**
+- `setDay` guarda solo las comidas/notas/suplementos que cambiaron (dos dispositivos ya no se pisan). Si el día no se pudo leer, `db.addTo` SUMA con arrayUnion en vez de reemplazar (`db.partial` hasta que responda el servidor).
+- Acciones del día en fila (`SERIAL`, ui.js): dos toques rápidos de +200 anotaban uno.
+- Panel: `clients`, `library` y `private` en vivo (`keepLive`): ya no se guarda encima de una copia vieja.
+- Lo que se está escribiendo se guarda al ocultar o cerrar la app (`saveTyping`, app.js). Encuesta de la sesión: cada respuesta al tiro. Tocar fuera de una ventana con texto no la cierra. Un redibujo automático no borra campos sin guardar en la app del cliente (`BG`). El guardado automático que falla se reintenta (undo.js).
+- Cambio de día (`dayTick`): al volver a la app pasa al día nuevo; si la estás usando a medianoche, avisa arriba.
+
+**Avisos (scripts/reminders.mjs)** usa el código de la app (js/data.js): check-in (la clave era la fecha y no "S05", por eso se avisaba siempre), rutina real (orden y rotación), archivados no reciben nada. `js/package.json` ("type": "module") existe para que Node lo pueda importar: no borrarlo.
+
+**Velocidad**: `days`, `sessions` y `photos` (`HEAVY`) se bajan completas cada 24 h (6 h en el panel) y entremedio solo los últimos 10 días; `db.query(col, [[campo, op, valor]])` para pedir solo lo necesario. Con 6 meses de datos, reabrir Inicio pasó de ~376 lecturas a ~34. El panel (coach.js) se carga solo para el coach.
+
+**Otros**: `setVerdict` con plan al fallo (llegar al fallo es cumplir). La barra del descanso no quedaba fija abajo (animación `enter` con `both`). La sesión cerrada sola respeta la hora de término.
+
+**Diseño** (lienzo "IMA · vista previa del rediseño", bloque CSS v1.127.0): tarjetas sin borde; entreno de hoy arriba (`.train-hero`); calorías y macros juntas (`.kcard`; el aro va a #semana y los macros a #comida); Comida con barra; Mi plan sin contornos de color; calendarios con tinte (`--dc`, `--rc`, `--pc`); Pasos con últimos 7 días; Timeline con etapa y semanas en filas (`weeksList`), la tabla completa plegada. Panel: menú con todos los clientes por servicio y Resumen (`.sg2`) con los entrenamientos de la semana.
+
+Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en iPhone ni con el Firestore real.
