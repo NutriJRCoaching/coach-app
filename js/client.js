@@ -1771,6 +1771,9 @@ async function infoView() {
   const rows = [["Nombre", c.name], ["Fecha de nacimiento", c.birth ? fmtDate(c.birth) : ""], ["Sexo", { M: "Masculino", F: "Femenino" }[c.sex] || ""], ["Estatura", c.height ? c.height + " cm" : ""], ["Inicio de la asesoría", c.startDate ? fmtDate(c.startDate) : ""], ["Etapa actual", c.phase], ["Objetivo", c.goal]];
   return `${head("Información personal", "mas")}<div class="card">${rows.map(([l, v]) => `<div class="li row between"><span class="muted">${l}</span><b>${esc(v || "—")}</b></div>`).join("")}</div><p class="muted small center">Para cambiar algo, escríbele a tu coach.</p>`;
 }
+// iPhone: Safari solo permite avisos si la app está agregada a la pantalla de inicio (y abierta desde ahí)
+const IOS_ADD = "En iPhone los avisos funcionan solo con la app instalada: en Safari toca Compartir → Agregar a inicio, y ábrela desde ese ícono.";
+const isIos = () => document.documentElement.classList.contains("ios");
 async function settingsView() {
   const theme = LS.get("theme") || "dark";
   const perm = "Notification" in window ? Notification.permission : "no";
@@ -1780,7 +1783,7 @@ async function settingsView() {
   const row = (t, sub, right) => `<div class="li row between remrow"><span><b>${t}</b>${sub ? `<small class="muted">${sub}</small>` : ""}</span><span class="row gap">${right}</span></div>`;
   return `${head("Ajustes", "mas")}<div class="card"><div class="card-t">Tema</div>${chips("t", [["dark", "Oscuro"], ["light", "Claro"]], theme, "theme")}</div>
   <div class="card"><div class="card-t">${I.bell}Recordatorios</div>
-    ${perm === "no" ? `<p class="muted small">Este navegador no permite notificaciones.</p>` : perm === "denied" ? `<p class="warn small">Bloqueaste las notificaciones. Actívalas en los ajustes de Chrome para esta app.</p>` : ""}
+    ${perm === "no" ? `<p class="${isIos() ? "warn" : "muted"} small">${isIos() ? IOS_ADD : "Este navegador no permite notificaciones."}</p>` : perm === "denied" ? `<p class="warn small">Bloqueaste las notificaciones. ${isIos() ? "Actívalas en Ajustes del iPhone → Notificaciones → IMA." : "Actívalas en los ajustes de Chrome para esta app."}</p>` : ""}
     <div class="remsched"><b>Tu horario de todos los días</b><div class="remmeals"><span>Despierto a las${tm("sched.wake", r.sched.wake)}</span><span>Me duermo a las${tm("sched.bed", r.sched.bed)}</span></div></div>
     ${row("Activar recordatorios", on ? "Activados ✓" : "Te avisa solo si te falta registrar algo", sw("on", on))}
     ${!on ? `<p class="muted small">Al activarlos, la app te pide permiso para mandarte notificaciones. Estos son los que puedes usar:</p>` : ""}
@@ -1795,7 +1798,7 @@ async function settingsView() {
     ${row("Check-in semanal", "Al final de tu semana", `${tm("checkin.at", r.checkin.at)}${sw("checkin.on", r.checkin.on)}`)}
     ${row("Tu racha 🔥", "En la noche, si aún no anotas nada de hoy y estás por perderla", sw("streak.on", r.streak.on))}
     ${row("Si te alejas de la app", "Un recordatorio amistoso si pasan 2 días sin entrar", sw("nudge.on", r.nudge.on))}
-    <div class="li remrow"><span><b>Avisos con la app cerrada</b><small class="muted">${pushOn() ? "Activados en este celular ✓" : pushReady() ? "Te llegan como notificación aunque no abras la app" : "Tu coach aún está terminando de configurarlos"}</small></span>${pushReady() && !pushOn() ? `<button class="btn tiny primary" data-a="pushOn">Activar</button>` : ""}</div>
+    <div class="li remrow"><span><b>Avisos con la app cerrada</b><small class="muted">${pushOn() ? "Activados en este celular ✓" : pushReady() ? "Te llegan como notificación aunque no abras la app" : isIos() ? "Disponibles cuando instales la app en tu pantalla de inicio" : "Tu coach aún está terminando de configurarlos"}</small></span>${pushReady() && !pushOn() ? `<button class="btn tiny primary" data-a="pushOn">Activar</button>` : ""}</div>
     <button class="btn block small mt" data-a="testNotif">🔔 Probar notificación</button>
     <p class="muted small mt">La campana de arriba a la derecha se mueve cuando tienes algo urgente.</p></div>
   </div>
@@ -2065,7 +2068,7 @@ export async function checkReminders() {
 setInterval(checkReminders, 60 * 1000);
 document.addEventListener("visibilitychange", () => setTimeout(checkReminders, 1500));
 act("testNotif", async () => {
-  if (!("Notification" in window)) return toast("Este navegador no permite notificaciones");
+  if (!("Notification" in window)) return toast(isIos() ? "Primero agrega la app a tu pantalla de inicio" : "Este navegador no permite notificaciones");
   if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") return toast("Activa las notificaciones para IMA en los ajustes del celular");
   if (pushOn()) refreshPush(S.cid);
   await notify("Así te llegan los avisos de IMA ✓", "Si ves esto, las notificaciones funcionan en este celular");
