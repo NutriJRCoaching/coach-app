@@ -1919,3 +1919,6 @@ tr.dayrow { scroll-margin-top: 90px; }
 .client .tiles .stepper-s { gap: 4px; } .client .tiles .card .row.between { flex-wrap: wrap; gap: 4px; } .client .legend-mini { flex-wrap: wrap; gap: 6px 12px; } .client .fi > span:last-child:not(.row):not(.swap) { white-space: nowrap; }
 .client .cal { gap: 5px; } .client .cal b { border-radius: 11px; font-size: 13px; font-weight: 700; } .client .cal b.dv { background: color-mix(in srgb, var(--dc) 26%, transparent); color: var(--txt); }
 .client .sessbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; } .client .sessbar .btn { padding: 8px 6px; white-space: nowrap; font-size: 13.5px; } .client .sessbar .rest-btn { padding: 9px 13px; }
+/* v1.127.1: barras de desplazamiento según el tema y logo de carga siempre al centro (en el panel quedaba en la esquina) */
+:root { color-scheme: dark; } [data-theme="light"] { color-scheme: light; }
+#app:not(.login) > .login-box:only-child { grid-column: 1 / -1; margin: 32vh auto 0; }

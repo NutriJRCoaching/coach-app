@@ -3,7 +3,8 @@ name: Recordatorios Team JR
 on:
   schedule:
     - cron: "*/15 * * * *"
-  workflow_dispatch:
+  workflow_dispatch: # v1.127.1: además lo activa un reloj externo cada 15 min (GitHub atrasa horas el horario de arriba)
+concurrency: avisos # nunca dos a la vez: así no se repite un aviso
 jobs:
   avisos:
     runs-on: ubuntu-latest

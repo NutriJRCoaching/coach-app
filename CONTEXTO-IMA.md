@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.127.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.127.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1500,8 +1500,12 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
 
+## v1.127.1 (27-dic) — Detalles visuales
+- `color-scheme` según el tema (barras de desplazamiento blancas en el PC con tema oscuro) y logo de carga centrado en el panel.
+- Las reglas nuevas de Firestore YA están publicadas en la consola (27-dic) y los datos privados ya se movieron a `private/`.
+
 ## v1.127.0 (27-dic) — Revisión a fondo: pérdida de datos, avisos, privacidad, velocidad y rediseño
-**Reglas de Firestore (firestore.rules): hay que publicarlas a mano en la consola.** La app funciona con las viejas y con las nuevas.
+**Reglas de Firestore (firestore.rules): publicadas el 27-dic.** La app funciona con las viejas y con las nuevas.
 - `private/{cid}`: `notes`, `todo`, `dismissed`, `dates`, `payLog` (lista `PRIV` en db.js) salen de la ficha, que el cliente puede leer. Transparente: `db.get/list/getServer/listServer` de `clients` los juntan y `db.set` los separa. Se activa solo si `private/_ok` se puede leer (`db.startCoach()`, LS `privOk`); `movePriv()` copia, espera confirmación y recién borra de la ficha. `joinPriv` suma si los dos lados tienen algo (panel con versión vieja).
 - `library` y `barcodes`: solo clientes con acceso activo (`isMember`), no cualquier cuenta. `prenotes`: solo coach.
 
