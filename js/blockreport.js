@@ -115,9 +115,9 @@ function exercise(m, N, lib) {
   const a = L[0], b = L[L.length - 1]; x.a = a; x.b = b;
   if (L.length < 2) { x.v = null; return x; }
   x.pct = (x.vals[x.vals.length - 1] / x.vals[0] - 1) * 100;
-  // Mismo criterio que el % que se muestra: ±2,5 % en la serie 1. Con el mismo peso, una repetición de diferencia es "se mantuvo".
+  // Mismo criterio que el % que se muestra: ±2,5 % en la serie 1. Con el mismo peso, una repetición menos es "se mantuvo".
   // (blockVerdict mira peso y reps por separado: subir 1 kg perdiendo 2 reps le da "Progresó", y aquí quedaría al lado de un −6 %.)
-  const one = (+a.one.w || 0) === (+b.one.w || 0) && Math.abs(repsEff(b.one) - repsEff(a.one)) <= 1;
+  const one = x.pct < 0 && (+a.one.w || 0) === (+b.one.w || 0) && Math.abs(repsEff(b.one) - repsEff(a.one)) <= 1;
   x.v = one || Math.abs(x.pct) < 2.5 ? "same" : x.pct > 0 ? "up" : "down"; x.vt = LBL[x.v];
   // Reinicio: se bajó la carga de una vez (15 % o más) y desde ahí volvió a subir
   if (w && x.v === "down") for (let i = L.length - 1; i > 0; i--) if (+L[i].one.w <= +L[i - 1].one.w * 0.85 && i < L.length - 1 && x.vals[x.vals.length - 1] > x.vals[i] * 1.015) { x.v = "reset"; x.vt = LBL.reset; x.rs = i; break; }
@@ -253,7 +253,7 @@ export function sections(D, num, edit) {
   if (D.pride.length) { const q = D.pride.length > 4 ? [D.pride[0], ...D.pride.slice(-3)] : D.pride, B = box("En sus palabras", "Lo que más le enorgulleció, según sus check-ins.", `<ul>${q.map((p) => `<li><b>Semana ${p.wk}:</b> “${esc(p.t.length > 220 ? p.t.slice(0, 217) + "…" : p.t)}”</li>`).join("")}</ul>`); D.H.length ? S[S.length - 1].push(B) : S.push([head("Sus check-ins"), B]); }
   // Otros gimnasios + método
   const Z = []; if (D.away.length) { const G = [...new Set(D.away.map((a) => a.gym))]; for (const g of G) { const L = D.away.filter((a) => a.gym === g), rows = L.map((a) => { const p = a.L[0], q = a.L[a.L.length - 1]; return `<tr><td><b>${esc(a.name)}</b><br><span class="mut">${esc(a.routine || "")}</span></td><td class="n">${setT(p.one)}<br><span class="mut">${dm(p.date)}</span></td><td class="n">${a.L.length > 1 ? `${setT(q.one)}<br><span class="mut">${dm(q.date)}</span>` : `<span class="mut">Una sola vez</span>`}</td></tr>`; }); pairsOf(rows, Math.ceil(rows.length / Math.ceil(rows.length / 9))).forEach((r, i) => Z.push(box(esc(g) + (i ? " (sigue)" : ""), "Serie 1, primera y última vez ahí.", `<table>${r.join("")}</table>`))); } }
-  const Q = [`<b>Progreso:</b> manda la serie 1 y cuenta el RIR. “Progresó” es 2,5 % o más y “bajó”, −2,5 % o menos; una repetición de diferencia con el mismo peso es “se mantuvo”. En ejercicios a un lado se muestra el lado más débil. El porcentaje es la fuerza estimada con Brzycki más RIR; con más de 12 repeticiones efectivas usa Epley, y sin kilos compara repeticiones.`,
+  const Q = [`<b>Progreso:</b> manda la serie 1 y cuenta el RIR. “Progresó” es 2,5 % o más y “bajó”, −2,5 % o menos; una repetición menos con el mismo peso es “se mantuvo”. En ejercicios a un lado se muestra el lado más débil. El porcentaje es la fuerza estimada con Brzycki más RIR; con más de 12 repeticiones efectivas usa Epley, y sin kilos compara repeticiones.`,
     ...(multi ? [`<b>Gimnasios:</b> ${D.homes.length > 1 ? `${esc(and(D.homes))} se tratan como gimnasios distintos. ` : ""}La primera y la última vez son del mismo gimnasio, salvo mancuernas y ejercicios marcados como misma máquina.`] : []), ...(D.assumed ? [`<b>Sesiones sin nombre de gimnasio:</b> son de antes de que la app lo guardara y se asumen en ${esc(D.exs.length ? firstHome(D) : "")}.`] : []),
     `<b>Reemplazos y extras:</b> los ejercicios que se hicieron en lugar del planificado y los agregados no entran en la comparación.`, `<b>Datos:</b> solo lo registrado en la app entre el ${dl(D.d0)} y el ${dl(D.d1)}. Generado el ${dl(ymd())}.`];
   const met = box("Cómo se hizo este informe", "", `<ul style="margin-top:8px;color:#c9c9d0">${Q.map((q) => `<li>${q}</li>`).join("")}</ul>`);

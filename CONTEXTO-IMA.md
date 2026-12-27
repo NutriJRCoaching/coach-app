@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.129.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.129.2**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1507,7 +1507,7 @@ Pedido de Joaquín: que el informe del bloque se genere solo desde la app, con p
 - **Dónde**: Entrenamiento → tarjeta del bloque → "Informe del bloque" (en curso), "Informe" (bloques anteriores) y botón en el resumen del bloque.
 - **PDF**: impresión del navegador ("Guardar como PDF"), sin librerías ni costo. Las hojas A4 se arman midiendo el alto real de cada pieza (`paginate`); una pieza no se corta entre hojas. El nombre del archivo sale de `document.title`.
 - **Gimnasios**: dos nombres distintos son gimnasios distintos, aunque los dos hayan sido "el de siempre" (`session.gym`). Se compara la primera y la última vez dentro del mismo gimnasio (el que tenga más sesiones del ejercicio). Se juntan: mancuernas, `otherGym.keep`, y lo que el coach marca como "Es la misma máquina en ambos gimnasios" (por ejercicio, o todas con el botón de arriba). Sesiones sin `gym` (antiguas) se asumen en el primer gimnasio con nombre, y el informe lo dice.
-- **Veredicto** (v1.129.1): ±2,5 % de fuerza estimada en la serie 1; con el mismo peso, 1 rep de diferencia es "se mantuvo". Agrega "Reinicio de carga" (bajó 15 % o más de una vez y volvió a subir). NO usa `blockVerdict` (ahí subir 1 kg perdiendo 2 reps es "Progresó"), así que puede diferir del resumen del bloque, que además no separa gimnasios de siempre. Los reemplazos y extras no entran.
+- **Veredicto** (v1.129.1): ±2,5 % de fuerza estimada en la serie 1; con el mismo peso, 1 rep menos es "se mantuvo". Agrega "Reinicio de carga" (bajó 15 % o más de una vez y volvió a subir). NO usa `blockVerdict` (ahí subir 1 kg perdiendo 2 reps es "Progresó"), así que puede diferir del resumen del bloque, que además no separa gimnasios de siempre. Los reemplazos y extras no entran.
 - **Por qué no avanzó**: junta técnica "peor", saltos de peso con pérdida de reps y notas de series; si no hay nada, lo dice. El coach escribe su explicación en el mismo informe (recuadros punteados) y quita con ✕ las notas del cliente que no quiera mostrar.
 - `client.blockNotes[S01] = { gen, ex: {rutina_ejercicio: texto}, same: {rutina_ejercicio: true}, hide: {nota: true} }`, en `PRIV` (solo coach). La clave es la semana en que parte el bloque.
 - **Preparación** solo en entrenamientos con las preguntas de antes de entrenar. **Fotos**: primera y última del bloque de cada ángulo, con el ajuste guardado (`adj`). Cada sección sale solo si hay datos.
