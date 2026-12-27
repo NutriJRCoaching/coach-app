@@ -1502,6 +1502,7 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 
 ## v1.127.1 (27-dic) — Detalles visuales
 - `color-scheme` según el tema (barras de desplazamiento blancas en el PC con tema oscuro) y logo de carga centrado en el panel.
+- **Reloj de avisos:** GitHub corría el `schedule` cada 3-7 h. Desde el 27-dic cron-job.org (cuenta de Joaquín, job "Avisos IMA") llama cada 15 min a `workflow_dispatch` de `reminders.yml` (comprobado 20:00). Usa un token de GitHub solo de este repo (Actions: escritura) que **vence el 27-12-2027**: hay que renovarlo antes. Manda correo tras 4 fallos seguidos. `concurrency: avisos` evita dos corridas a la vez.
 - Las reglas nuevas de Firestore YA están publicadas en la consola (27-dic) y los datos privados ya se movieron a `private/`.
 
 ## v1.127.0 (27-dic) — Revisión a fondo: pérdida de datos, avisos, privacidad, velocidad y rediseño
