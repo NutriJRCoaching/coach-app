@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.129.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.130.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1502,6 +1502,12 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
 
+## v1.130.0 (27-dic) — Escanear código de barras en iPhone
+- Safari no trae `BarcodeDetector`: `js/barcode.js` lo reemplaza con ZXing (`js/vendor/zxing`, wasm de ~1 MB guardado en el repo, sin CDN). Se carga recién al tocar Escanear y solo si el navegador no lee EAN-13 por sí mismo (`nativeScan`); Android sigue con el suyo.
+- Se pide cámara de 1280 px. Lee la imagen entera y, si no hay nada, el centro ampliado al doble. Siguen las reglas de v1.123.0 (dígito verificador + 2 lecturas iguales).
+- Sin cámara, sin permiso o sin señal para bajar el lector: explica qué pasó y deja escribir el código.
+- Probado en WebKit (20 códigos de prueba: normales, lejos, girados, oscuros, movidos) y con cámara simulada en Chrome. No probado con la cámara de un iPhone real.
+
 ## v1.129.0 (27-dic) — Informe del bloque, automático y descargable
 Pedido de Joaquín: que el informe del bloque se genere solo desde la app, con progreso por grupo muscular y ejercicio en el mismo gimnasio, técnica, preparación, peso, fotos y hábitos.
 - **Dónde**: Entrenamiento → tarjeta del bloque → "Informe del bloque" (en curso), "Informe" (bloques anteriores) y botón en el resumen del bloque.
@@ -1516,7 +1522,7 @@ Pedido de Joaquín: que el informe del bloque se genere solo desde la app, con p
 - Probado con WebKitGTK 2.52 (mismo motor que Safari), user agent de iPhone, sin las funciones que el iPhone no tiene (vibrar, `BarcodeDetector`, `Notification` sin instalar). Paquete apt `gir1.2-webkit2-4.1` + python3.12.
 - `--sat` / `--sab`: espacio de la hora/cámara y de la barra de abajo. **Todo elemento nuevo `sticky; top: 0` o `fixed; bottom: …` tiene que sumarlas** (en Android y PC valen 0). En tema claro la franja de la hora va oscura.
 - Fecha/hora en Safari (`.ios input[type=date]`), mensaje de avisos para iPhone (hay que instalar la app), botón "Ver y calificar" negro en tema claro (`--card2` no existía).
-- En iPhone el código de barras se escribe a mano (Safari no trae lector).
+- Código de barras en iPhone: ver v1.130.0.
 
 ## v1.128.0 (27-dic) — Todas las rutinas en una pantalla y bloque nuevo como borrador
 Pedido de Joaquín: diseñar ocupaba mucho espacio y había que saltar de un lado a otro; al terminar un bloque quería pasar directo a diseñar el siguiente, con un kg sugerido en vez del último peso usado.

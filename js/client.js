@@ -1034,23 +1034,29 @@ async function findSaved(code) {
   const cl = (await getOffCL()).find((f) => alts.includes(f.code));
   return { mine, shared, cl };
 }
-// Código de barras: cámara (Chrome Android) + Open Food Facts
+// Código de barras: cámara + Open Food Facts. Android usa el lector del propio Chrome; iPhone (Safari no trae uno), js/barcode.js
+const nativeScan = async () => { try { return "BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("ean_13"); } catch { return false; } };
+const makeScanner = async () => (await nativeScan()) ? new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] }) : (await import("./barcode.js")).makeReader();
 act("scan", async (el) => {
   const into = el.dataset.into, lookupCode = el.dataset.prep ? prepCode : lookupCodeFood;
-  if (!("BarcodeDetector" in window)) {
-    const code = await promptBox("Tu navegador no puede escanear. Escribe el código de barras:"); if (el.dataset.prep) return prepCode(code); if (code) return into ? ($("#" + into).value = code) : lookupCode(code); return;
-  }
+  const byHand = async (msg) => { const c = await promptBox(msg); if (el.dataset.prep) return prepCode(c); if (c) return into ? ($("#" + into).value = c) : lookupCode(c); };
+  if (!navigator.mediaDevices?.getUserMedia) return byHand("No se puede usar la cámara aquí. Escribe el código de barras:");
   const holder = document.createElement("div"); holder.className = "scanner";
   holder.innerHTML = `<video playsinline muted></video><div class="scan-frame"></div><p>Apunta al código de barras</p><button class="btn" id="scanX">Cancelar</button><button class="btn ghost small" id="scanM">Escribir el código</button>`;
   document.body.appendChild(holder);
   const video = holder.querySelector("video"); let stream, stop = false;
   const end = () => { stop = true; stream?.getTracks().forEach((t) => t.stop()); holder.remove(); };
   holder.querySelector("#scanX").onclick = end;
-  holder.querySelector("#scanM").onclick = async () => { end(); const c = await promptBox("Código de barras"); if (el.dataset.prep) return prepCode(c); if (c) into ? ($("#" + into).value = c) : lookupCode(c); };
+  holder.querySelector("#scanM").onclick = () => { end(); return byHand("Código de barras"); };
+  let step = "cam";
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const reader = makeScanner(); reader.catch(() => {}); // se prepara mientras se abre la cámara
+    // Se pide 1280 px: el iPhone entrega 640 si no se le dice nada y las barras finas no se distinguen
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } });
+    if (stop) return stream.getTracks().forEach((t) => t.stop()); // canceló mientras aceptaba el permiso
     video.srcObject = stream; await video.play();
-    const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+    step = "lector"; const msg = holder.querySelector("p"), wait = setTimeout(() => (msg.textContent = "Preparando el lector… (solo la primera vez)"), 500);
+    let det; try { det = await reader; } finally { clearTimeout(wait); } if (stop) return; msg.textContent = "Apunta al código de barras";
     let prev = "", seen = 0;
     // Lee una vez y espera al menos 1 segundo mostrando el código antes de cargar los datos
 
@@ -1073,7 +1079,12 @@ act("scan", async (el) => {
       setTimeout(() => requestAnimationFrame(loop), 120);
     };
     loop();
-  } catch { end(); toast("No se pudo abrir la cámara"); }
+  } catch (e) {
+    if (stop) return; end(); console.log("scan", step, e?.name, e?.message);
+    return byHand(step === "lector" ? "No se pudo cargar el lector (revisa tu señal). Escribe el código de barras:"
+      : e?.name === "NotAllowedError" ? "La app no tiene permiso para usar la cámara. Actívalo en los ajustes del teléfono, o escribe el código de barras:"
+      : "No se pudo abrir la cámara. Escribe el código de barras:");
+  }
 });
 // Una vez: guarda en "tus alimentos" los productos escaneados que ya habías registrado en comidas
 async function rescueScanned() {
