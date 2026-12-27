@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, exTrend
 import { LS, esc, ymd, addDays, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
 import { toMp3, isMp3 } from "./mp3.js";
-import { getRoutines, getSessions, weekPlan, routineColor, skippedList, prevSession, prevFor, clientMods, tempoTxt, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, gymKey, gymList, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
+import { sugFor, getRoutines, getSessions, weekPlan, routineColor, skippedList, prevSession, prevFor, clientMods, tempoTxt, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, gymKey, gymList, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
 import { I } from "./icons.js";
 import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
@@ -242,6 +242,9 @@ function planBadges(ex, plain = false) {
 }
 function planTable(ex) {
   const ri = refInfo(prev, ex.exId), step = ex.sides ? 2 : 1, rows = [];
+  // v1.128.0: rutina nueva con un ejercicio que ya hacía en el bloque anterior → no se muestra el peso de antes, sino uno sugerido desde ese
+  const T1 = ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target, S1 = S.session;
+  const before = !ri?.sets?.length && !S1?.otherGym ? sugFor((S.allSess || []).filter((x) => x.id !== S1?.id && (x.startedAt || 0) < (S1?.startedAt || Infinity)), { id: ex.exId, name: ex.name, sets: T1 }) : null;
   for (let j = 0; j < ex.target.length; j += step) {
     const t = ex.target[j] || {}, ref = refSet(prev, ex.exId, j), ref2 = ex.sides ? refSet(prev, ex.exId, j + 1) : null;
     const rf = (x) => x && (x.w !== "" || x.r !== "") ? `<b>${esc(kgTxt(x.w) || "–")} × ${x.r || "–"}</b>${x.rir !== "" && x.rir != null ? ` · ${x.rir === "F" ? "fallo" : "RIR " + x.rir}` : ""}${x.tech ? ` <span class="tc ${x.tech}">${x.tech === "peor" ? "↓" : x.tech === "mejor" ? "↑" : "="}</span>` : ""}` : "";
@@ -249,8 +252,9 @@ function planTable(ex) {
     const cw = t.w != null && t.w !== "" ? t.w : ex.wSug;
     let sug = "";
     if (cw != null && cw !== "") sug = `<span class="sugc">🎯 ${esc(kgTxt(cw))}${/^[\d.,]+$/.test(String(cw)) ? " kg" : ""} <small>tu coach</small></span>`;
+    else if (has("train_suggest") && !ref && before) { const k = before.kg[ex.sides ? j / 2 : j]; if (k !== "" && k != null) sug = `<span class="sugc">🎯 ${esc(kgTxt(k))} kg <small>IMA</small></span>`; }
     else if (has("train_suggest") && ref) { const hn = nextHint(ref, t); if (hn) sug = `<span class="sugc ima">${esc(hn.t)} <small>IMA</small></span>`; }
-    rows.push(`<div class="pt-r"><span class="pt-s">${ex.sides ? `Serie ${j / 2 + 1}` : `Serie ${j + 1}`}</span><span class="pt-h">${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != null ? ` · ${t.rir === "F" ? "al fallo" : "RIR " + t.rir}` : ""}${sug ? `<br>${sug}` : ""}</span><span class="pt-l">${last || '<span class="muted">primera vez</span>'}</span></div>`);
+    rows.push(`<div class="pt-r"><span class="pt-s">${ex.sides ? `Serie ${j / 2 + 1}` : `Serie ${j + 1}`}</span><span class="pt-h">${esc(t.reps || "–")} reps${t.rir !== "" && t.rir != null ? ` · ${t.rir === "F" ? "al fallo" : "RIR " + t.rir}` : ""}${sug ? `<br>${sug}` : ""}</span><span class="pt-l">${last || `<span class="muted">${before ? "primera vez en este bloque" : "primera vez"}</span>`}</span></div>`);
   }
   const tp = tempoTxt(ex.tempo);
   return `<div class="plant"><div class="pt-r pt-hd"><span></span><span>HOY TOCA${ex.sides ? " · cada lado" : ""}</span><span>LA ÚLTIMA VEZ${ri?.date ? ` · ${fmtDate(ri.date).toUpperCase()}` : ""}${ri?.gym ? ` · ${esc(ri.gym)}` : ""}</span></div>${rows.join("")}${tp ? `<div class="pt-f">Tempo ${esc(tp)} = bajada-pausa-subida${tp.split("-").length > 3 ? "-pausa" : ""} (segundos)</div>` : ""}</div>`;

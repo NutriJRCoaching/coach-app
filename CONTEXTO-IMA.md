@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.127.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.128.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -35,6 +35,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/train.js | Entrenamiento: semana (botón **Ver** rutina sin empezarla, con la última vez), sesión (reps del plan pegadas a la izquierda del casillero de reps, estilo app de referencia) (objetivo destacado, técnica Mejor/Igual/Peor en azul/verde/rojo, unilaterales Izq/Der con diferencia, video por serie guardado en el celular, descanso ajustable con pantalla encendida y alarma a pantalla completa que suena y vibra, reiniciar/descartar), resumen con progreso por serie y botón "Eliminar este entrenamiento" (borra sesión + audio), imagen para compartir, audio para el coach (graba en m4a si se puede; se guarda en el panel y se comparte con un toque) |
 | js/data.js | Helpers de datos, `weekPlan`, `setVerdict` / `suggest` (progresión), `setProgress`, `mealList`, etapas (`applyStage`), CHECKIN |
 | js/coach.js | Panel coach: clientes (tabla por estado + campana), timeline, etapas, entrenamientos (con audio y progreso), rutinas, alimentación, check-ins (responder / marcar respondido), feedback, datos (acceso, asesoría, pendientes a mano, notas), biblioteca (+ casillas de servicios), importar clientes, clientes de ejemplo |
+| js/board.js | (v1.128) **Tablero**: todas las rutinas del cliente juntas, una fila por ejercicio. Modo `live` (rutinas de hoy) y `draft` (borrador del bloque siguiente) + publicar bloque |
 | js/alerts.js | Pendientes del coach por cliente: `alertsFor(c, ctx)` → rojo (urgente) / amarillo (pendiente) / gris (info). `loadCtx` carga rutinas, sesiones, 7 días, check-ins, feedbacks y `access` |
 | js/features.js | **Qué incluye cada servicio**: lista `FEATURES` (32 funciones × 1-1 / solo entrenamiento / solo nutrición) con valores de fábrica; el coach las cambia con casillas (doc `library/services`). En la app del cliente todo se pregunta con `has("clave")` |
 | js/voice.js | Registro de comidas por voz o texto: separa los alimentos, cantidades, medidas caseras y gramos estimados |
@@ -1499,6 +1500,18 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
+
+## v1.128.0 (27-dic) — Todas las rutinas en una pantalla y bloque nuevo como borrador
+Pedido de Joaquín: diseñar ocupaba mucho espacio y había que saltar de un lado a otro; al terminar un bloque quería pasar directo a diseñar el siguiente, con un kg sugerido en vez del último peso usado.
+- **Tablero (js/board.js)**: Entrenamiento → "Ver y editar todas sus rutinas juntas". Una tarjeta por rutina (días L–D ahí mismo) y una fila por ejercicio: series · reps · RIR · kg. Un valor para todas las series o uno por serie ("8 / 6"); Enter baja; fila final para agregar; "⋯" abre comentario, descanso, tempo, video, tips, unilateral, biserie, mover, pasar a otra rutina y quitar. Arriba, series por grupo muscular en vivo. Los cambios guardan con `saveRoutine` (mismas reglas de ajustes por semana). La revisión semana a semana sigue igual.
+- **Bloque siguiente**: "Diseñar bloque N" (tarjeta del bloque, y al final del resumen de "Terminar bloque") abre un **borrador** en `client.nextBlock` (en `PRIV`: solo coach). Parte de las rutinas actuales; "Partir de…" permite en blanco o plantilla. El cliente no ve nada hasta **Publicar bloque**.
+- **Publicar** (`bdPub`): cierra el bloque si tiene entrenamientos, guarda las rutinas anteriores en `settings/blk-N`, crea rutinas con **id nuevo** (los ejercicios conservan su id: setup y récords siguen), arma calendario o rotación y borra las anteriores. `blocks[]` guarda `sched` y `names` para que las semanas viejas se lean con su calendario (`schedFor`). La semana en curso queda como excepción (`weekSched`) para que lo ya entrenado siga contando. Se puede deshacer con ↶.
+- `blocks[].wait`: se terminó el bloque pero aún no se publica el siguiente; lo que entrene en las 2 semanas siguientes se suma al bloque cerrado (`blockNow`).
+- **Kg sugerido** (`sugKg`, `sugFor`, `lastDone` en data.js): última vez del ejercicio en cualquier rutina de su gimnasio de siempre, llevada al rango y RIR nuevos con Epley (apunta al medio del rango). Redondea hacia abajo al subir, saltos de 2,5 kg (1 kg bajo 12 kg, o `e.inc`) desde el peso real, no sube con técnica peor. En el borrador se recalcula al cambiar reps/RIR salvo que lo escribas (`e.wm`).
+- **Cliente**: en un bloque nuevo ve "primera vez en este bloque" y el kg sugerido (del coach, o de IMA si el coach no puso), no el último peso. Desde la segunda vez vuelve "La última vez". El kg sugerido de una rutina que nunca ha hecho no caduca al cambiar la semana.
+- El resumen de un bloque sale de sus entrenamientos (`blockRoutines`), no de las rutinas vigentes: antes se vaciaba al cambiarlas.
+- OJO: en una acción `async` no hacer `await refresh()` ni `return refresh()`: `render()` espera a que terminen las acciones (`actsSettled`) y se queda pegado 4 s.
+- Probado en modo demo: días fijos y rotación, deshacer la publicación, vista del cliente, celular y tema claro. No probado con el Firestore real.
 
 ## v1.127.1 (27-dic) — Detalles visuales
 - `color-scheme` según el tema (barras de desplazamiento blancas en el PC con tema oscuro) y logo de carga centrado en el panel.

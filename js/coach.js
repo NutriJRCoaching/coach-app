@@ -12,7 +12,7 @@ import { PAY_FIELDS } from "./data.js";
 import { nkEx, sameEx, dupGroups } from "./exnames.js";
 import { ownVideo, EX_VIDEOS } from "./exvideos.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
-import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
+import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, blockRoutines, blockNow, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
 import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
@@ -27,6 +27,7 @@ import { GROUPS } from "./foods.js";
 import { REAL_FOODS } from "./realfoods.js";
 import { menusEditor } from "./menus.js";
 import { undoSource, track, forget } from "./undo.js";
+import { boardOpen, boardView, closeBoard } from "./board.js";
 import { afterActs } from "./ui.js";
 import { duo } from "./duo.js";
 import { BUILTIN_TEMPLATES } from "./templates.js";
@@ -656,13 +657,15 @@ act("tlWeek", (el) => { CW.n = +el.dataset.w; refresh(); });
 // 1) lo que hizo esta semana (compacto) · 2) la rutina semana a semana con la próxima editable · 3) configuración plegada
 // Entrenamiento del coach en 3 bloques con su color (v1.51): ① lo que hizo (verde) · ② ajustes para la semana destino (rojo) · ③ configuración
 async function trainingView(c, w) {
+  if (boardOpen(c.id)) return (await boardView(c)) + exlibList((await db.get("library/exercises"))?.items || []);
+  closeBoard();
   const all = await getSessions(c.id), now = weekInfo(c, ymd());
   let ww = w, note = "";
   // Si mira la semana actual y aún no entrena, muestra la semana pasada (lo que hay que revisar)
   if (w.key === now.key && !all.some((s) => s.status === "fin" && s.weekKey === w.key) && w.n > 1) { ww = weekInfo(c, addDays(w.first, -1)); note = ` <small class="muted">· esta semana aún no entrena, te muestro la semana pasada</small>`; }
   return `<section class="tsec done"><div class="tsec-h"><span class="tnum">1</span><div><b>Lo que hizo · semana ${ww.n}</b>${note}<div class="muted small">${fmtDate(ww.first)} – ${fmtDate(ww.last)} · marca cada entrenamiento como respondido cuando le escribas por WhatsApp</div></div></div><div class="ses-grid">${await sessionsView(c, ww)}</div></section>
   ${await limitsCard(c)}
-  ${blockCard(c, now)}
+  ${blockCard(c, now, all)}
   ${await routinesView(c)}`;
 }
 // ---------- Lesiones y limitaciones (v1.69, idea de tracked.gg). client.limits = [...] (ver limitsFor en data.js)
@@ -691,29 +694,34 @@ async function limitsCard(c) {
 }
 // ---------- Bloques (v1.69): sin duración fija; Joaquín decide cuándo termina uno. client.blocks = [{ from: "S01", to: "S06", at }]
 const wkKey = (n) => "S" + String(n).padStart(2, "0");
-function blockCard(c, now) {
-  const B = c.blocks || [], from = B.length ? wkKey(+B[B.length - 1].to.slice(1) + 1) : "S01";
-  return `<div class="card blkcard row between wrap"><span><b>Bloque ${B.length + 1}</b> <small class="muted">desde la semana ${+from.slice(1)} · va en la semana ${now.n}</small>${B.length ? ` · <small>Anteriores: ${B.map((b, k) => `<button class="btn tiny ghost" data-a="blkView" data-k="${k}">Bloque ${k + 1} (sem. ${+b.from.slice(1)}–${+b.to.slice(1)})</button>`).join(" · ")}</small>` : ""}</span>
-  <span class="row gap"><button class="btn tiny ghost" data-a="blkView" data-k="cur">Ver resumen hasta hoy</button><button class="btn tiny" data-a="blkEnd" data-from="${from}" data-to="${now.key}">Terminar bloque</button></span></div>`;
+function blockCard(c, now, sessions) {
+  const B = c.blocks || [], N = blockNow(c, sessions), from = wkKey(N.from), nx = N.hasData ? N.n + 1 : N.n;
+  return `<div class="card blkcard row between wrap"><span><b>Bloque ${N.n}</b> <small class="muted">desde la semana ${N.from} · va en la semana ${now.n}</small>${B.length ? ` · <small>Anteriores: ${B.map((b, k) => `<button class="btn tiny ghost" data-a="blkView" data-k="${k}">Bloque ${k + 1} (sem. ${+b.from.slice(1)}–${+b.to.slice(1)})</button>`).join(" · ")}</small>` : ""}</span>
+  <span class="row gap wrap">${N.hasData ? `<button class="btn tiny ghost" data-a="blkView" data-k="cur">Ver resumen hasta hoy</button><button class="btn tiny ghost" data-a="blkEnd" data-from="${from}">Terminar bloque</button>` : ""}<button class="btn tiny ${c.nextBlock || !N.hasData ? "primary" : ""}" data-a="bdDraft">${c.nextBlock ? `Seguir con el borrador del bloque ${nx}` : `Diseñar bloque ${nx}`}</button></span></div>`;
 }
-async function blkSheet(c, from, to, title) {
-  const S0 = blockSummary(await getRoutines(CW.cid), await getSessions(CW.cid), from, to);
+// Cierra el bloque en curso (lo usan "Terminar bloque" y "Publicar bloque" del tablero). Devuelve la lista nueva de bloques.
+export const endBlock = (c, N, wait = false) => {
+  const B = (c.blocks || []).map(({ wait: _, ...b }) => b);
+  if (N.extend) B[B.length - 1].to = wkKey(N.to);
+  return N.hasData ? [...B, { from: wkKey(N.from), to: wkKey(N.to), at: Date.now(), ...(wait ? { wait: true } : {}) }] : B;
+};
+async function blkSheet(c, from, to, title, next = 0) {
+  const ss = await getSessions(CW.cid), S0 = blockSummary(blockRoutines(ss, from, to), ss, from, to);
   const cls = { up: "g", part: "y", same: "muted", down: "r" };
   sheet(title, `<p><b>${S0.up} de ${S0.total}</b> ejercicios progresaron · ${S0.part} mixtos · ${S0.same} se mantuvieron · ${S0.down} bajaron <small class="muted">(${S0.sessions} entrenamientos, semanas ${+from.slice(1)}–${+to.slice(1)})</small></p>
   <p class="muted small">Primera semana del bloque con datos vs la última, contando el RIR. Manda la serie 1; si la 1 se mantiene y otra sube, progresó.</p>
-  ${S0.routines.map((x) => `<div class="card-t mt">${esc(x.r.name)}</div><table class="tbl small"><tr><th>Ejercicio</th><th>Inicio</th><th>Final</th><th></th></tr>${x.ex.map((y) => `<tr><td>${esc(y.e.name)}</td>${y.v ? `<td class="muted">S${+y.wa.slice(1)}: ${y.a.sets.map((q) => esc(setStr(q))).join(" · ")}</td><td>S${+y.wb.slice(1)}: ${y.b.sets.map((q) => esc(setStr(q))).join(" · ")}</td><td class="${cls[y.v.k]}"><b>${y.v.t}</b></td>` : `<td colspan="3" class="muted">${y.n ? "Solo una semana con datos" : "Sin datos"}</td>`}</tr>`).join("")}</table>`).join("") || '<p class="muted">No hay entrenamientos en este bloque.</p>'}`, { wide: true });
+  ${S0.routines.map((x) => `<div class="card-t mt">${esc(x.r.name)}</div><table class="tbl small"><tr><th>Ejercicio</th><th>Inicio</th><th>Final</th><th></th></tr>${x.ex.map((y) => `<tr><td>${esc(y.e.name)}</td>${y.v ? `<td class="muted">S${+y.wa.slice(1)}: ${y.a.sets.map((q) => esc(setStr(q))).join(" · ")}</td><td>S${+y.wb.slice(1)}: ${y.b.sets.map((q) => esc(setStr(q))).join(" · ")}</td><td class="${cls[y.v.k]}"><b>${y.v.t}</b></td>` : `<td colspan="3" class="muted">${y.n ? "Solo una semana con datos" : "Sin datos"}</td>`}</tr>`).join("")}</table>`).join("") || '<p class="muted">No hay entrenamientos en este bloque.</p>'}${next ? `<div class="blk-next"><button class="btn primary big" data-a="bdDraft">Diseñar el bloque ${next}</button><p class="muted small">Parte de sus rutinas actuales, con un kg sugerido según lo último que usó. Es un borrador: no lo ve hasta que lo publiques.</p></div>` : ""}`, { wide: true });
 }
 act("blkView", async (el) => { const c = await getClient(CW.cid), B = c.blocks || [];
   if (el.dataset.k === "cur") { const from = B.length ? wkKey(+B[B.length - 1].to.slice(1) + 1) : "S01"; return blkSheet(c, from, weekInfo(c, ymd()).key, `Bloque ${B.length + 1} · hasta hoy`); }
   const b = B[+el.dataset.k]; if (b) blkSheet(c, b.from, b.to, `Bloque ${+el.dataset.k + 1} · semanas ${+b.from.slice(1)}–${+b.to.slice(1)}`); });
-act("blkEnd", async (el) => {
-  const c = await getClient(CW.cid), ss = await getSessions(CW.cid), cur = weekInfo(c, ymd());
-  // Si esta semana aún no entrena, el bloque termina en la semana pasada
-  const to = ss.some((s) => s.status === "fin" && s.weekKey === cur.key) ? cur.key : wkKey(Math.max(+el.dataset.from.slice(1), cur.n - 1));
-  if (!(await confirmBox(`¿Terminar el bloque ${(c.blocks || []).length + 1} en la semana ${+to.slice(1)}? El siguiente bloque parte la semana ${+to.slice(1) + 1}. No cambia nada para el cliente.`, "Terminar bloque"))) return;
-  const blocks = [...(c.blocks || []), { from: el.dataset.from, to, at: Date.now() }];
+act("blkEnd", async () => {
+  const c = await getClient(CW.cid), N = blockNow(c, await getSessions(CW.cid)); if (!N.hasData) return toast("Este bloque aún no tiene entrenamientos");
+  // Si esta semana aún no entrena, el bloque termina en la semana pasada (blockNow)
+  if (!(await confirmBox(`¿Terminar el bloque ${N.n} en la semana ${N.to}? Sigue con sus rutinas actuales hasta que publiques las del bloque ${N.n + 1}. No se borra nada.`, "Terminar bloque"))) return;
+  const blocks = endBlock(c, N, true);
   await db.set("clients/" + CW.cid, { blocks }); refresh();
-  blkSheet({ ...c, blocks }, el.dataset.from, to, `Resumen del bloque ${blocks.length}`);
+  blkSheet({ ...c, blocks }, wkKey(N.from), wkKey(N.to), `Resumen del bloque ${N.n}`, N.n + 1);
 });
 let LIMO = false; act("limTog", (el) => { LIMO = !el.parentElement.open; });
 async function limSave(fn) { const c = await getClient(CW.cid), L = JSON.parse(JSON.stringify(c.limits || [])); fn(L); await db.set("clients/" + CW.cid, { limits: L }); resetAlerts(); refresh(); }
@@ -864,6 +872,7 @@ async function routinesView(c) {
   const RST = { ok: "", due: "por revisar", wait: "" };
   return `<section class="tsec next"><div class="tsec-h"><span class="tnum">2</span><div><b>Ajustes para la semana ${T.n}</b> <small class="muted">${fmtDate(T.first)} – ${fmtDate(T.last)}</small>
     <div class="muted small">${trained ? "Cada rutina: si aún no la hace esta semana, lo que cambies lo ve la próxima vez que la haga (esta semana); si ya la hizo, desde su semana " + T.n + "." : "Aún no entrena esta semana: lo que cambies lo ve desde su próximo entrenamiento."} Se guarda solo (↶ Deshacer o Ctrl+Z).</div></div></div>
+  <p><button class="btn primary" data-a="bdLive">▦ Ver y editar todas sus rutinas juntas</button></p>
   <div class="routine-list">${routines.map((r) => { const v = routineReview(r, T, sessions); return `<button class="btn rtab ${ed?.id === r.id ? "primary" : ""} st-${v.k}" data-a="rEdit" data-id="${r.id}" style="--rc:${routineColor(routines, r.id)}"><i class="rdot"></i>${v.k === "ok" ? "✓ " : v.k === "due" ? "● " : ""}${esc(r.name)}${v.k === "ok" ? "<small>revisada</small>" : v.edited ? "<small>con ajustes · sin marcar</small>" : RST[v.k] ? `<small>${RST[v.k]}</small>` : ""}</button>`; }).join("")}<button class="btn ghost" data-a="rNew">＋ Nueva rutina</button><button class="btn ghost" data-a="tplOpen">Plantillas</button><label class="btn ghost" title="Archivo ima-rutinas.json con rutinas pasadas desde su planilla">Importar rutinas<input type="file" accept=".json,application/json" hidden data-a-change="rImport"></label></div>
   ${muscleCard(c, routines, lib)}
   ${ed ? blockGrid(c, ed, sessions, rv) + `<details class="card-d" ${RE.openDetail ? "open" : ""}><summary class="card-t" data-a="rDetail">Ejercicios de ${esc(ed.name)}: agregar, quitar u ordenar · video, tips, tempo, descanso y reemplazos</summary>${routineEditor(ed, lib)}</details>` : `<p class="muted">Crea la primera rutina.</p>`}
@@ -875,8 +884,10 @@ async function routinesView(c) {
   <div class="row gap small">Días sugeridos de cardio: ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="ck"><input type="checkbox" ${(c.cardio?.days || []).includes(d) ? "checked" : ""} data-a-change="cardioDay" data-d="${d}">${DAYS[d].slice(0, 3)}</label>`).join("")}</div></div>
 </details></section>
 
-  <datalist id="exlib">${[...lib.map((e) => e.name), ...EX_VIDEOS.map((v) => v.name).filter((n) => !lib.some((e) => e.name === n))].map((n) => `<option value="${esc(n)}">${ownVideo(n) ? "🎥 con video" : ""}</option>`).join("")}</datalist>`;
+  ${exlibList(lib)}`;
 }
+const exlibList = (lib) => `<datalist id="exlib">${[...lib.map((e) => e.name), ...EX_VIDEOS.map((v) => v.name).filter((n) => !lib.some((e) => e.name === n))].map((n) => `<option value="${esc(n)}">${ownVideo(n) ? "🎥 con video" : ""}</option>`).join("")}</datalist>`;
+export const dropRE = () => { RE = null; };
 act("rvSame", async (el) => { await db.set("clients/" + CW.cid, { rutReview: { week: el.dataset.w, same: true, at: Date.now() } }); resetAlerts(); toast("Listo: la rutina sigue igual"); refresh(); });
 act("rvUndo", async (el) => { await db.set("clients/" + CW.cid, { rutReview: null }); for (const r of await getRoutines(CW.cid)) if (r.review?.week === el.dataset.w) await db.set(`clients/${CW.cid}/routines/${r.id}`, { review: null }); resetAlerts(); refresh(); });
 // Una rutina sin cambios para la semana que viene; si ya están todas revisadas, la semana queda revisada
@@ -973,7 +984,7 @@ async function loadRoutineSet(data, verb) {
 // ---------- Plantillas de rutinas (v1.65): las de fábrica (js/templates.js) + las propias (library/templates).
 // Una propia con el mismo nombre que una de fábrica la reemplaza (así se ajustan: cargar → editar → guardar como plantilla).
 async function myTemplates() { return (await db.get("library/templates"))?.items || []; }
-async function allTemplates() { const mine = await myTemplates(), names = new Set(mine.map((t) => nkx(t.name))); return [...mine.map((t) => ({ ...t, own: true })), ...BUILTIN_TEMPLATES.filter((t) => !names.has(nkx(t.name)))]; }
+export async function allTemplates() { const mine = await myTemplates(), names = new Set(mine.map((t) => nkx(t.name))); return [...mine.map((t) => ({ ...t, own: true })), ...BUILTIN_TEMPLATES.filter((t) => !names.has(nkx(t.name)))]; }
 const DSH = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 act("tplOpen", async () => {
   const T = await allTemplates(), c = await getClient(CW.cid), n = (await getRoutines(CW.cid)).length;
@@ -999,13 +1010,16 @@ act("tplSave", async () => {
 act("rNew", () => { RE = { at: Date.now(), cid: CW.cid, r: { id: uid(), name: "Nueva rutina", exercises: [], isNew: true }, orig: "[]" }; refresh(); });
 // ---------- Series por grupo muscular a la semana (v1.65): series de cada rutina × veces que toca en la semana
 // (calendario: días asignados; rotación: veces por semana repartidas entre sus rutinas). Grupo = el de la biblioteca o adivinado por el nombre.
+export function muscleTotals(routines, lib, times) {
+  const tot = {}, who = {}, libG = (e) => (lib.find((l) => l.id === e.libId || nkx(l.name) === nkx(e.name))?.group) || guessMuscle(e.name) || "Sin grupo";
+  for (const r of routines) { const t = times(r); if (!t) continue; for (const e of r.exercises || []) { const g = libG(e), n = (e.sets || []).length * t; if (!n) continue; tot[g] = (tot[g] || 0) + n; (who[g] ||= []).push(e.name); } }
+  return { tot, who, keys: [...MUSCLES, "Sin grupo"].filter((g) => tot[g] && g !== "Cardio") };
+}
 function muscleCard(c, routines, lib) {
   if (!routines.length) return "";
   const sched = c.schedule || {}, rot = isRotation(c), per = rot ? (+c.rotation.perWeek || 3) / c.rotation.order.length : 0;
   const times = (r) => (rot ? (c.rotation.order.includes(r.id) ? per : 0) : [0, 1, 2, 3, 4, 5, 6].filter((d) => sched[d] === r.id).length);
-  const tot = {}, who = {}, libG = (e) => (lib.find((l) => l.id === e.libId || nkx(l.name) === nkx(e.name))?.group) || guessMuscle(e.name) || "Sin grupo";
-  for (const r of routines) { const t = times(r); if (!t) continue; for (const e of r.exercises || []) { const g = libG(e), n = (e.sets || []).length * t; if (!n) continue; tot[g] = (tot[g] || 0) + n; (who[g] ||= []).push(e.name); } }
-  const keys = [...MUSCLES, "Sin grupo"].filter((g) => tot[g] && g !== "Cardio"); if (!keys.length) return "";
+  const { tot, who, keys } = muscleTotals(routines, lib, times); if (!keys.length) return "";
   const mx = Math.max(...keys.map((g) => tot[g]));
   return `<details class="card-d mus"><summary class="card-t">Series por grupo muscular a la semana <small class="muted">${keys.map((g) => `${g} ${String(r1(tot[g])).replace(".", ",")}`).slice(0, 6).join(" · ")}${keys.length > 6 ? " …" : ""}</small></summary>
     <div class="musg">${keys.map((g) => `<div title="${esc([...new Set(who[g])].join(", "))}"><span>${g}</span><i style="width:${(tot[g] / mx) * 100}%"></i><b>${String(r1(tot[g])).replace(".", ",")}</b></div>`).join("")}</div>
@@ -1145,6 +1159,7 @@ function wWeekCheck(r, T, sessions, c) {
   const hasW = r.exercises.some((e) => (e.sets || []).some((x) => x.w != null && x.w !== ""));
   if (!r.wWeek) { r.wWeek = T.key; if (hasW && !r.isNew) db.set(`clients/${RE.cid}/routines/${r.id}`, { wWeek: T.key }); return; }
   if (r.wWeek >= T.key) return;
+  if (!sessions.some((s) => s.routineId === r.id && s.status === "fin")) { r.wWeek = T.key; db.set(`clients/${RE.cid}/routines/${r.id}`, { wWeek: T.key }); return; } // v1.128.0: aún no la hace: el kg la espera
   const used = weekInfo(c, ymd()).key > r.wWeek || sessions.some((s) => s.routineId === r.id && s.status === "fin" && s.weekKey >= r.wWeek);
   if (!used) return;
   r.wWeek = T.key;
@@ -1156,9 +1171,9 @@ act("setF", (el) => { if (wrongR(el)) return; const x = RE.r.exercises[+el.datas
 // ¿Hay cambios sin guardar en los ejercicios? Compara el contenido (sin importar el orden de las claves, números vs texto,
 // campos vacíos ni la marca interna "changed"): Firestore puede devolver los mismos datos con otra forma.
 const canonX = (v) => Array.isArray(v) ? v.map(canonX) : v && typeof v === "object" ? Object.keys(v).sort().filter((k) => k !== "changed" && v[k] !== "" && v[k] != null && !(Array.isArray(v[k]) && !v[k].length)).map((k) => [k, canonX(v[k])]) : String(v);
-const exDiff = (list, orig) => JSON.stringify(canonX(list || [])) !== JSON.stringify(canonX(JSON.parse(orig || "[]")));
+export const exDiff = (list, orig) => JSON.stringify(canonX(list || [])) !== JSON.stringify(canonX(JSON.parse(orig || "[]")));
 // Antes el kg sugerido era uno por ejercicio (e.wSug, ej. "43 / 48"): se pasa a cada serie (sets[j].w) sin marcarlo como cambio
-function migrateWSug(r) {
+export function migrateWSug(r) {
   const mig = (list) => (list || []).forEach((e) => { if (!e.wSug) return; const v = String(e.wSug).split("/").map((x) => x.trim().replace(",", ".")).filter(Boolean); if (!(e.sets || []).some((x) => x.w)) (e.sets || []).forEach((x, j) => (x.w = v[Math.min(j, v.length - 1)])); delete e.wSug; });
   if (!(r.exercises || []).some((e) => e.wSug)) return;
   mig(r.exercises); if (RE?.r === r) { const o = JSON.parse(RE.orig || "[]"); mig(o); RE.orig = JSON.stringify(o); }
@@ -1221,7 +1236,7 @@ act("exMove", (el) => { const a = RE.r.exercises, k = +el.dataset.k, n = k + +el
 // Guardar la rutina en edición. silent = guardado automático (sin re-dibujar ni avisar).
 // Los cambios que ve el cliente se calculan contra cómo estaba la rutina ANTES de los cambios de esa semana (changes.base),
 // así el guardado automático no apila pasos intermedios ("8 → 9", "9 → 10"): queda "8 → 10". Si deshaces todo, no queda aviso.
-async function saveRoutine(R, silent) {
+export async function saveRoutine(R, silent) {
   const cid = R.cid, r = R.r;
   // v1.118.0: ¿otro dispositivo (tu celular / otra pestaña) cambió esta rutina después de que la abriste aquí? Se pregunta antes de pisarla.
   const seen = r.updatedAt || R.at || 0;
@@ -2357,7 +2372,7 @@ function usoCell(id) {
 act("libUse", (el) => { const e = LIBX.find((x) => x.id === el.dataset.id); sheet(`Dónde se usa ${e?.name || ""}`, `<ul class="small">${usoList(el.dataset.id).map((t) => `<li>${esc(t)}</li>`).join("")}</ul><button class="btn block mt" data-a="closeSheet">Listo</button>`); });
 // Al guardar una rutina: cada ejercicio y cada reemplazo que no esté en la biblioteca (mismo nombre sin tildes ni mayúsculas) se agrega,
 // con su grupo muscular (los reemplazos, el del ejercicio principal). El ejercicio queda enlazado (libId) al de la biblioteca con su nombre.
-async function libSyncRoutine(list) {
+export async function libSyncRoutine(list) {
   const items = (await db.get("library/exercises"))?.items || []; if (!items.length) return 0; // sin biblioteca leída no se escribe (no pisarla)
   const byN = new Map(items.map((l) => [nkEx(l.name), l])); let n = 0;
   const get = (name, group, tips, video) => { const k = nkEx(name); let l = byN.get(k); if (!l) { l = { id: uid(), name: name.trim(), group: group || guessMuscle(name), video: video || "", alts: [], tips: tips || "" }; items.push(l); byN.set(k, l); n++; } return l; };
@@ -2455,6 +2470,11 @@ async function libRename(e, old) {
   for (const c of await db.list("clients")) for (const r of await db.list(`clients/${c.id}/routines`).catch(() => [])) {
     let ch = false; for (const x of r.exercises || []) { if (x.libId === e.id || nk(x.name) === nk(old)) { x.name = e.name; x.libId = e.id; ch = true; n++; } for (const a of x.alts || []) if (nk(a.name) === nk(old)) { a.name = e.name; ch = true; } }
     if (ch) await db.set(`clients/${c.id}/routines/${r.id}`, { exercises: r.exercises });
+  }
+  // v1.128.0: también en los borradores del bloque siguiente
+  for (const c of await db.list("clients")) if (c.nextBlock?.routines) {
+    let ch = false; for (const r of c.nextBlock.routines) for (const x of r.exercises || []) if (x.libId === e.id || nk(x.name) === nk(old)) { x.name = e.name; x.libId = e.id; ch = true; }
+    if (ch) await db.set("clients/" + c.id, { nextBlock: c.nextBlock });
   }
   return n;
 }

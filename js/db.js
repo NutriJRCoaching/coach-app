@@ -24,7 +24,7 @@ const matches = (d, w) => w.every(([f, op, v]) => { const x = f === "__id" ? d.i
 
 // v1.127.0 — Datos de la ficha que son SOLO del coach: viven en private/{cid} (las reglas no dejan que el cliente los lea).
 // El resto del panel no se entera: al leer clients/{cid} se juntan y al guardar se separan solos.
-export const PRIV = ["notes", "todo", "dismissed", "dates", "payLog"];
+export const PRIV = ["notes", "todo", "dismissed", "dates", "payLog", "nextBlock"]; // nextBlock (v1.128.0): borrador del bloque siguiente
 const uniq = (L) => { const seen = new Set(); return L.filter((x) => { const k = JSON.stringify(x); return seen.has(k) ? false : seen.add(k); }); };
 // Si los dos lados tienen algo (un panel con la versión anterior escribió en la ficha), se suman: nunca se pierde uno por el otro
 export const joinPriv = (a, b) => (a == null || a === "" ? b ?? a : b == null || b === "" ? a : Array.isArray(a) && Array.isArray(b) ? uniq([...b, ...a]) : a === b ? a : typeof a === "string" && typeof b === "string" ? (b.includes(a) ? b : a.includes(b) ? a : b + "\n" + a) : a);

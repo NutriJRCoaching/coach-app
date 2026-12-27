@@ -176,7 +176,9 @@ export const revOk = (x, k) => x?.rev?.[REV_GROUP[k] || k] === "ok";
 export const foodCounts = (d) => hasFood(d) && !revNo(d, "food");
 export const ratioCls = (k, n) => (!n ? "" : k / n >= 0.7 ? "g" : k / n >= 0.4 ? "y" : "r");
 // Calendario de una semana: el especial de esa semana (client.weekSched[S0N], ej. una semana con menos tiempo) o el de siempre
-export const schedFor = (c, wkey) => c?.weekSched?.[wkey] || c?.schedule || {};
+// v1.128.0: las semanas de un bloque ya cerrado usan el calendario de ESE bloque (blocks[].sched, se guarda al publicar el siguiente)
+export const schedFor = (c, wkey) => c?.weekSched?.[wkey] || (c?.blocks || []).find((b) => b.sched && wkey >= b.from && wkey <= b.to)?.sched || c?.schedule || {};
+const oldName = (c, rid) => (c?.blocks || []).map((b) => b.names?.[rid]).find(Boolean);
 // Rutinas en el orden en que tocan en la semana del cliente (v1.53.1): días fijos según su semana (que puede partir cualquier día),
 // rotación según su orden; las que no están en el calendario van al final.
 // v1.124.0 (Joaquín): un color por rutina (en la semana, el calendario y el panel), para ver de un vistazo cuál hizo cada día
@@ -210,7 +212,7 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const s = done.find((x) => x.routineId === rid && !used.has(x.id)) || (special ? done.find((x) => x.date === d && !used.has(x.id)) : null);
     if (s) used.add(s.id);
     const status = s ? "hecho" : d === today ? "hoy" : d < today ? "atrasado" : "proximo";
-    return { date: d, rid, name: r?.name || "Rutina", status, session: s };
+    return { date: d, rid, name: r?.name || s?.routineName || oldName(client, rid) || "Rutina", status, session: s };
   });
   slots.forEach((x, i) => { x.ord = i; });
   // v1.103.5 (Joaquín): si la semana se salió del plan, se sigue el ORDEN de las rutinas, no el día fijo.
@@ -458,7 +460,8 @@ const blankSet = () => ({ w: "", r: "", rir: "", note: "", done: false });
 export function newSession(client, routine0, date = ymd(), sessions = null) {
   const wk = weekInfo(client, date).key, routine = routineFor(routine0, wk, sessions);
   const mods = clientMods(routine, wk, sessions), mx = exModMap(routine, mods).map;
-  const staleW = routine === routine0 && !!routine0.wWeek && routine0.wWeek !== wk;
+  // v1.128.0: si nunca ha hecho la rutina (bloque recién publicado), el kg sugerido la espera aunque parta la semana siguiente
+  const staleW = routine === routine0 && !!routine0.wWeek && routine0.wWeek !== wk && !firstTimeRoutine(routine0, sessions);
   return {
     id: uid(), routineId: routine.id, routineName: routine.name, date, weekKey: weekInfo(client, date).key,
     startedAt: Date.now(), status: "curso", coachNote: routine.note || "",
@@ -1226,6 +1229,61 @@ export function blockVerdict(first, last) {
   if (up && !dn) return { k: "up", t: "Progresó" };
   if (up) return { k: "part", t: "Mixto" };
   return dn ? { k: "same", t: "Se mantuvo (bajó otra serie)" } : { k: "same", t: "Se mantuvo" };
+}
+// v1.128.0: las rutinas de un bloque TERMINADO se arman desde sus propios entrenamientos. Antes se usaban las rutinas vigentes, y al
+// cambiarlas en el bloque siguiente el resumen del anterior quedaba vacío.
+export function blockRoutines(sessions, from, to) {
+  const M = new Map();
+  for (const s of sessions.filter((x) => x.status === "fin" && x.routineId && x.weekKey >= from && x.weekKey <= to).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))) {
+    if (!M.has(s.routineId)) M.set(s.routineId, { id: s.routineId, name: s.routineName || "Rutina", exercises: [] });
+    const r = M.get(s.routineId);
+    for (const e of s.exercises || []) if (!e.extra && e.exId && !r.exercises.some((y) => y.id === e.exId)) r.exercises.push({ id: e.exId, name: (e.replaced && (e.replacedFrom || e.orig?.name)) || e.name });
+  }
+  return [...M.values()].reverse();
+}
+// Bloque en curso: número, desde qué semana y si ya tiene entrenamientos. `to` = semana en que se cerraría hoy (si esta semana aún no entrena, la pasada)
+export function blockNow(c, sessions, today = ymd()) {
+  const B = c?.blocks || [], from = B.length ? +B[B.length - 1].to.slice(1) + 1 : 1, cur = weekInfo(c, today), k = (n) => "S" + String(n).padStart(2, "0");
+  const fin = (sessions || []).filter((s) => s.status === "fin" && s.weekKey >= k(from));
+  // Terminó el bloque pero sigue unos días con las rutinas de antes mientras se diseña el siguiente (wait): eso es parte del bloque que
+  // se cerró, no un bloque nuevo. Pasadas 2 semanas se entiende que siguió con las mismas rutinas a propósito.
+  const late = !!B[B.length - 1]?.wait && cur.n - from < 2;
+  return { n: B.length + 1, from, to: fin.some((s) => s.weekKey === cur.key) ? cur.n : Math.max(from, cur.n - 1), hasData: fin.length > 0 && !late, extend: late && fin.length > 0 };
+}
+
+// ---------- Kg sugerido desde el último peso usado (v1.128.0, Joaquín: "que no aparezca el último peso, sino un peso sugerido en base a ese")
+// Última vez que hizo ese ejercicio en CUALQUIER rutina de su gimnasio de siempre (las sesiones en otro gimnasio no cuentan, salvo `keep`).
+export function lastDone(sessions, e) {
+  const n = normN(e?.name); if (!n) return null;
+  for (const s of (sessions || []).filter((x) => x.status === "fin").sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))) {
+    const L = (s.exercises || []).filter((y) => hasData(y) && exCounts(s, y));
+    const y = L.find((q) => q.exId === e.id && !q.replaced) || L.find((q) => normN(q.name) === n);
+    if (y) return { ex: y, date: s.date };
+  }
+  return null;
+}
+// Lleva la serie que hizo (kg × reps con su reserva) al rango y RIR que se piden ahora, con la fórmula de Epley, apuntando al medio del rango.
+// Prudente: al subir se redondea hacia abajo, los saltos parten del peso real de su máquina, no baja si ya cumplía el rango con la
+// reserva pedida, sube al menos un salto si le sobró margen y nunca sube si la técnica salió peor.
+export function sugKg(ref, t = {}, { tech = "", inc = 0 } = {}) {
+  const W = +ref?.w, r = +ref?.r; if (!(W > 0) || !(r > 0)) return "";
+  const rg = range(t.reps); if (!rg) return W;
+  const res = (v, d) => (v === "F" ? 0 : v === "" || v == null ? d : Math.max(0, +v)), ra = res(ref.rir, 0), tr = res(t.rir, 1), step = +inc || (W < 12 ? 1 : 2.5);
+  const x = (W * (1 + (r + ra) / 30)) / (1 + ((rg.lo + rg.hi) / 2 + tr) / 30), d = (x - W) / step;
+  let k = d > 0 ? Math.floor(d + 1e-9) : -Math.round(-d);
+  if (k < 0 && r >= rg.lo && ra >= tr) k = 0;
+  if (k === 0 && ((r >= rg.hi && ra > tr) || r > rg.hi)) k = 1;
+  if (k > 0 && tech === "peor") k = 0;
+  return Math.round(Math.max(step, W + k * step) * 100) / 100;
+}
+// { date, sets (lo que hizo), kg: [uno por serie del plan] } o null si nunca lo ha hecho. Unilateral: manda el lado más débil.
+export function sugFor(sessions, e) {
+  const L = lastDone(sessions, e); if (!L) return null;
+  const x = L.ex, raw = x.sets || [], sets = [];
+  if (x.sides) for (let j = 0; j < raw.length; j += 2) { const P = [raw[j], raw[j + 1]].filter((y) => y && +y.w > 0 && +y.r > 0).sort((a, b) => a.w - b.w || repsEff(a) - repsEff(b)); if (P[0]) sets.push(P[0]); }
+  else sets.push(...raw.filter((y) => y.w !== "" || y.r !== ""));
+  if (!sets.length) return null;
+  return { date: L.date, sets, kg: (e.sets || []).map((t, j) => { const s = sets[Math.min(j, sets.length - 1)]; return sugKg(s, t, { tech: s.tech || x.tech, inc: e.inc }); }) };
 }
 export function blockSummary(routines, sessions, from, to) {
   const ss = sessions.filter((s) => s.weekKey >= from && s.weekKey <= to);
