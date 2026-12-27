@@ -696,8 +696,8 @@ async function limitsCard(c) {
 const wkKey = (n) => "S" + String(n).padStart(2, "0");
 function blockCard(c, now, sessions) {
   const B = c.blocks || [], N = blockNow(c, sessions), from = wkKey(N.from), nx = N.hasData ? N.n + 1 : N.n;
-  return `<div class="card blkcard row between wrap"><span><b>Bloque ${N.n}</b> <small class="muted">desde la semana ${N.from} · va en la semana ${now.n}</small>${B.length ? ` · <small>Anteriores: ${B.map((b, k) => `<button class="btn tiny ghost" data-a="blkView" data-k="${k}">Bloque ${k + 1} (sem. ${+b.from.slice(1)}–${+b.to.slice(1)})</button>`).join(" · ")}</small>` : ""}</span>
-  <span class="row gap wrap">${N.hasData ? `<button class="btn tiny ghost" data-a="blkView" data-k="cur">Ver resumen hasta hoy</button><button class="btn tiny ghost" data-a="blkEnd" data-from="${from}">Terminar bloque</button>` : ""}<button class="btn tiny ${c.nextBlock || !N.hasData ? "primary" : ""}" data-a="bdDraft">${c.nextBlock ? `Seguir con el borrador del bloque ${nx}` : `Diseñar bloque ${nx}`}</button></span></div>`;
+  return `<div class="card blkcard row between wrap"><span><b>Bloque ${N.n}</b> <small class="muted">desde la semana ${N.from} · va en la semana ${now.n}</small>${B.length ? ` · <small>Anteriores: ${B.map((b, k) => `<button class="btn tiny ghost" data-a="blkView" data-k="${k}">Bloque ${k + 1} (sem. ${+b.from.slice(1)}–${+b.to.slice(1)})</button><button class="btn tiny ghost" data-a="blkRep" data-from="${b.from}" data-to="${b.to}" data-n="${k + 1}">Informe</button>`).join(" · ")}</small>` : ""}</span>
+  <span class="row gap wrap">${N.hasData ? `<button class="btn tiny ghost" data-a="blkView" data-k="cur">Ver resumen hasta hoy</button><button class="btn tiny ghost" data-a="blkRep" data-from="${from}" data-to="${wkKey(N.to)}" data-n="${N.n}">Informe del bloque</button><button class="btn tiny ghost" data-a="blkEnd" data-from="${from}">Terminar bloque</button>` : ""}<button class="btn tiny ${c.nextBlock || !N.hasData ? "primary" : ""}" data-a="bdDraft">${c.nextBlock ? `Seguir con el borrador del bloque ${nx}` : `Diseñar bloque ${nx}`}</button></span></div>`;
 }
 // Cierra el bloque en curso (lo usan "Terminar bloque" y "Publicar bloque" del tablero). Devuelve la lista nueva de bloques.
 export const endBlock = (c, N, wait = false) => {
@@ -705,23 +705,25 @@ export const endBlock = (c, N, wait = false) => {
   if (N.extend) B[B.length - 1].to = wkKey(N.to);
   return N.hasData ? [...B, { from: wkKey(N.from), to: wkKey(N.to), at: Date.now(), ...(wait ? { wait: true } : {}) }] : B;
 };
-async function blkSheet(c, from, to, title, next = 0) {
+async function blkSheet(c, from, to, title, next = 0, n = 0) {
   const ss = await getSessions(CW.cid), S0 = blockSummary(blockRoutines(ss, from, to), ss, from, to);
   const cls = { up: "g", part: "y", same: "muted", down: "r" };
-  sheet(title, `<p><b>${S0.up} de ${S0.total}</b> ejercicios progresaron · ${S0.part} mixtos · ${S0.same} se mantuvieron · ${S0.down} bajaron <small class="muted">(${S0.sessions} entrenamientos, semanas ${+from.slice(1)}–${+to.slice(1)})</small></p>
+  sheet(title, `${n && S0.sessions ? `<button class="btn small" data-a="blkRep" data-from="${from}" data-to="${to}" data-n="${n}">Informe del bloque para descargar</button>` : ""}<p><b>${S0.up} de ${S0.total}</b> ejercicios progresaron · ${S0.part} mixtos · ${S0.same} se mantuvieron · ${S0.down} bajaron <small class="muted">(${S0.sessions} entrenamientos, semanas ${+from.slice(1)}–${+to.slice(1)})</small></p>
   <p class="muted small">Primera semana del bloque con datos vs la última, contando el RIR. Manda la serie 1; si la 1 se mantiene y otra sube, progresó.</p>
   ${S0.routines.map((x) => `<div class="card-t mt">${esc(x.r.name)}</div><table class="tbl small"><tr><th>Ejercicio</th><th>Inicio</th><th>Final</th><th></th></tr>${x.ex.map((y) => `<tr><td>${esc(y.e.name)}</td>${y.v ? `<td class="muted">S${+y.wa.slice(1)}: ${y.a.sets.map((q) => esc(setStr(q))).join(" · ")}</td><td>S${+y.wb.slice(1)}: ${y.b.sets.map((q) => esc(setStr(q))).join(" · ")}</td><td class="${cls[y.v.k]}"><b>${y.v.t}</b></td>` : `<td colspan="3" class="muted">${y.n ? "Solo una semana con datos" : "Sin datos"}</td>`}</tr>`).join("")}</table>`).join("") || '<p class="muted">No hay entrenamientos en este bloque.</p>'}${next ? `<div class="blk-next"><button class="btn primary big" data-a="bdDraft">Diseñar el bloque ${next}</button><p class="muted small">Parte de sus rutinas actuales, con un kg sugerido según lo último que usó. Es un borrador: no lo ve hasta que lo publiques.</p></div>` : ""}`, { wide: true });
 }
 act("blkView", async (el) => { const c = await getClient(CW.cid), B = c.blocks || [];
-  if (el.dataset.k === "cur") { const from = B.length ? wkKey(+B[B.length - 1].to.slice(1) + 1) : "S01"; return blkSheet(c, from, weekInfo(c, ymd()).key, `Bloque ${B.length + 1} · hasta hoy`); }
-  const b = B[+el.dataset.k]; if (b) blkSheet(c, b.from, b.to, `Bloque ${+el.dataset.k + 1} · semanas ${+b.from.slice(1)}–${+b.to.slice(1)}`); });
+  if (el.dataset.k === "cur") { const from = B.length ? wkKey(+B[B.length - 1].to.slice(1) + 1) : "S01"; return blkSheet(c, from, weekInfo(c, ymd()).key, `Bloque ${B.length + 1} · hasta hoy`, 0, B.length + 1); }
+  const b = B[+el.dataset.k]; if (b) blkSheet(c, b.from, b.to, `Bloque ${+el.dataset.k + 1} · semanas ${+b.from.slice(1)}–${+b.to.slice(1)}`, 0, +el.dataset.k + 1); });
+// v1.129.0: informe del bloque en PDF (js/blockreport.js, se carga al pedirlo)
+act("blkRep", async (el) => { const { from, to, n } = el.dataset; closeSheet(); const { openReport } = await import("./blockreport.js"); await openReport(CW.cid, from, to, +n); });
 act("blkEnd", async () => {
   const c = await getClient(CW.cid), N = blockNow(c, await getSessions(CW.cid)); if (!N.hasData) return toast("Este bloque aún no tiene entrenamientos");
   // Si esta semana aún no entrena, el bloque termina en la semana pasada (blockNow)
   if (!(await confirmBox(`¿Terminar el bloque ${N.n} en la semana ${N.to}? Sigue con sus rutinas actuales hasta que publiques las del bloque ${N.n + 1}. No se borra nada.`, "Terminar bloque"))) return;
   const blocks = endBlock(c, N, true);
   await db.set("clients/" + CW.cid, { blocks }); refresh();
-  blkSheet({ ...c, blocks }, wkKey(N.from), wkKey(N.to), `Resumen del bloque ${N.n}`, N.n + 1);
+  blkSheet({ ...c, blocks }, wkKey(N.from), wkKey(N.to), `Resumen del bloque ${N.n}`, N.n + 1, N.n);
 });
 let LIMO = false; act("limTog", (el) => { LIMO = !el.parentElement.open; });
 async function limSave(fn) { const c = await getClient(CW.cid), L = JSON.parse(JSON.stringify(c.limits || [])); fn(L); await db.set("clients/" + CW.cid, { limits: L }); resetAlerts(); refresh(); }

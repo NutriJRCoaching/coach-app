@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.128.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.129.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -36,6 +36,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/data.js | Helpers de datos, `weekPlan`, `setVerdict` / `suggest` (progresión), `setProgress`, `mealList`, etapas (`applyStage`), CHECKIN |
 | js/coach.js | Panel coach: clientes (tabla por estado + campana), timeline, etapas, entrenamientos (con audio y progreso), rutinas, alimentación, check-ins (responder / marcar respondido), feedback, datos (acceso, asesoría, pendientes a mano, notas), biblioteca (+ casillas de servicios), importar clientes, clientes de ejemplo |
 | js/board.js | (v1.128) **Tablero**: todas las rutinas del cliente juntas, una fila por ejercicio. Modo `live` (rutinas de hoy) y `draft` (borrador del bloque siguiente) + publicar bloque |
+| js/blockreport.js | (v1.129) **Informe del bloque** en PDF: `blockData` (cálculo), `sections` (hojas), `openReport` (pantalla en un iframe). Se carga al pedirlo |
 | js/alerts.js | Pendientes del coach por cliente: `alertsFor(c, ctx)` → rojo (urgente) / amarillo (pendiente) / gris (info). `loadCtx` carga rutinas, sesiones, 7 días, check-ins, feedbacks y `access` |
 | js/features.js | **Qué incluye cada servicio**: lista `FEATURES` (32 funciones × 1-1 / solo entrenamiento / solo nutrición) con valores de fábrica; el coach las cambia con casillas (doc `library/services`). En la app del cliente todo se pregunta con `has("clave")` |
 | js/voice.js | Registro de comidas por voz o texto: separa los alimentos, cantidades, medidas caseras y gramos estimados |
@@ -1500,6 +1501,16 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
+
+## v1.129.0 (27-dic) — Informe del bloque, automático y descargable
+Pedido de Joaquín: que el informe del bloque se genere solo desde la app, con progreso por grupo muscular y ejercicio en el mismo gimnasio, técnica, preparación, peso, fotos y hábitos.
+- **Dónde**: Entrenamiento → tarjeta del bloque → "Informe del bloque" (en curso), "Informe" (bloques anteriores) y botón en el resumen del bloque.
+- **PDF**: impresión del navegador ("Guardar como PDF"), sin librerías ni costo. Las hojas A4 se arman midiendo el alto real de cada pieza (`paginate`); una pieza no se corta entre hojas. El nombre del archivo sale de `document.title`.
+- **Gimnasios**: dos nombres distintos son gimnasios distintos, aunque los dos hayan sido "el de siempre" (`session.gym`). Se compara la primera y la última vez dentro del mismo gimnasio (el que tenga más sesiones del ejercicio). Se juntan: mancuernas, `otherGym.keep`, y lo que el coach marca como "Es la misma máquina en ambos gimnasios" (por ejercicio, o todas con el botón de arriba). Sesiones sin `gym` (antiguas) se asumen en el primer gimnasio con nombre, y el informe lo dice.
+- **Veredicto**: `blockVerdict`, igual que el resumen. Se agrega "Reinicio de carga" (bajó 15 % o más de una vez y volvió a subir). El % es la fuerza estimada de la serie 1. Los reemplazos y extras no entran. Puede diferir del resumen del bloque, que no separa gimnasios de siempre.
+- **Por qué no avanzó**: junta técnica "peor", saltos de peso con pérdida de reps y notas de series; si no hay nada, lo dice. El coach escribe su explicación en el mismo informe (recuadros punteados).
+- `client.blockNotes[S01] = { gen, ex: {rutina_ejercicio: texto}, same: {rutina_ejercicio: true} }`, en `PRIV` (solo coach). La clave es la semana en que parte el bloque.
+- **Preparación** solo en entrenamientos con las preguntas de antes de entrenar. **Fotos**: primera y última del bloque de cada ángulo, con el ajuste guardado (`adj`). Cada sección sale solo si hay datos.
 
 ## v1.128.0 (27-dic) — Todas las rutinas en una pantalla y bloque nuevo como borrador
 Pedido de Joaquín: diseñar ocupaba mucho espacio y había que saltar de un lado a otro; al terminar un bloque quería pasar directo a diseñar el siguiente, con un kg sugerido en vez del último peso usado.
