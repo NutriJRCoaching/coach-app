@@ -7,7 +7,7 @@ import { esc, LS } from "./util.js";
 let R = null; // grabación en curso
 // v1.67.5: si recargas o cierras la pestaña mientras grabas, Chrome pregunta antes ("¿Salir del sitio?")
 addEventListener("beforeunload", (e) => { if (R) { e.preventDefault(); e.returnValue = ""; } });
-// ---------- v1.90.0: la grabación NO se pierde nunca (pedido de Joaquín: perdió 2 retros, la última la de Cliente semana 2)
+// ---------- v1.90.0: la grabación NO se pierde nunca (pedido de Joaquín: perdió 2 retros, la última de una semana 2)
 // 1) Mientras grabas, cada segundo de video se guarda en el navegador (IndexedDB "ima-rec-live"). Si la pestaña se recarga,
 //    se actualiza la app, se cierra Chrome o se cae el PC, al volver a abrir IMA aparece "Encontré una grabación…" para descargarla.
 // 2) Al tocar Terminar, el video se DESCARGA SOLO al computador (carpeta Descargas), además de quedar listo para subir.

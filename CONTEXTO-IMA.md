@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.126.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.126.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1488,10 +1488,15 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 ## v1.125.1 (27-dic) — Datos de clientes fuera del repo
 - Este archivo quedó sin nombres, correos, ids de fichas, metas ni notas de clientes. En el código se quitaron los nombres de los comentarios y el cliente de prueba pasó a "Cliente Demo".
 - coach.js: se borraron las reparaciones de una sola vez del 15-dic (v1.116.2 a v1.117.4), que llevaban datos reales de fichas y ya habían cumplido.
-- El historial de git conserva las versiones anteriores: limpiarlo es irreversible y lo decide Joaquín.
+- El historial de git se limpió el mismo día (ver v1.126.1).
 
 ## v1.126.0 (27-dic) — Lector de etiquetas: arreglado con una foto real
 - Foto real de Joaquín (caja roja, letra roja, tabla en un tercio de la foto): copiaba 8 kcal en vez de 471 por 100 g. **Causa principal**: `skewOf` devolvía el ángulo con el signo cambiado y la foto quedaba el doble de chueca (pasaba desde v1.123.0). Además se leía la foto completa achicada, y el texto corrido perdía comas y mezclaba columnas.
 - Ahora: ubica la tabla (`tableBox`), la recorta de la foto original y la endereza de nuevo, la lee hasta 6 veces (PSM 11 es el que mejor lee los números sueltos; `darkest` da contraste a letras de color), arma filas y columnas con la posición de cada palabra (`rowsOfWords`, `readRows`) y `solve` elige la combinación que cuadra. Entiende "(17,9g)" leído "(17,99)" y comas perdidas, solo si la cuenta lo confirma.
 - **No se llena lo que no se puede confirmar** (antes copiaba igual y avisaba). Si un número es dudoso pero cuadra, avisa cuál mirar. Una foto nueva borra lo que copió la anterior (`.filled`). Los valores se copian con 2 decimales (0,75 quedaba en 0,8).
 - Probado con la foto real y variantes (chica, borrosa, oscura, girada ±7° y 90°/270°, recortada, casillas tapadas) y 11 etiquetas sintéticas (kJ/kcal, ml, porción primero, solo 100 g, solo porción, letra blanca sobre negro, polialcoholes, aceite). Límite: si la foto está muy borrosa no copia nada.
+
+## v1.126.1 (27-dic) — Historial de git sin datos de clientes
+- Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
+- **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
+- También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.

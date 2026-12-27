@@ -1573,7 +1573,7 @@ function ciAnswers(ci, c) {
       // (ej. el jamón de pavo es embutido pero puede estar en el plan de un cliente). Sin ideal, el número va neutro.
       const goalTxt = (g) => (g ? (g[0] === ">" ? `ideal: ${g[1] === 7 ? "todos los días" : "al menos " + g[1] + "×"}` : `ideal: ${g[1] === 0 ? "nunca" : "máx. " + g[1] + "×"}`) : "");
       // v1.115.0 (Joaquín): "◐ vs semana anterior" superpone la respuesta de la semana anterior (barra fantasma + cambio), sin recargar
-      // Sin check-in de la semana anterior (ej. su primera semana, como Cliente) → se compara con su FORMULARIO DE INGRESO (c.freqIntake),
+      // Sin check-in de la semana anterior (ej. su primera semana, como un cliente nuevo) → se compara con su FORMULARIO DE INGRESO (c.freqIntake),
       // que Joaquín carga una vez desde el panel ("Cargar formulario de ingreso").
       const wk = CW?.ciW?.key, prevCi = wk ? CW.cis?.[wkPrev(wk)] : null, usePrev = !!prevCi && qs.some(([k]) => show(prevCi[k]));
       const intake = c.freqIntake && Object.keys(c.freqIntake).length ? c.freqIntake : null, pci = usePrev ? prevCi : intake, hasP = !!pci && qs.some(([k]) => show(pci[k]));
@@ -2031,7 +2031,7 @@ act("trPoints", () => {
 act("fbSave", async (el) => {
   const L = LASTREC?.cid === CW.cid && LASTREC.week === el.dataset.w ? LASTREC : null;
   const fb = { week: el.dataset.w, videoUrl: $("#fbV").value.trim(), chapters: parseChapters($("#fbCh")?.value || ""), ...(L?.cues?.length && $("#fbV").value.trim() ? { cues: L.cues } : {}), points: $("#fbP").value.split("\n").map((x) => x.trim()).filter(Boolean), text: $("#fbT").value.trim(), at: Date.now() };
-  // v1.90.1: publicar sin haber subido el video borraba la única copia (pasó con la retro de Cliente semana 2)
+  // v1.90.1: publicar sin haber subido el video borraba la única copia (pasó con una retro de la semana 2)
   if (L && !fb.videoUrl && !(await confirmBox("Ojo: grabaste un video pero todavía NO lo subes a Drive, así que tu cliente no lo vería. Toca Cancelar y usa \"Subir a mi Drive\" primero. ¿O publicar igual sin video? (la grabación queda guardada)", "Publicar sin video"))) return;
   await db.set(`clients/${CW.cid}/feedbacks/${fb.week}`, { ...fb, answered: true });
   resetAlerts();

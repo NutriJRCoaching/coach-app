@@ -213,7 +213,7 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
   const shift = () => {
     const pend = slots.filter((x) => !x.rest && x.status !== "hecho" && x.status !== "libre");
     if (!pend.some((x) => x.date < today)) return;
-    // El orden es un CICLO que sigue desde el último entreno hecho de la semana (Cliente: Posterior el sáb → Anterior el dom →
+    // El orden es un CICLO que sigue desde el último entreno hecho de la semana (ej. Posterior el sáb → Anterior el dom →
     // Fullbody el mié, aunque su semana parta el miércoles). Sin nada hecho, desde el inicio de la semana.
     const last = slots.filter((x) => x.status === "hecho" && x.session && !x.sos).sort((a, b) => (b.session.date || "").localeCompare(a.session.date || "") || (b.session.startedAt || 0) - (a.session.startedAt || 0))[0];
     const n = slots.length, base = last ? last.ord : -1, dist = (o) => (o - base + n) % n || n;
@@ -394,7 +394,7 @@ export function routineFor(r, weekKey, sessions) {
   const wk = changesWeek(r, sessions); if (!wk || wk <= weekKey) return r;
   let ex; try { ex = JSON.parse(ch.base); } catch (e) { return r; }
   // Lo fijo del ejercicio (unilateral) se toma siempre de la versión actual
-  // v1.111.4 (Joaquín: "le cambié el nombre al press de Cliente y en la vista cliente sigue el video anterior"): nombre, video,
+  // v1.111.4 (Joaquín: "le cambié el nombre al press de un cliente y en la vista cliente sigue el video anterior"): nombre, video,
   // tips, tempo, descanso y reemplazos son lo fijo del ejercicio → se ven al tiro; solo series/reps/RIR/kg esperan a la semana siguiente.
   const FIX = ["name", "libId", "video", "notes", "tempo", "rest", "alts"];
   ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); if (!cur) return o; const fx = {}; for (const k of FIX) if (cur[k] !== undefined) fx[k] = cur[k];
@@ -737,7 +737,7 @@ export const PLAN_Q = new Set(["adhPlan", "nutDificil", "nutFacil", "nutMejorar"
 export const CHECKIN_OLD = { entGeneral: "¿Cómo estuvieron los entrenamientos en general?", fuerza: "Fuerza y rendimiento", doms: "DOMS / dolor muscular post entrenamiento", articular: "¿Hubo dolor articular durante los entrenamientos?", enerSes: "Energía durante las sesiones", suenoVs: "Sueño comparado con la semana anterior", depos: "Deposiciones por día (promedio de la semana)", comDig: "Molestias o síntomas intestinales", cintura: "Circunferencia de cintura (cm)", momentoDificil: "¿Qué comida o momento del día te costó más?", todos: "¿Hiciste todos los entrenamientos?", progCarga: "¿Hubo progreso de carga/repeticiones?", progTec: "¿Hubo progreso de técnica?", comEnt: "Comentarios de entrenamiento", motivNut: "Motivación para tomar buenas decisiones alimentarias", contribuyen: "¿Las decisiones que tomaste contribuyen a tus objetivos?", comNut: "Comentarios de nutrición", comFreq: "Comentarios de consumo", comRec: "Comentarios de recuperación", dificil: "¿Algo que se te haya dificultado más?", mejorar: "¿Algo que desees mejorar para la semana que viene?", expResp: "Tiempo de respuesta", expServ: "Servicio en general" };
 
 
-// ---------- v1.75.0 (Joaquín): check-in de los clientes de SOLO NUTRICIÓN = su formulario de Google (el de Cliente),
+// ---------- v1.75.0 (Joaquín): check-in de los clientes de SOLO NUTRICIÓN = su formulario de Google,
 // con un bloque de "metas de la semana" que el coach edita por cliente y por semana (client.ciGoals = { S03: [meta…] }).
 // Meta: { id, q (pregunta), obj (objetivo que ve el cliente), type: "dias" (0–7) | "veces" (0–3 o más) | "num" | "texto" }.
 // Tipos nuevos de pregunta: { sc: n, lo, hi } escala 1..n con etiquetas en los extremos · { d8: 1 } días 0–7 · { urine: 1 } color de orina 1–8.
