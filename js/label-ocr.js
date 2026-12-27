@@ -2,10 +2,10 @@
 // Lector de texto gratuito que corre en el mismo celular (Tesseract.js, desde jsdelivr): la foto no se sube a ningún servidor.
 // La primera vez descarga el lector (~10 MB) y luego queda en el caché del navegador.
 // parseLabel() es puro (sin navegador) para poder probarlo aparte.
-// v1.123.0 (Joaquín: "le subí una foto súper clara y no la lee"): el lector partía la página en bloques y a veces se saltaba
-// la tabla entera (con bordes y líneas la confunde con un dibujo). Ahora: (1) la foto se pasa a blanco y negro con un umbral
-// LOCAL (aguanta sombras y luz dispareja), (2) se lee como un bloque de filas (PSM 6) y, si no salen los 4 datos, se prueba
-// otra forma de leer y la foto girada (tablas impresas de lado), (3) se juntan los intentos y se queda lo que más cuadra.
+// v1.126.0 (caja de bombones de Joaquín: 471 kcal leídas como 8): el texto corrido mezclaba filas y perdía comas y columnas. Ahora:
+//  (1) se busca dónde está la tabla en la foto completa, (2) se recorta de la foto ORIGINAL (más grande y nítida) y se lee de varias
+//  formas, usando la POSICIÓN de cada palabra para armar filas y columnas, (3) cada lectura "vota" por un número y se elige la
+//  combinación que cuadra: 100 g × porción ≈ por porción, y 4·CHO + 4·prot + 9·lípidos ≈ kcal. Lo que no se puede confirmar NO se llena.
 
 const TESS = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
 let loading = null;
@@ -19,12 +19,14 @@ function loadTesseract() {
 }
 
 // ---------- Preparar la foto (también se usa desde node para probar: makeCanvas(w, h))
-// Tamaño: el lado largo entre 1400 y 2200 px (achica las fotos enormes del celular y agranda las chicas).
-function drawScaled(img, makeCanvas, rot = 0) {
-  const W = img.width, H = img.height, s = Math.max(1400 / Math.max(W, H), Math.min(1, 2200 / Math.max(W, H)));
-  const w = Math.round(W * s), h = Math.round(H * s), side = rot % 180 !== 0;
-  const c = makeCanvas(side ? h : w, side ? w : h), x = c.getContext("2d");
-  x.save(); x.translate(c.width / 2, c.height / 2); x.rotate((rot * Math.PI) / 180); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
+// Tamaño de la foto completa: el lado largo entre 1400 y 2200 px (achica las fotos enormes del celular y agranda las chicas).
+const fitScale = (img) => { const m = Math.max(img.width, img.height); return Math.max(1400 / m, Math.min(1, 2200 / m)); };
+// Dibuja la foto girada `rot` grados. Con `box` (en px de la foto completa ya girada) dibuja solo ese recorte, `zoom` veces más grande.
+function drawPhoto(img, makeCanvas, rot = 0, box = null, zoom = 1) {
+  const s = fitScale(img), w = Math.round(img.width * s), h = Math.round(img.height * s), side = Math.abs(Math.round(rot / 90)) % 2 === 1;
+  const W = side ? h : w, H = side ? w : h, b = box || { x0: 0, y0: 0, x1: W, y1: H };
+  const c = makeCanvas(Math.max(1, Math.round((b.x1 - b.x0) * zoom)), Math.max(1, Math.round((b.y1 - b.y0) * zoom))), x = c.getContext("2d");
+  x.save(); x.scale(zoom, zoom); x.translate(W / 2 - b.x0, H / 2 - b.y0); x.rotate((rot * Math.PI) / 180); x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
   return c;
 }
 function grayOf(c) {
@@ -50,7 +52,16 @@ function binarize(c) {
   for (let p = 0, i = 0; p < out.length; p++, i += 4) { const v = inv ? 255 - out[p] : out[p]; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
   x.putImageData(im, 0, 0); return c;
 }
-// Gris con contraste estirado (lo que hacía antes, pero sin quemar las zonas claras/oscuras): segundo intento
+// Canal más oscuro de cada punto: letras de color (rojas, azules) sobre fondo claro, o blancas sobre un color, quedan con más contraste.
+// Si el fondo queda oscuro, se invierte (el lector prefiere letra oscura sobre claro).
+function darkest(c) {
+  const x = c.getContext("2d"), im = x.getImageData(0, 0, c.width, c.height), d = im.data, m = [];
+  for (let i = 0; i < d.length; i += 4) { const v = Math.min(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v; if (i % 116 === 0) m.push(v); }
+  m.sort((a, b) => a - b);
+  if ((m[m.length >> 1] || 255) < 90) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+  x.putImageData(im, 0, 0); return c;
+}
+// Gris con contraste estirado, sin quemar las zonas claras/oscuras
 function stretch(c) {
   const { x, im, g } = grayOf(c), d = im.data, s = Array.from(g.filter((_, i) => i % 7 === 0)).sort((a, b) => a - b);
   const lo = s[Math.floor(s.length * 0.02)] || 0, hi = s[Math.floor(s.length * 0.98)] || 255, k = 255 / Math.max(30, hi - lo);
@@ -70,48 +81,56 @@ function skewOf(c) {
     let m = 0; for (const b of bins) m += b; m /= bins.length; let v = 0; for (const b of bins) v += (b - m) ** 2; if (v > bv) { bv = v; best = a; } };
   for (let a = -12; a <= 12; a += 1) test(a);
   const a0 = best; for (let a = a0 - 0.9; a <= a0 + 0.9; a += 0.3) test(Math.round(a * 10) / 10);
-  return best;
+  return -best; // si las filas suben hacia la derecha, hay que girar en sentido horario (hasta v1.125 giraba al revés y la dejaba el doble de chueca)
 }
 
-// Puntaje de un intento: datos encontrados + que las calorías cuadren con los macros + palabras de la tabla reconocidas
-function score(r) {
-  const v = r.vals, all = ["kcal", "cho", "fat", "prot"].every((k) => v[k] != null);
-  let s = r.found * 10 + (r.kw || 0);
-  if (all) { const calc = 4 * v.cho + 4 * v.prot + 9 * v.fat; s += Math.abs(calc - v.kcal) <= Math.max(15, 0.2 * v.kcal) ? 25 : -5; }
-  return s;
+// Palabras con su posición (Tesseract entrega data.words)
+const wordsOf = (data) => (data.words || []).filter((w) => w.text?.trim() && w.bbox).map((w) => ({ t: w.text.trim(), c: Math.max(0.2, (w.confidence || 0) / 100), ...w.bbox }));
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] || 0; };
+const isKw = (w) => /[a-z]{4}/.test(fold(w.t)) && KW.test(fold(w.t));
+// Dónde está la tabla: el rectángulo de las palabras conocidas (energía, proteínas, grasas…) + espacio a la derecha para las columnas
+function tableBox(words, W, H) {
+  let k = words.filter(isKw); if (k.length < 3) return null;
+  const hh = median(k.map((w) => w.y1 - w.y0)), mx = median(k.map((w) => w.x0)), my = median(k.map((w) => w.y0));
+  k = k.filter((w) => Math.abs(w.x0 - mx) < hh * 22 && Math.abs(w.y0 - my) < hh * 22); if (k.length < 3) return null;
+  const x0 = Math.min(...k.map((w) => w.x0)), kx1 = Math.max(...k.map((w) => w.x1)), y0 = Math.min(...k.map((w) => w.y0)), y1 = Math.max(...k.map((w) => w.y1)), lw = kx1 - x0;
+  const right = Math.max(kx1 + lw * 0.6, ...words.filter((w) => /\d/.test(w.t) && w.y0 > y0 - hh && w.y1 < y1 + hh && w.x0 > x0 && w.x0 < kx1 + lw * 1.5).map((w) => w.x1 + lw * 0.15));
+  return { h: hh, x0: Math.max(0, x0 - hh * 2), y0: Math.max(0, y0 - hh * 3), x1: Math.min(W, right), y1: Math.min(H, y1 + hh * 3) };
 }
 // Lee la foto con un "worker" de Tesseract ya creado. Exportada para probarla en node (toInput: canvas → lo que acepta recognize).
-// Cada intento se salta filas distintas, así que se interpretan TODOS los textos juntos (para cada dato vale la primera fila que
-// lo trae, en el orden de los intentos).
 export async function readWith(worker, img, makeCanvas, toInput = (c) => c, onProgress = () => {}) {
-  const up = [
-    { rot: 0, prep: binarize, psm: "6", t: "Leyendo la etiqueta…" },
-    { rot: 0, prep: stretch, psm: "6", t: "Leyendo otra vez para confirmar…" },
-    { rot: 0, prep: binarize, psm: "4", t: "Leyendo de otra forma…" },
-    { rot: 0, prep: stretch, psm: "11", t: "Último intento…" },
-  ];
-  const side = [90, 270].map((rot) => ({ rot, prep: binarize, psm: "6", t: "Probando con la foto girada…" }));
-  const read = async (T) => {
-    onProgress(T.t);
-    await worker.setParameters({ tessedit_pageseg_mode: T.psm, preserve_interword_spaces: "1" });
-    const { data } = await worker.recognize(toInput(T.prep(drawScaled(img, makeCanvas, T.rot))));
-    return data.text || "";
+  const sets = [], texts = [];
+  const read = async (canvas, psm) => {
+    await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
+    const { data } = await worker.recognize(toInput(canvas));
+    texts.push(data.text || ""); return { words: wordsOf(data), text: data.text || "" };
   };
-  onProgress("Enderezando la foto…");
-  const sk = skewOf(drawScaled(img, makeCanvas, 0));
-  if (Math.abs(sk) >= 0.6) for (const T of up) T.rot = sk;
-  const done = (r) => r.found === 4 && score(r) >= 60; // los 4 datos y las calorías cuadran con los macros
-  let texts = [], r = null;
-  for (const T of up) { texts.push(await read(T)); r = parseLabel(texts.join("\n")); if (done(r) && texts.length >= 2) break; }
-  if (!done(r)) { // no salieron los 4 datos: puede que la tabla esté impresa de lado
-    for (const T of side) {
-      const t = await read(T); let q = parseLabel(t);
-      if (q.kw >= 3 && !done(q)) { const t2 = await read({ ...T, prep: stretch, t: "Leyendo otra vez la foto girada…" }); q = parseLabel(t + "\n" + t2); if (score(q) > score(r)) { texts = [t, t2]; r = q; } }
-      else if (score(q) > score(r)) { texts = [t]; r = q; }
-      if (done(r) || q.kw >= 3) break;
-    }
+  onProgress("Buscando la tabla…");
+  const sk = skewOf(drawPhoto(img, makeCanvas)), rot0 = Math.abs(sk) >= 0.6 ? sk : 0;
+  let rot = rot0, box = null, first = null;
+  for (const [r, prep, psm] of [[rot0, binarize, "6"], [rot0, stretch, "11"], [90, binarize, "6"], [270, binarize, "6"]]) {
+    const c = drawPhoto(img, makeCanvas, r), W = c.width, H = c.height, q = await read(prep(c), psm);
+    first ||= q; box = tableBox(q.words, W, H);
+    if (box) { rot = r; first = q; break; }
   }
-  if (r.found === 4) r.warn = r.warn.filter((w) => !/todos los datos/.test(w));
+  if (!box) return { ...solve([rowsOfText(first.text)]), text: texts.join("\n-----\n") };
+  sets.push(rowsOfWords(first.words));
+  // Recorte de la tabla, con letras de ~`px` de alto; se vuelve a enderezar porque la tabla puede ir más chueca que el resto de la foto
+  const zoomFor = (px) => Math.min(px / box.h, 2400 / Math.max(box.x1 - box.x0, box.y1 - box.y0), 3 / fitScale(img));
+  const extra = skewOf(drawPhoto(img, makeCanvas, rot, box, Math.min(1, zoomFor(30))));
+  const crop = (px) => { // gira el recorte alrededor de su centro
+    const z = zoomFor(px), c0 = drawPhoto(img, makeCanvas, rot, box, z); if (Math.abs(extra) < 0.4) return c0;
+    const c = makeCanvas(c0.width, c0.height), x = c.getContext("2d");
+    x.fillStyle = "#888"; x.fillRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2); x.rotate((extra * Math.PI) / 180); x.drawImage(c0, -c0.width / 2, -c0.height / 2); return c;
+  };
+  // PSM 11 (texto suelto) lee cada número por separado y es el que menos se equivoca en las columnas; los otros confirman
+  const tries = [[60, darkest, "11"], [42, darkest, "11"], [50, stretch, "11"], [60, darkest, "4"], [42, binarize, "6"], [75, stretch, "6"]];
+  let r = null;
+  for (let i = 0; i < tries.length; i++) {
+    const [px, prep, psm] = tries[i]; onProgress(`Leyendo la tabla… (${i + 1})`);
+    sets.push(rowsOfWords((await read(prep(crop(px)), psm)).words));
+    r = solve(sets); if (i >= 1 && r.sure) break;
+  }
   return { ...r, text: texts.join("\n-----\n") };
 }
 
@@ -125,92 +144,150 @@ export async function readLabel(file, onProgress = () => {}) {
   finally { w.terminate(); }
 }
 
-// ---------- Interpretar el texto ----------
-const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-// Errores típicos del lector dentro de números: O→0, l/I→1, coma decimal
-function nums(s) {
-  const t = s.replace(/(?<=\d)[oO]|[oO](?=[.,]?\d)/g, "0").replace(/(?<=\d)[lI|]|[lI|](?=\d)/g, "1");
-  return [...t.matchAll(/<?\s*(\d{1,4}(?:[.,]\d{1,2})?)(?![\d/])/g)].map((m) => +m[1].replace(",", "."));
-}
-// Palabras de cada fila. El lector a veces se come el comienzo ("ere total (9)" = Grasa total, "FW de C. disp." = H. de C. disp.)
-const ROWS = {
-  kcal: (l) => /energ|calor|kcal|\bener/.test(l),
-  prot: (l) => /prote|teina/.test(l),
-  fat: (l) => ((/(grasa|grasas|lipido)/.test(l) || /\btotal\b/.test(l)) && !/satur|trans|mono|poli|colest|azuc/.test(l)),
-  cho: (l) => /(h\.?\s*(de)?\s*c\b|\bde\s*c\b|hidrat|carbohid|h\.\s*c\.|\bdisp)/.test(l) && !/azuc/.test(l),
-};
+// ---------- Interpretar lo leído (puro, sin navegador) ----------
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const KW = /nutricional|porci|energ|prote|grasa|lipid|hidrat|carbohid|azuc|sodio|disp|satur/;
-
-export function parseLabel(text) {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const out = { per100: {}, perPor: {}, portion: null, warn: [] };
-  const kw = lines.filter((l) => KW.test(fold(l))).length;
-  // Porción: "Porción: 30 g (1 taza)" / "Porcion 1 unidad (45 g)"
-  for (const l of lines) {
-    const f = fold(l);
-    // la línea de la porción (no la del encabezado "100 g | 1 porción"); el lector a veces lee la "g" como "y", "q" o "9"
-    if (/porci[o0]n/.test(f) && !/porciones/.test(f) && !/100\s*(g|ml|9)\b.*porci|porci.*100\s*(g|ml|9)\b/.test(f)) {
-      const g = f.match(/(\d+(?:[.,]\d+)?)\s*(g|gr|grs|ml|cc|y|q)\b/) || f.match(/(\d+(?:[.,]\d+)?)\s+9\b/);
-      if (g && !out.portion && +g[1].replace(",", ".") > 0) out.portion = +g[1].replace(",", ".");
-    }
+const KEYS = ["kcal", "cho", "fat", "prot"];
+// Qué dato trae cada fila (0 = ninguno). El lector a veces se come el comienzo ("FW de C. disp." = H. de C. disp.)
+const ROWS = {
+  kcal: (l) => (/energ|calor|kcal|\bener/.test(l) && !/grasa/.test(l) ? 1 : 0),
+  prot: (l) => (/prote|teina/.test(l) ? 1 : 0),
+  fat: (l) => (/satu|trans|mono|poli|insat|colest|azuc|carb|hidra|disp/.test(l) ? 0 : /grasa|lipid/.test(l) ? (/tot/.test(l) ? 1 : 0.6) : /\btotal\b/.test(l) ? 0.3 : 0),
+  cho: (l) => (/azuc|fibra/.test(l) ? 0 : /disp/.test(l) ? 1 : /h\.?\s*(de)?\s*c\b|\bde\s*c\b|hidrat|carbohid/.test(l) ? 0.8 : 0),
+};
+// Número de una casilla → lecturas posibles [{v, w}]. w < 1 = hubo que suponer algo (coma perdida, la "g" leída como 9)
+function numOpts(t) {
+  const s = t.replace(/(?<=[\d.,])[oO]|^[oO](?=[.,]?\d)/g, "0").replace(/(?<=[\d.,])[lI|]|^[lI|](?=[.,]?\d)/g, "1").replace(/^[<~"'“”*.,:;—-]+|(?<=\d)(g|gr|grs|mg|ml|kcal|kj)?[*.,:;"'“”—-]*$/gi, "");
+  const m = s.match(/^(\d{1,4})(?:[.,](\d{1,2}))?$/); if (!m) return [];
+  const [, a, d] = m;
+  if (d == null && /^0\d/.test(a)) return [{ v: +("0." + a.slice(1)), w: 0.8, rep: true }]; // "075" = 0,75
+  const cut = /\d[.,]$/.test(t), o = [{ v: +(a + (d ? "." + d : "")), w: cut ? 0.4 : 1 }]; // "4," = se cortó el decimal
+  if (d == null && a.length >= 2 && !cut) o.push({ v: +a / 10, w: 0.7, rep: true });
+  if (d == null && a.length >= 3 && a.endsWith("9")) o.push({ v: +a.slice(0, -1), w: 0.3, rep: true });
+  if (d?.length === 2 && d[1] === "9") { // "5,79" casi siempre es "5,7 g"; bajo 1 sí hay etiquetas con 2 decimales (0,19)
+    if (+a >= 1) { o[0].w = 0.4; o.push({ v: +`${a}.${d[0]}`, w: 0.9 }); } else o.push({ v: +`${a}.${d[0]}`, w: 0.5, rep: true });
   }
-  // Orden de columnas: en Chile casi siempre "100 g" y después "1 porción"
-  let first100 = true, only = null;
-  const head = lines.map(fold).find((f) => /100\s*(g|ml|9)/.test(f) && /porci/.test(f) && !/porciones/.test(f));
-  if (head) first100 = head.search(/100\s*(g|ml|9)/) < head.search(/porci/);
-  else if (lines.some((l) => /100\s*(g|ml)/.test(fold(l)))) only = "100"; else only = "por";
-
-  const got = {};
-  for (const l of lines) {
-    const f = fold(l);
-    for (const [k, test] of Object.entries(ROWS)) {
-      if (got[k] || !test(f)) continue;
-      if (k === "fat" && ROWS.cho(f)) continue; // "H. de C. disp. totales" no es grasa
-      // números después de la palabra clave, sin el "(g)" ni el "100" de un encabezado
-      // (el lector a veces lee "(g)" como "(9)": se quitan todos los paréntesis cortos)
-      let n = nums(l.replace(/\([^)]{0,9}\)/g, " "));
-      if (k === "kcal") {
-        // "Energía (kJ/kcal) 1590/380": quita los valores en kJ (≈ 4,18 × kcal)
-        n = [...l.replace(/\([^)]{0,9}\)/g, " ").matchAll(/(\d{1,4}(?:[.,]\d{1,2})?)/g)].map((m) => +m[1].replace(",", "."));
-        n = n.filter((v) => !n.some((u) => u > 0 && Math.abs(v / u - 4.184) < 0.12));
-        const kj = /kj/.test(f) && !/kcal/.test(f); if (kj) n = n.map((v) => Math.round(v / 4.184));
-      }
-      if (!n.length) continue;
-      got[k] = true;
-      if (n.length >= 2) {
-        // Con más de 2 números (basura del lector al lado), se elige el par seguido que cuadre con la porción; si no, los 2 primeros
-        let i0 = 0;
-        if (n.length > 2 && out.portion) for (let i = 0; i < n.length - 1; i++) { const a = first100 ? n[i] : n[i + 1], b = first100 ? n[i + 1] : n[i]; if (a && Math.abs((a * out.portion) / 100 - b) <= Math.max(0.6, 0.12 * b)) { i0 = i; break; } }
-        const a = n[i0], b = n[i0 + 1]; out.per100[k] = first100 ? a : b; out.perPor[k] = first100 ? b : a;
-      } else if (only === "por") out.perPor[k] = n[0]; else out.per100[k] = n[0];
-    }
-  }
-  // Con la porción, las dos columnas tienen que cuadrar (por porción ≈ 100 g × porción / 100). Si una quedó ×10 (el lector se
-  // comió la coma: "1,5" → "15"), se corrige.
-  if (out.portion) for (const k of ["kcal", "cho", "fat", "prot"]) {
-    const a = out.per100[k], b = out.perPor[k]; if (a == null || b == null || !a) continue;
-    const e = (a * out.portion) / 100, ok = (x, y) => Math.abs(x - y) <= Math.max(0.6, 0.12 * y);
-    if (ok(b, e)) continue;
-    if (ok(b / 10, e)) out.perPor[k] = b / 10; else if (ok((a / 10) * out.portion / 100, b)) out.per100[k] = a / 10;
-  }
-  // Si hay porción y ambas columnas, revisa que cuadren entre sí (100 g × porción / 100 ≈ por porción)
-  const pick = (o) => ["kcal", "cho", "fat", "prot"].every((k) => o[k] != null);
-  let best = null, por = null;
-  // Con las dos columnas y la porción: usa la columna "por porción" tal cual (es lo que el cliente ve en el envase) si cuadra con la de 100 g
-  const agree = pick(out.per100) && pick(out.perPor) && out.portion && Math.abs((out.per100.kcal * out.portion) / 100 - out.perPor.kcal) <= Math.max(3, 0.1 * out.perPor.kcal);
-  if (agree) { best = out.perPor; por = out.portion; }
-  else if (pick(out.per100)) best = out.per100;
-  else if (pick(out.perPor) && out.portion) { best = out.perPor; por = out.portion; }
-  else if (pick(out.perPor)) { best = out.perPor; out.warn.push("No encontré el tamaño de la porción: revísalo."); }
-  else {
-    const any = Object.keys(out.per100).length >= Object.keys(out.perPor).length ? out.per100 : out.perPor;
-    best = any; if (any === out.perPor && out.portion) por = out.portion; out.warn.push("No pude leer todos los datos: completa los que falten.");
-  }
-  const vals = { kcal: best.kcal ?? null, cho: best.cho ?? null, fat: best.fat ?? null, prot: best.prot ?? null };
-  // Calorías que no cuadran: si los 3 macros están, una kcal ×10 o ÷10 (coma perdida) se corrige con la cuenta
-  if (vals.kcal != null && vals.cho != null && vals.fat != null && vals.prot != null) {
-    const calc = 4 * vals.cho + 4 * vals.prot + 9 * vals.fat, near = (x) => Math.abs(calc - x) <= Math.max(15, 0.2 * x);
-    if (!near(vals.kcal)) out.warn.push("Las calorías no cuadran con los macros: revisa los números con la etiqueta.");
-  }
-  return { vals, base: por ? "porcion" : "100", portion: out.portion, warn: out.warn, kw, found: Object.values(vals).filter((v) => v != null).length };
+  return o;
 }
+// Junta las palabras en filas siguiendo la línea de texto (aguanta que la tabla suba o baje un poco hacia la derecha)
+function rowsOfWords(words) {
+  const ws = words.filter((w) => /[a-z0-9]/i.test(w.t)), H = median(ws.filter(isKw).map((w) => w.y1 - w.y0)) || median(ws.map((w) => w.y1 - w.y0)) || 1, rows = [];
+  const mid = (w) => (w.y0 + w.y1) / 2;
+  for (const w of ws.filter((w) => w.y1 - w.y0 > H * 0.35 && w.y1 - w.y0 < H * 2.2).sort((a, b) => a.x0 - b.x0)) {
+    let best = null, bd = H * 0.55;
+    for (const r of rows) { const l = r[r.length - 1]; if (w.x0 < l.x1 - H * 0.4) continue; const d = Math.abs(mid(w) - mid(l)); if (d < bd) { bd = d; best = r; } }
+    if (best) best.push(w); else rows.push([w]);
+  }
+  return rows.sort((a, b) => mid(a[0]) - mid(b[0]));
+}
+const rowsOfText = (text) => text.split(/\r?\n/).filter((l) => l.trim()).map((l) => [...l.matchAll(/\S+/g)].map((m) => ({ t: m[0], c: 0.8, x0: m.index, x1: m.index + m[0].length })));
+
+// Una lectura → tamaño de porción, orden de las columnas y números de cada fila
+function readRows(rows) {
+  const out = { portions: [], order: null, any100: false, cells: [], kw: 0 };
+  for (const r of rows) {
+    const line = r.map((w) => w.t).join(" "), f = fold(line);
+    if (KW.test(f)) out.kw++;
+    const h100 = r.find((w) => /^100(g|ml|9|0|q)?$/i.test(w.t)), hPor = r.find((w) => /^\(?porci/.test(fold(w.t)));
+    if (h100) out.any100 = true;
+    if (h100 && hPor && !/porciones/.test(f)) { out.order = h100.x0 < hPor.x0 ? "100" : "por"; continue; }
+    if (hPor && !/porciones/.test(f)) { // "Porción: 30 g (1 taza)", "Porción: 1 bombón (17,9g)"; la "g" a veces sale como 9, q, y o 0
+      for (const m of f.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:g|gr|grs|ml|cc|y|q)\b/g)) out.portions.push([+m[1].replace(",", "."), 1]);
+      const p = f.match(/\((\d+(?:[.,]\d+)?)\s*[90]\)/); // "(17,99)" = (17,9g); "(1790)" = (17,9g) sin la coma
+      if (p) { const v = p[1].replace(/[.,]$/, "").replace(",", "."); out.portions.push([+v, 0.8]); if (!/[.,]/.test(v) && v.length > 2) out.portions.push([+v / 10, 0.5]); }
+      const q = f.match(/(\d+(?:[.,]\d+)?)\s+9\b/); if (q) out.portions.push([+q[1].replace(",", "."), 0.7]);
+      continue;
+    }
+    // números a la derecha del nombre, sin lo que va entre paréntesis "(g)" (a veces leído "(9)", "lo)", "(9") ni los %
+    let open = 0; const n = [];
+    for (const w of r) {
+      const t = w.t; if (/[([]/.test(t) && !/[)\]]/.test(t)) { open = /^[([]\w{1,2}$/.test(t) ? 0 : 2; continue; }
+      if (/[)\]]/.test(t)) { open = 0; continue; } if (/%/.test(t)) continue;
+      const sub = /^\d+([.,]\d+)?\/\d+/.test(t) ? t.split("/") : [t]; if (open && sub.length < 2) { open--; continue; }
+      for (const s of sub) { const o = numOpts(s); if (o.length) n.push({ o, c: w.c, x: (w.x0 + w.x1) / 2 }); }
+    }
+    for (const k of KEYS) {
+      const wt = ROWS[k](f); if (!wt || !n.length || (k !== "kcal" && ROWS.kcal(f) && /energ|kcal/.test(f))) continue;
+      let m = n;
+      if (k === "kcal") { // "1590/380" (kJ/kcal): fuera los kJ (≈ 4,18 × kcal); si la fila es solo de kJ, se pasa a kcal
+        m = n.filter((a) => !n.some((b) => b !== a && b.o[0].v > 0 && Math.abs(a.o[0].v / b.o[0].v - 4.184) < 0.12));
+        if (/kj/.test(f) && !/kcal/.test(f)) m = m.map((a) => ({ ...a, o: [{ v: Math.round(a.o[0].v / 4.184), w: 0.8 }] }));
+      }
+      out.cells.push({ k, wt, n: m });
+    }
+  }
+  // Columnas: con las filas que traen 2 números se sabe dónde va cada una, y así se ubica el número de una fila incompleta
+  const two = out.cells.filter((c) => c.n.length >= 2), xa = median(two.map((c) => c.n[0].x)), xb = median(two.map((c) => c.n[1].x));
+  for (const c of out.cells) {
+    if (!two.length) c.cols = [c.n, []];
+    else if (c.n.length === 1) c.cols = Math.abs(c.n[0].x - xa) <= Math.abs(c.n[0].x - xb) ? [c.n, []] : [[], c.n];
+    else { const lim = (xa + xb) / 2, far = xb + (xb - xa) * 0.6; c.cols = [c.n.filter((v) => v.x < lim), c.n.filter((v) => v.x >= lim && v.x < far)]; if (!c.cols[0].length && !c.cols[1].length) c.cols = [[c.n[0]], [c.n[1]]]; }
+  }
+  out.twoCols = two.length > 0;
+  return out;
+}
+
+// Junta todas las lecturas y elige los números que cuadran entre sí
+function solve(sets) {
+  const R = sets.map(readRows), kw = Math.max(0, ...R.map((r) => r.kw)), twoCols = R.some((r) => r.twoCols);
+  const add = (M, v, w, rep) => { const e = M.get(v) || { v, w: 0, rep: true }; e.w += w; if (!rep) e.rep = false; M.set(v, e); };
+  const col = Object.fromEntries(KEYS.map((k) => [k, [new Map(), new Map()]])), pm = new Map();
+  for (const r of R) {
+    for (const [v, w] of r.portions) if (v > 0 && v <= 1000) add(pm, v, w);
+    for (const c of r.cells) c.cols.forEach((L, i) => L.forEach((n) => n.o.forEach((o) => { if (c.k === "kcal" ? o.v <= 950 : o.v <= 100) add(col[c.k][i], o.v, o.w * n.c * c.wt, o.rep); })));
+  }
+  const top = (M, n) => [...M.values()].sort((a, b) => b.w - a.w).slice(0, n);
+  const ports = [...top(pm, 4), null], ord = R.reduce((a, r) => a + (r.order === "100" ? 1 : r.order === "por" ? -1 : 0), 0);
+  const any100 = R.some((r) => r.any100 || r.order);
+  // Qué es la primera columna: lo que dice el encabezado; sin encabezado se prueban las dos (en Chile casi siempre 100 g primero)
+  const orders = !twoCols ? [any100 ? 0 : 1] : ord > 0 ? [0] : ord < 0 ? [1] : [0, 1];
+  // ¿100 g × porción / 100 = por porción? Se tolera solo el redondeo de la etiqueta
+  const dec = (v) => (Number.isInteger(v) ? 0.5 : Number.isInteger(Math.round(v * 1000) / 100) ? 0.05 : 0.005);
+  const agree = (a, b, p) => Math.abs((a * p) / 100 - b) <= dec(b) * 1.3 + (dec(a) * p) / 100 + 0.015 * b;
+  let best = null; const all = [];
+  for (const p of ports) for (const o of orders) {
+    const L = KEYS.map((k) => {
+      const A = [...top(col[k][o], 7), null], B = twoCols || o ? [...top(col[k][1 - o], 7), null] : [null], P = [];
+      for (const a of A) for (const b of B) {
+        if (!a && !b) continue; const ok = !!(a && b && p && (a.v || b.v || a.v === b.v) && agree(a.v, b.v, p.v));
+        if (a && b && p && !ok) continue; // las dos columnas se contradicen: una está mal leída
+        P.push({ a, b, ok, rep: !!((a?.rep ?? true) && (b?.rep ?? true)), s: Math.min(3, a?.w || 0) + Math.min(3, b?.w || 0) + (ok ? 2 : 0), v: a ? a.v : p ? (b.v / p.v) * 100 : b.v });
+      }
+      return P.sort((x, y) => y.s - x.s).slice(0, 9);
+    });
+    const base = (p ? Math.min(2, p.w) : 0) + (o === 0 ? 0.5 : 0);
+    const go = (i, sel, s) => {
+      if (i < 4) { for (const c of L[i]) go(i + 1, [...sel, c], s + c.s); if (!L[i].length) go(i + 1, [...sel, null], s); return; }
+      let err = null;
+      if (sel.every(Boolean)) {
+        const [k, c, f, pr] = sel.map((x) => x.v), calc = 4 * c + 9 * f + 4 * pr, mix = !p && sel.some((x) => !x.a) && sel.some((x) => x.a);
+        err = mix || c + f + pr > 105 && sel.every((x) => x.a) ? 9 : Math.abs(calc - k) / Math.max(k, 60);
+        s += err <= 0.03 ? 5 : err <= 0.08 ? 4 : err <= 0.2 ? 2 : -4;
+      }
+      const T = { sel, s, err, p, o }; all.push(T); if (!best || s > best.s) best = T;
+    };
+    go(0, [], base);
+  }
+  const none = { vals: { kcal: null, cho: null, fat: null, prot: null }, base: "100", portion: null, warn: [], kw, found: 0, sure: false };
+  if (!best) return none;
+  const { sel, err, p } = best, rep = sel.some((x) => x?.rep && !x.ok), oks = sel.filter((x) => x?.ok).length;
+  const kcalOk = err != null && err <= (rep ? 0.08 : 0.2), full = kcalOk || oks === 4;
+  const portion = p ? p.v : null, warn = [], NAME = { kcal: "calorías", cho: "CHO", fat: "lípidos", prot: "proteína" };
+  // Sin las 4 confirmadas se dejan solo los datos en que las dos columnas cuadran, se leyeron con su coma (mejor vacío que malo)
+  // y cada número salió igual en más de una lectura
+  const firm = (x) => x.ok && !x.a.rep && !x.b.rep && x.a.w >= 1.2 && x.b.w >= 1.2 && Math.abs((x.a.v * p.v) / 100 - x.b.v) <= Math.max(0.06, 0.06 * x.b.v);
+  const use = sel.map((x) => (x && (full || firm(x)) ? x : null));
+  const got = use.filter(Boolean).length;
+  if (!got) return { ...none, portion };
+  // Otro número casi igual de probable para el mismo dato, que también cuadra: se avisa cuál mirar
+  const doubt = full ? KEYS.filter((k, i) => !sel[i].ok && all.some((T) => T !== best && T.sel[i] && T.sel[i].v !== sel[i].v && T.err != null && T.err <= 0.2 && T.s >= best.s - 1.2)) : [];
+  if (doubt.length) warn.push(`Mira bien ${doubt.map((k) => NAME[k]).join(" y ")}: en la foto no se distingue del todo.`);
+  if (got < 4) warn.push(`No pude leer con seguridad: ${KEYS.filter((_, i) => !use[i]).map((k) => NAME[k]).join(", ")}. Cópialo a mano.`);
+  else if (!kcalOk) warn.push("Las calorías no cuadran con los macros (pasa con fibra, polialcoholes o alcohol): revisa los números con la etiqueta.");
+  const allPor = p && use.every((x) => !x || x.b), only = !p && use.every((x) => !x || !x.a);
+  if (only) warn.push("No encontré el tamaño de la porción: revísalo.");
+  const vals = Object.fromEntries(KEYS.map((k, i) => { const x = use[i]; return [k, !x ? null : allPor || only ? x.b.v : Math.round(x.v * 100) / 100]; }));
+  return { vals, base: allPor ? "porcion" : "100", portion, warn, kw, found: got, sure: full && err != null && err <= 0.08 && !doubt.length && (oks >= 3 || (!twoCols && !rep)) };
+}
+// Texto corrido → datos (sin posiciones)
+export const parseLabel = (text) => solve([rowsOfText(text)]);

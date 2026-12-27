@@ -913,11 +913,12 @@ act("lblRead", async (el) => {
   try {
     const { readLabel } = await import("./label-ocr.js");
     const r = await readLabel(file, (t) => say(esc(t)));
-    if (!r.found) return say(`<span class="warn">No pude leer la tabla. Prueba con más luz, la foto derecha y solo la tabla en el cuadro, o cópiala a mano.</span>`);
+    for (const e of $$("#nK, #nC, #nF, #nP, #nPor")) if (e.classList.contains("filled")) { e.value = ""; e.classList.remove("filled"); } // lo que copió una foto anterior
+    if (!r.found) return say(`<span class="warn">No pude leer la tabla con seguridad, así que no copié nada. Prueba con más luz y solo la tabla en el cuadro, o cópiala a mano.</span>`);
     const v = r.vals, por = r.portion, toPor = r.base === "100" && por; // si trae porción, se llena "por porción" para que quede guardada
-    const k = toPor ? por / 100 : 1, put = (id, x) => { const e = $("#" + id); if (e && x != null) { e.value = String(Math.round(x * k * 10) / 10).replace(".", ","); e.classList.add("filled"); } };
+    const k = toPor ? por / 100 : 1, put = (id, x) => { const e = $("#" + id); if (e && x != null) { e.value = String(Math.round(x * k * 100) / 100).replace(".", ","); e.classList.add("filled"); } };
     put("nK", v.kcal); put("nC", v.cho); put("nF", v.fat); put("nP", v.prot);
-    const pe = $("#nPor"); if (pe) pe.value = (toPor || r.base === "porcion") && por ? String(por).replace(".", ",") : "";
+    const pe = $("#nPor"); if (pe) { const on = (toPor || r.base === "porcion") && por; pe.value = on ? String(por).replace(".", ",") : ""; pe.classList.toggle("filled", !!on); }
     say(`✓ Copiado ${toPor || r.base === "porcion" ? `por porción de ${esc(String(por))} g` : "por 100 g"}. <b>Revisa que los números calcen con la etiqueta</b> antes de crear.${r.warn.length ? `<br><span class="warn">${r.warn.map(esc).join("<br>")}</span>` : ""}`);
   } catch (e) { say(`<span class="warn">${esc(e.message || "No se pudo leer la foto")}. Cópiala a mano.</span>`); }
 });
