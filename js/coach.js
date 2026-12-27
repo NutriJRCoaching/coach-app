@@ -114,6 +114,41 @@ act("pendHidden", (el) => {
   sheet("Pendientes descartados", H.length ? `<p class="muted small">No se muestran en Hoy, en la campana ni en la ficha. Si el pendiente cambia (ej. otra semana), vuelve a salir solo.</p>${H.map((a) => `<div class="row between pdhid"><span class="badge ${a.c === "i" ? "" : a.c}">${esc(a.t)}</span><button class="btn tiny" data-a="pendBack" data-cid="${cid}" data-t="${esc(a.t)}">Restaurar</button></div>`).join("")}` : `<p class="muted center">No hay pendientes descartados.</p>`);
 });
 
+// v1.125.0 (Joaquín: "agregar pendientes de un cliente directo en Clientes, sin meterme a sus datos"): botón ＋ en cada fila.
+// Usa la misma lista de siempre (client.todo, "!" = urgente). La hoja queda abierta para anotar varios seguidos.
+const todoTxt = (t) => String(t).replace(/^!\s*/, "").trim();
+let TODOQ = Promise.resolve(); // los cambios van en fila: dos toques rápidos no se pisan
+const editTodo = (cid, fn) => (TODOQ = TODOQ.catch(() => {}).then(async () => {
+  const c = await getClient(cid), data = fn(c.todo || [], c.dismissed || []);
+  await db.set("clients/" + cid, data);
+  const cl = S.coachAlerts?.clients?.find((x) => x.id === cid); if (cl) Object.assign(cl, data);
+  const L = document.querySelector(`#tdL[data-cid="${cid}"]`); if (L) L.innerHTML = todoRows(cid, { ...c, ...data });
+  resetAlerts(cid); refresh();
+}));
+const todoRows = (cid, c) => {
+  const dis = new Set((c.dismissed || []).map((d) => d.t)), T = (c.todo || []).filter((t) => !dis.has(todoTxt(t)));
+  return T.length ? `<div class="shop-g mt">Anotados por ti</div>${T.map((t) => `<div class="tdrow"><span class="badge ${String(t).startsWith("!") ? "r" : "y"}">${esc(todoTxt(t))}</span><button class="btn tiny" data-a="todoDone" data-cid="${cid}" data-t="${esc(t)}">✓ Listo</button></div>`).join("")}` : `<p class="muted small center">Aún no le has anotado pendientes.</p>`;
+};
+act("todoOpen", async (el) => {
+  const cid = el.dataset.cid, c = await getClient(cid);
+  const b = sheet(`Pendientes de ${(c.name || "").split(" ")[0]}`, `<label>Nuevo pendiente<input id="tdT" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ej: Mandarle la lista de compras"></label>
+  <label class="ck"><input type="checkbox" id="tdU"> Es urgente (en rojo)</label>
+  <button class="btn primary big" id="tdAdd" data-a="todoAdd" data-cid="${cid}">Agregar</button><div id="tdL" data-cid="${cid}">${todoRows(cid, c)}</div>`);
+  const i = b.querySelector("#tdT"); i.focus(); i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); b.querySelector("#tdAdd").click(); } };
+});
+act("todoAdd", async (el) => {
+  const i = $("#tdT"), u = $("#tdU"), raw = i.value.trim(), t = todoTxt(raw), urg = u.checked || raw.startsWith("!"); if (!t) { i.focus(); return toast("Escribe el pendiente"); }
+  i.value = ""; u.checked = false; i.focus();
+  // si ya estaba (o lo habías descartado con ✕) se vuelve a mostrar, sin repetirse
+  try { await editTodo(el.dataset.cid, (T, D) => ({ todo: [...T.filter((x) => todoTxt(x) !== t), (urg ? "! " : "") + t], dismissed: D.filter((d) => d.t !== t) })); toast("Pendiente agregado ✓"); }
+  catch (e) { console.error(e); if (i.isConnected && !i.value) { i.value = t; u.checked = urg; } toast("No se pudo guardar: " + (e.message || e), 4000); }
+});
+act("todoDone", async (el) => {
+  const { cid, t } = el.dataset; el.disabled = true;
+  try { await editTodo(cid, (T) => ({ todo: T.filter((x) => x !== t) })); toast("Pendiente listo ✓"); }
+  catch (e) { console.error(e); el.disabled = false; toast("No se pudo guardar: " + (e.message || e), 4000); }
+});
+
 const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
 let CW = null; // semana que está viendo el coach
 let PF = null; // último cliente precargado
@@ -354,8 +389,8 @@ async function overview(clients, ALL) {
     <div class="c">${t ? num(`${t.done}/${t.due}`, `Hechos / los que le correspondían hasta hoy (de ${t.total} en la semana)`) : num("—")}</div>
     <div class="c">${act_ && c.service !== "entrenamiento" ? (foodDays.n ? num(`${foodDays.k}/${foodDays.n}`, "Días con comida registrada / días que van de su semana") : '<small class="muted">recién parte</small>') : num("—")}</div>
     <div class="c">${act_ ? (wDays.n ? num(`${wDays.k}/${wDays.n}`, "Días con peso / días que van de su semana") : '<small class="muted">recién parte</small>') : num("—")}</div>
-    <div class="rt ovstc">${estado(A, c.id)}</div></div>`; }).join("") || `<p class="muted">Aún no tienes clientes. Crea uno con “＋ Nuevo cliente” o usa “Importar clientes”.</p>`}</div>
-  <p class="muted small">Cifras de la semana de cada cliente hasta hoy. Estado = pendientes tuyos (rojo urgente, amarillo pendiente) y, aparte, lo que le toca al cliente (check-in sin enviar, pago vencido…); toca el estado para verlos y uno para ir directo a resolverlo.</p>
+    <div class="rt ovstc">${estado(A, c.id)}<button class="ovadd" data-a="todoOpen" data-cid="${c.id}" title="Agregar un pendiente" aria-label="Agregar un pendiente a ${esc(c.name)}">＋</button></div></div>`; }).join("") || `<p class="muted">Aún no tienes clientes. Crea uno con “＋ Nuevo cliente” o usa “Importar clientes”.</p>`}</div>
+  <p class="muted small">Cifras de la semana de cada cliente hasta hoy. Estado = pendientes tuyos (rojo urgente, amarillo pendiente) y, aparte, lo que le toca al cliente (check-in sin enviar, pago vencido…); toca el estado para verlos y uno para ir directo a resolverlo. Con ＋ le anotas un pendiente sin entrar a su ficha.</p>
   ${bizCard(clients.filter((c) => !c.example), rows)}
   ${oldVidsCard(rows)}`;
 }

@@ -1654,7 +1654,7 @@ tr.dayrow { scroll-margin-top: 90px; }
 .coach .side-ok summary { list-style: none; cursor: pointer; } .coach .side-ok summary::-webkit-details-marker { display: none; }
 .coach .side-okt { font-size: 12px; color: var(--muted); padding: 6px 12px 8px 22px; } .coach .side-okt:hover { color: var(--txt); }
 .coach .ovcard { padding: 14px 18px 4px; border-radius: 18px; }
-.coach .ovgrid { display: grid; grid-template-columns: 36px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px 70px 70px 70px 130px; gap: 12px; align-items: center; }
+.coach .ovgrid { display: grid; grid-template-columns: 36px minmax(0, 1.5fr) minmax(0, 1.2fr) 92px 70px 70px 70px 172px; gap: 12px; align-items: center; }
 .coach .ovth { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); padding-bottom: 8px; }
 .coach .ovgrid .c { text-align: center; } .coach .ovgrid .rt { text-align: right; justify-self: end; }
 .coach .ovrow { position: relative; padding: 11px 0; border-top: 1px solid var(--line); border-radius: 0; }
@@ -1837,3 +1837,11 @@ tr.dayrow { scroll-margin-top: 90px; }
 .wkn td:first-child { text-align: left; white-space: nowrap; }
 .wkn tr[data-a] { cursor: pointer; }
 .wkn .avgrow td, .wkn .goalrow td { border-top: 1px solid var(--line); background: var(--surf2); }
+
+/* v1.125.0 · Pendientes desde Clientes */
+.coach .ovstc { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.coach .ovadd { flex: none; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--surf2); color: var(--txt); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.coach .ovadd:hover { border-color: var(--acc); color: var(--acc); }
+.tdrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.tdrow .badge { white-space: normal; overflow-wrap: anywhere; text-align: left; text-transform: none; letter-spacing: 0; } .tdrow .btn { flex: none; }
+@media (max-width: 900px) { #tdL { padding-bottom: 64px; } } /* que la barra Deshacer no tape el último "Listo" */
