@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.131.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.132.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1501,6 +1501,9 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
+
+## v1.132.0 (28-dic) — Reemplazos como grupos de equivalentes
+- Joaco: al marcar reemplazos en un ejercicio, todos quedan como reemplazos entre sí (`subGroup` en coach.js). Marcar uno que ya tiene grupo junta los dos grupos; desmarcar lo saca del grupo. Se quitó la casilla "Marcar también al revés". Lo ya marcado se completó desde el panel.
 
 ## v1.131.0 (28-dic) — Nombres de Bíceps a Abdomen, biblioteca sin repetidos, femenino y videos pendientes
 Joaquín revisó los nombres de Bíceps en adelante (página "Ejercicios de clientes vs videos IMA"). Regla de nombres: descriptivos y completos; la pausa es un comentario en los tips, no parte del nombre; "Sentado/Parado" en masculino.

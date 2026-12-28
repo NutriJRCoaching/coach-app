@@ -2467,16 +2467,25 @@ act("libMissAdd", async () => {
 let LIBR = false;
 act("libSubs", async (el) => {
   const items = (await db.get("library/exercises"))?.items || [], e = items.find((x) => x.id === el.dataset.id); if (!e) return;
-  const same = items.filter((x) => x.id !== e.id && (x.group || "") === (e.group || "")).sort((a, b) => a.name.localeCompare(b.name, "es")), on = new Set(e.subs || []);
+  const same = items.filter((x) => x.id !== e.id && (x.group || "") === (e.group || "")).sort((a, b) => a.name.localeCompare(b.name, "es")), on = subGroup(items, e.id);
   sheet(`Reemplazos de ${e.name}`, `<p class="muted small">${e.group ? `Ejercicios de <b>${esc(e.group)}</b>.` : "Este ejercicio no tiene grupo muscular: asígnale uno para ver sus posibles reemplazos."} Marca los que tus clientes pueden usar si <b>${esc(e.name)}</b> está ocupado o no está disponible.</p>
-    <label class="chk"><input type="checkbox" id="subsBoth" checked> Marcar también al revés (si A reemplaza a B, B reemplaza a A)</label>
-    <div class="subsl mt">${same.map((x) => `<label class="chk subi"><input type="checkbox" ${on.has(x.id) ? "checked" : ""} data-a-change="libSubT" data-id="${e.id}" data-s="${x.id}"> ${esc(x.name || "(sin nombre)")}${(x.subs || []).includes(e.id) && !on.has(x.id) ? ' <small class="muted">· lo tiene a él como reemplazo</small>' : ""}</label>`).join("") || '<p class="muted small">No hay otros ejercicios en este grupo.</p>'}</div>
+    <p class="muted small">Funcionan como grupo: todos los marcados quedan como reemplazos entre sí. Si desmarcas uno, sale del grupo.</p>
+    <div class="subsl mt">${same.map((x) => `<label class="chk subi"><input type="checkbox" ${on.has(x.id) ? "checked" : ""} data-a-change="libSubT" data-id="${e.id}" data-s="${x.id}"> ${esc(x.name || "(sin nombre)")}</label>`).join("") || '<p class="muted small">No hay otros ejercicios en este grupo.</p>'}</div>
     <button class="btn primary block mt" data-a="closeSheet">Listo</button>`, { onClose: () => { if (LIBR) { LIBR = false; refresh(); } } });
 });
+// v1.132.0 (Joaquín): los reemplazos son grupos de equivalentes: cada ejercicio del grupo tiene a todos los demás.
+function subGroup(items, id) {
+  const G = new Set([id]);
+  for (let more = true; more; ) { more = false; for (const x of items) for (const s of x.subs || []) if (G.has(x.id) !== G.has(s) && items.some((y) => y.id === (G.has(s) ? x.id : s))) { G.add(x.id); G.add(s); more = true; } }
+  return G;
+}
 act("libSubT", async (el) => {
   const items = (await db.get("library/exercises"))?.items || [], a = items.find((x) => x.id === el.dataset.id), b = items.find((x) => x.id === el.dataset.s); if (!a || !b) return;
-  const set = (x, id, v) => { const S0 = new Set(x.subs || []); v ? S0.add(id) : S0.delete(id); x.subs = [...S0]; };
-  set(a, b.id, el.checked); if ($("#subsBoth")?.checked) set(b, a.id, el.checked);
+  const G = subGroup(items, a.id);
+  if (el.checked) for (const id of subGroup(items, b.id)) G.add(id); // si el otro ya tenía grupo, se juntan
+  else { G.delete(b.id); b.subs = []; }
+  for (const x of items) if (G.has(x.id)) x.subs = [...G].filter((id) => id !== x.id); else if (x.id !== b.id && x.subs?.includes(b.id) && !el.checked) x.subs = x.subs.filter((id) => id !== b.id);
+  document.querySelectorAll('.subsl input[data-a-change="libSubT"]').forEach((i) => (i.checked = G.has(i.dataset.s)));
   await libSave("exercises", items); LIBR = true; toast("Guardado");
 });
 // Renombrar en la biblioteca corrige el nombre en las rutinas de todos los clientes (por libId o por el nombre anterior)
