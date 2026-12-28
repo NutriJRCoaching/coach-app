@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.132.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.132.2**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1501,6 +1501,9 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
+
+## v1.132.2 (28-dic)
+- Criterio de Joaco: los abductores son Glúteos (se quitó el grupo Abductores); los aductores siguen como grupo aparte, con las planchas Copenhagen.
 
 ## v1.132.1 (28-dic)
 - Criterio de Joaco: los RDL (y "rumano") son Glúteos; los SLDL y piernas rígidas, Isquiotibiales (`GUESS` en data.js y biblioteca).
