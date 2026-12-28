@@ -1976,3 +1976,12 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .upbars { position: fixed; right: 14px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 400; display: flex; flex-direction: column; gap: 8px; width: min(320px, 80vw); pointer-events: none; }
 .upbar { background: #111; color: #fff; border: 1px solid #333; border-radius: 12px; padding: 8px 12px; } .upbar b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .upbar progress { width: 100%; height: 8px; accent-color: #ef4444; }
 .fbq label { display: block; margin-bottom: 8px; }
+
+/* v1.134: pesa / cama bajo cada día, y alimentos del plan que se anotan al tocarlos */
+.sd .dtag { display: flex; justify-content: center; min-height: 17px; } .sd .dtag svg { width: 16px; height: 16px; }
+.sd .dtag.gym, .client .sd .dtag.gym { color: #f4515a; } .sd .dtag.gym.sug { opacity: .55; } .sd .dtag.rest, .client .sd .dtag.rest { color: #60a5fa; }
+.sd.on .dtag.gym, .sd.on .dtag.rest, .client .sd.on .dtag { color: #fff; opacity: 1; }
+.client .pmeal .fi .swap { margin-right: 0; cursor: pointer; }
+.pmeal .fi .plog { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line); font-weight: 800; }
+.pmeal .fi.eaten .plog { background: var(--g); border-color: var(--g); color: #06240f; }
+.sw-row[data-a] { cursor: pointer; }

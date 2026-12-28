@@ -13,6 +13,7 @@ export const I = {
   scale: s('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a4 4 0 0 1 6 0l-3 3"/>'),
   steps: s('<path d="M8 3c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM16 9c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM6 16h4M14 22h4"/>'),
   drop: s('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
+  bed: s('<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>'),
   moon: s('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
   heart: s('<path d="M3 12h4l2-4 3 8 2-4h7"/>'),
   gut: s('<path d="M8 4c-3 0-4 3-2 5s6 1 7 4-2 6-5 6"/><path d="M16 4c2 0 3 2 2 4"/>'),

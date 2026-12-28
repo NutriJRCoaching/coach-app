@@ -298,23 +298,32 @@ export function stopRecording() {
 }
 
 // ---------- Google Drive (solo el coach): la app solo puede ver y tocar los archivos que ella misma sube (permiso drive.file)
-let tokenClient = null, token = null, tokenExp = 0;
+// v1.134: el permiso se recordaba solo mientras la página seguía abierta y al volver pedía otra vez la pantalla de permiso completa.
+// Ahora el pase de Google (dura 1 hora y solo sirve para archivos subidos por la app) queda guardado en este computador, y la cuenta
+// se recuerda para que la renovación vaya siempre a la misma sin preguntar.
+const DT = (() => { try { return JSON.parse(LS.get("driveTok") || "{}"); } catch { return {}; } })();
+let tokenClient = null, token = DT.token || null, tokenExp = DT.exp || 0;
+const forgetToken = () => { token = null; tokenExp = 0; try { localStorage.removeItem("driveTok"); } catch {} };
 async function gis() {
   if (window.google?.accounts?.oauth2) return;
   await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 }
 async function getToken() {
-  if (token && Date.now() < tokenExp - 60000) return token;
+  if (token && Date.now() < tokenExp - 5 * 60000) return token;
   await gis();
   return new Promise((res, rej) => {
-    tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CONFIG.googleClientId, scope: "https://www.googleapis.com/auth/drive.file",
+    tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CONFIG.googleClientId, scope: "https://www.googleapis.com/auth/drive.file", ...(LS.get("driveHint") ? { login_hint: LS.get("driveHint") } : {}),
       // si Chrome bloquea la ventana de permiso o la cierras, avisa en vez de quedarse esperando
       error_callback: (e) => rej(new Error(e?.type === "popup_failed_to_open" ? "Chrome bloqueó la ventana de permiso de Google Drive: permite ventanas emergentes para esta página (ícono a la derecha de la barra de direcciones) y vuelve a apretar Subir" : e?.type === "popup_closed" ? "Se cerró la ventana de permiso de Google Drive antes de terminar" : "Google Drive no dio permiso")),
-      callback: (r) => { if (r.error) return rej(r); token = r.access_token; tokenExp = Date.now() + r.expires_in * 1000; res(token); } });
-    tokenClient.requestAccessToken({ prompt: token ? "" : "consent" });
+      callback: (r) => {
+        if (r.error) { try { localStorage.removeItem("driveOk"); } catch {} return rej(new Error("Google Drive no dio permiso: vuelve a apretar Subir")); }
+        token = r.access_token; tokenExp = Date.now() + r.expires_in * 1000; LS.set("driveTok", JSON.stringify({ token, exp: tokenExp })); LS.set("driveOk", "1");
+        if (!LS.get("driveHint")) fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", { headers: { Authorization: "Bearer " + token } }).then((x) => x.json()).then((x) => x.user?.emailAddress && LS.set("driveHint", x.user.emailAddress)).catch(() => {});
+        res(token); } });
+    tokenClient.requestAccessToken({ prompt: LS.get("driveOk") ? "" : "consent" });
   });
 }
-const api = async (url, opts = {}) => { const r = await fetch(url, { ...opts, headers: { Authorization: "Bearer " + (await getToken()), ...(opts.headers || {}) } }); if (!r.ok) throw new Error((await r.text()).slice(0, 200)); return r; };
+const api = async (url, opts = {}) => { const r = await fetch(url, { ...opts, headers: { Authorization: "Bearer " + (await getToken()), ...(opts.headers || {}) } }); if (r.status === 401) forgetToken(); if (!r.ok) throw new Error((await r.text()).slice(0, 200)); return r; };
 // v1.97: además de la carpeta de las retros, otra para los documentos (guías y planes en PDF)
 async function folderId(name = "IMA · Retroalimentaciones") {
   const key = name === "IMA · Retroalimentaciones" ? "driveFolder" : "driveFolder:" + name;
@@ -358,6 +367,7 @@ async function driveUpload(blob, name, onProgress, folder) {
 // v1.67.9: borra de tu Drive un video que subió la app (permiso drive.file: solo puede tocar lo que ella misma subió)
 export async function deleteFromDrive(id) {
   const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE", headers: { Authorization: "Bearer " + (await getToken()) } });
+  if (r.status === 401) forgetToken();
   if (!r.ok && r.status !== 404) throw new Error((await r.text()).slice(0, 200));
 }
 export const driveReady = () => !!CONFIG.googleClientId;

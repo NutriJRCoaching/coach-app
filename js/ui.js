@@ -44,10 +44,18 @@ export function sheet(title, html, { wide = false, full = false, onClose } = {})
   w.addEventListener("click", (e) => { if (e.target !== w) return; if (sheetDirty(w)) return toast("Tienes algo escrito: guárdalo, o cierra con la ✕", 3000); closeSheet(); });
   w._onClose = onClose;
   document.body.appendChild(w); requestAnimationFrame(() => w.classList.add("open"));
+  if (document.getElementById("app")?.classList.contains("client") && !history.state?.imaSheet) history.pushState({ imaSheet: 1 }, "");
   return w.querySelector(".sheet-b");
 }
 const sheetDirty = (w) => $$("textarea, input", w).some((i) => !/^(checkbox|radio|file|range|search|hidden|button)$/.test(i.type) && !/buscar/i.test(i.placeholder || "") && i.value.trim() && i.value !== i.defaultValue && i.offsetParent);
-export function closeSheet() { const s = $("#sheet"); if (s) { s._onClose?.(); s.remove(); } }
+if (history.state?.imaSheet) history.replaceState(null, ""); // marca que quedó de antes de recargar
+// v1.134: en el celular, el gesto "atrás" con una ventana abierta (ej. agregando un alimento) cambiaba de pantalla y te dejaba en el
+// inicio. Ahora la ventana deja una marca en el historial: "atrás" solo la cierra.
+export function closeSheet() {
+  const s = $("#sheet"); if (!s) return; s._onClose?.(); s.remove();
+  if (history.state?.imaSheet) setTimeout(() => { if (!$("#sheet") && history.state?.imaSheet) history.back(); }, 60); // quita la marca si se cerró con ✕ o al guardar
+}
+addEventListener("popstate", () => { const s = $("#sheet"); if (s && !history.state?.imaSheet) { s._onClose?.(); s.remove(); } });
 act("closeSheet", closeSheet);
 
 // Confirmación y texto dentro de la app (no usa ventanas del navegador)

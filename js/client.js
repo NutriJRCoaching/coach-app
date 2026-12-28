@@ -68,15 +68,15 @@ const head = (title, back, right = "") => `<header class="ch">${back ? `<a href=
 
 // Qué toca cada día (debajo del número): rutina abreviada o descanso
 function dayTag(dow, d) {
-  if (d && d < appStart(S.client)) return `<i class="dtag rest"></i>`; // antes de partir
-  const short = (n) => (n.match(/\(([^)]+)\)/) || [])[1] || (/\b([A-Z])$/.test(n.trim()) ? n.trim().split(" ")[0].slice(0, 4) + " " + n.trim().slice(-1) : n.split(" ")[0].slice(0, 4)) || "Entr.";
+  if (d && d < appStart(S.client)) return `<i class="dtag"></i>`; // antes de partir
+  // v1.134 (Joaquín): en vez de la rutina abreviada, una pesa (entrenamiento) o una cama (descanso)
+  const rest = `<i class="dtag rest" title="Descanso">${I.bed}</i>`, gym = (name, cls = "") => `<i class="dtag gym ${cls}" title="${esc(name || "Entrenamiento")}">${I.dumbbell}</i>`;
   if (isRotation(S.client)) { // rotación: lo hecho y lo sugerido (según el último entreno), no días fijos
     const sl = S.wplan?.slots?.find((x) => x.date === d);
-    return sl && !sl.rest ? `<i class="dtag ${sl.status === "hecho" ? "" : "sug"}">${esc(short(sl.name))}</i>` : `<i class="dtag rest"></i>`;
+    return sl && !sl.rest ? gym(sl.name, sl.status === "hecho" ? "" : "sug") : rest;
   }
   const rid = schedFor(S.client, S.wplan?.week?.key || weekInfo(S.client, d || ymd()).key)[dow];
-  if (!rid) return `<i class="dtag rest">Desc.</i>`;
-  return `<i class="dtag">${esc(short(S.rtNames?.[rid] || ""))}</i>`;
+  return rid ? gym(S.rtNames?.[rid]) : rest;
 }
 // Tira de días de la semana del cliente
 function dayStrip() {
@@ -491,7 +491,7 @@ async function openFoodSheet() {
   await renderFoodTab();
 }
 const ftabsHtml = () => ftabs().map(([k, l]) => `<button class="${FS.tab === k ? "on" : ""} ${k === "plan" ? "plantab" : ""}" data-a="foodTab" data-t="${k}">${l}</button>`).join("");
-act("foodTab", (el) => { FS.tab = el.dataset.t; FS.sel = null; FS.q = ""; FS.planG = 0; const q = $("#fq"); if (q) q.value = ""; $("#ftabs").innerHTML = ftabsHtml(); renderFoodTab(); });
+act("foodTab", (el) => { FS.tab = el.dataset.t; FS.sel = null; FS.q = ""; FS.planG = 0; FS.fromPlan = null; const q = $("#fq"); if (q) q.value = ""; $("#ftabs").innerHTML = ftabsHtml(); renderFoodTab(); });
 async function renderFoodTab() {
   const box = $("#fsb"); if (!box) return;
   if (FS.sel) return (box.innerHTML = foodDetail(FS.sel), syncFood());
@@ -577,7 +577,7 @@ async function showResults(custom) {
 act("foodSearch", (el) => {
   FS.q = el.value; FS.sel = null;
   if (FS.q.trim()) { if (FS.tab !== "buscar") { FS.prevTab = FS.tab; FS.tab = "buscar"; $("#ftabs").innerHTML = ftabsHtml(); return renderFoodTab(); } return showResults(); }
-  FS.tab = FS.prevTab || "frec"; FS.planG = 0; $("#ftabs").innerHTML = ftabsHtml(); renderFoodTab();
+  FS.tab = FS.prevTab || "frec"; FS.planG = 0; FS.fromPlan = null; $("#ftabs").innerHTML = ftabsHtml(); renderFoodTab();
 });
 // "Mi plan": alimentos de una opción del plan, por tiempo de comida. Al tocar uno queda con los gramos del plan:
 // si el nombre calza con la base de alimentos reales se abre directo; si no, se busca para que el cliente elija el real.
@@ -597,7 +597,7 @@ act("planPick", async (el) => {
   const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta"), pool = [...custom, ...(await getFoodBase())];
   const key = stripP(it.name), same = pool.filter((f) => stripP(f.name) === key);
   const f = same.find((x) => x.cat === it.cat) || same[0];
-  FS.planG = it.g || 0;
+  FS.planG = it.g || 0; FS.fromPlan = key;
   if (f) return pickFood(f, FS.planG || undefined);
   // Si el nombre completo no aparece, se acorta la búsqueda ("pan integral molde" → "pan integral")
   const ws = key.split(" ").filter((w) => w.length > 1 && !["de", "del", "con", "sin", "en", "y", "o", "la", "el"].includes(w));
@@ -608,21 +608,52 @@ act("planPick", async (el) => {
 });
 // v1.69 (idea de tracked.gg): registrar una comida entera del plan con un toque. Cada alimento se busca en la base real por su nombre;
 // los extras usan sus macros del plan; si no aparece, queda con el aporte de su grupo de intercambio (aproximado, se marca "≈ del plan").
-act("planMealAll", async (el) => {
-  const menus = planMenus() || [], k = Math.min(+LS.get("ima-plan-opt") || 0, menus.length - 1), m = menus[k]?.meals?.[+el.dataset.i]; if (!m) return;
-  const custom = (await db.list(P() + "/foods")).filter((f) => f.type !== "receta"), pool = [...custom, ...(await getFoodBase())];
-  const out = []; let approx = 0, skip = 0;
-  for (const it of m.items || []) {
-    const key = stripP(it.name), same = pool.filter((f) => stripP(f.name) === key), f = same.find((x) => x.cat === it.cat) || same[0];
-    if (f && it.g) { out.push({ name: f.name, g: it.g, kcal: f.kcal, cho: f.cho, fat: f.fat, prot: f.prot, cat: f.cat || "", por: f.portion || null, fid: f.id, plan: true }); continue; }
-    if (it.kcal != null && (it.kcal || it.cho || it.fat || it.prot)) { out.push({ name: it.name, g: it.g || 0, kcal: +it.kcal || 0, cho: +it.cho || 0, fat: +it.fat || 0, prot: +it.prot || 0, per100: false, plan: true }); continue; }
-    const G = GROUPS[it.cat];
-    if (G && +it.por) { approx++; out.push({ name: it.name + " (≈ del plan)", g: it.g || 0, kcal: G[0] * it.por, cho: G[1] * it.por, fat: G[2] * it.por, prot: G[3] * it.por, cat: it.cat, por: +it.por, per100: false, plan: true, approx: true }); continue; }
-    skip++;
-  }
-  if (!out.length) return toast("No pude registrar esta comida: agrega cada alimento");
+// v1.134: un alimento del plan → alimento registrado, marcado "del plan" (el coach lo ve en el panel). Se busca en la base real por su
+// nombre; los extras usan sus macros del plan; si no aparece, queda con el aporte de su grupo de intercambio (aproximado, "≈ del plan").
+function planItem(it, pool) {
+  const key = stripP(it.name), same = pool.filter((f) => stripP(f.name) === key), f = same.find((x) => x.cat === it.cat) || same[0], tag = { plan: true, pk: key };
+  if (f && it.g) return { name: f.name, g: it.g, kcal: f.kcal, cho: f.cho, fat: f.fat, prot: f.prot, cat: f.cat || "", por: f.portion || null, fid: f.id, ...tag };
+  if (it.kcal != null && (it.kcal || it.cho || it.fat || it.prot)) return { name: it.name, g: it.g || 0, kcal: +it.kcal || 0, cho: +it.cho || 0, fat: +it.fat || 0, prot: +it.prot || 0, per100: false, ...tag };
+  const G = GROUPS[it.cat];
+  if (G && +it.por) return { name: it.name + " (≈ del plan)", g: it.g || 0, kcal: G[0] * it.por, cho: G[1] * it.por, fat: G[2] * it.por, prot: G[3] * it.por, cat: it.cat, por: +it.por, per100: false, approx: true, ...tag };
+  return it.g ? null : { name: it.name, g: 0, kcal: 0, cho: 0, fat: 0, prot: 0, per100: false, ...tag }; // "a gusto"
+}
+const planPool = async () => [...(await db.list(P() + "/foods")).filter((f) => f.type !== "receta"), ...(await getFoodBase())];
+async function addPlan(items) {
+  const pool = await planPool(), out = items.map((it) => planItem(it, pool)).filter(Boolean), skip = items.length - out.length, approx = out.filter((x) => x.approx).length;
+  if (!out.length) return toast("No pude registrarlo: búscalo en Comida con el ＋");
   await addItems(out);
   if (approx || skip) toast(`${approx ? `${approx} alimento(s) quedaron aproximados` : ""}${approx && skip ? " · " : ""}${skip ? `${skip} sin datos (agrégalos aparte)` : ""}. Revisa las cantidades si comiste distinto.`, 5000);
+}
+act("planMealAll", async (el) => {
+  const menus = planMenus() || [], k = Math.min(+LS.get("ima-plan-opt") || 0, menus.length - 1), m = menus[k]?.meals?.[+el.dataset.i]; if (!m) return;
+  await addPlan(m.items || []);
+});
+// Desde "Mi plan de alimentación": tocar el alimento lo anota en su comida del día; si ya estaba, ofrece quitarlo
+const planTarget = (m, i) => (/^Comida \d+$/.test(m.name) ? m.name : "Comida " + (i + 1));
+async function planLog(el, only) {
+  const m = S.client.menus?.[+el.dataset.k]?.meals?.[+el.dataset.i]; if (!m) return;
+  const meal = planTarget(m, +el.dataset.i), d = await getDay(S.date), have = d.meals?.[meal] || [];
+  const logged = (it) => have.findIndex((x) => x.plan && x.pk === stripP(it.name));
+  FS = { meal, tab: "plan", q: "", sel: null, results: [], planG: 0 };
+  if (only) {
+    const it = m.items[+el.dataset.j], at = logged(it);
+    if (at >= 0) { if (!(await confirmBox(`¿Quitar "${it.name}" de tu ${meal}?`, "Quitar"))) return; d.meals[meal].splice(at, 1); await setDay(S.date, { meals: d.meals }); return refresh(); }
+    return addPlan([it]);
+  }
+  const miss = m.items.filter((it) => logged(it) < 0);
+  return miss.length ? addPlan(miss) : toast(`Ya está todo en tu ${meal}`);
+}
+SERIAL.add("planLog").add("planLogAll").add("planSwapLog");
+act("planLog", (el) => planLog(el, true));
+act("planLogAll", (el) => planLog(el, false));
+// Un reemplazo elegido en el plan también cuenta como "del plan"
+act("planSwapLog", async (el) => {
+  const m = S.client.menus?.[+el.dataset.k]?.meals?.[+el.dataset.i], it = m?.items?.[+el.dataset.j]; if (!it) return;
+  const meal = planTarget(m, +el.dataset.i), name = el.dataset.f;
+  if (!(await confirmBox(`¿Anotar ${el.dataset.g} g de ${name} en tu ${meal}?`, "Anotar"))) return;
+  FS = { meal, tab: "plan", q: "", sel: null, results: [], planG: 0 };
+  await addPlan([{ ...it, name, g: +el.dataset.g, kcal: null }]);
 });
 // Frecuentes: lo más registrado en los últimos 30 días
 async function drawFrequent() {
@@ -730,7 +761,7 @@ act("foodBack", () => { FS.sel = null; renderFoodTab(); });
 act("foodAdd", async () => {
   const f = FS.sel; if (!FS.selG) return toast("Indica los gramos");
   if (f.code && ["off", "bc", "offcl"].includes(f.src)) saveBarcode(f);
-  await addItems([{ name: f.name, g: FS.selG, kcal: f.kcal, cho: f.cho, fat: f.fat, prot: f.prot, cat: f.cat || "", por: f.portion || null, fid: f.id }]);
+  await addItems([{ name: f.name, g: FS.selG, kcal: f.kcal, cho: f.cho, fat: f.fat, prot: f.prot, cat: f.cat || "", por: f.portion || null, fid: f.id, ...(FS.fromPlan ? { plan: true, pk: FS.fromPlan } : {}) }]);
 });
 async function addItems(items) {
   const d = await getDay(S.date), t = S.date === ymd() ? hm(new Date()) : null;
@@ -1404,7 +1435,7 @@ async function more() {
 }
 async function planView() {
   if (has("macro_guide")) return calcView();
-  const p = has("plan_pdf") ? S.client.plan || {} : {}, opts = has("plan_menus") ? menusHtml(S.client) : "";
+  const p = has("plan_pdf") ? S.client.plan || {} : {}, opts = has("plan_menus") ? menusHtml(S.client, await getDay(S.date), S.date === ymd() ? "hoy" : `el ${fmtDate(S.date, true)}`) : "";
   const st = S.client.stage, aj = adjTxt(st?.adj);
   return `${head("Mi plan de alimentación", "mas")}${aj ? `<div class="card fbmini"><div class="card-t">Etapa: ${esc(st.phase)} · semanas ${st.from}–${st.to}</div><div class="small">Tu plan ya viene ajustado para esta etapa: <b>${esc(aj)}</b> porciones al día. Los gramos de abajo ya incluyen el cambio.</div>${st.note ? `<div class="muted small mt">${esc(st.note)}</div>` : ""}</div>` : ""}${opts}
   ${p.pdfUrl || p.notes || !opts ? `<div class="card">${p.pdfUrl ? `<a class="btn ${opts ? "" : "primary"} big block" target="_blank" href="${esc(p.pdfUrl)}">Abrir mi plan (PDF)</a>` : opts ? "" : `<p class="muted">Tu coach aún no sube tu plan.</p>`}

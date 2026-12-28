@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.133.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.134.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1594,3 +1594,12 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - Grabador: 3 Mbps / audio 128 kbps. La transcripción sigue siendo la de Chrome (idea pendiente: repasarla con Whisper local de `transcribe.js`).
 - Probado en modo demo (grabación con cámara falsa incluida). No probado con datos reales ni subida real a Drive.
 
+
+## v1.134.0 (28-dic) — App del cliente: volver donde estaba, plan → registro, pesa/cama y permiso de Drive
+- **Volver donde estaba**: al reabrir en frío vuelve al entrenamiento (hasta 4 h; `lastRoute` en el celular) y al **mismo ejercicio** (`sessPos`); a Comida hasta 15 min.
+- **Gesto "atrás"** con una ventana abierta solo la cierra (marca `imaSheet` en el historial, ui.js; solo vista cliente). Antes sacaba al inicio al registrar alimentos.
+- **Plan → registro**: en "Mi plan de alimentación" tocar un alimento lo anota en su comida (índice del plan → "Comida N"), ✓ / tocar de nuevo lo quita; "✓ Comí todo"; reemplazos con ⇄ y tocar uno lo anota. Quedan con `plan: true` y `pk` (también los de la pestaña "Mi plan" del agregador). En el panel: etiqueta "del plan" y "Marcados desde su plan: N de M" (`dayFoods`). Lo registrado antes de esta versión casi no trae la marca.
+- **Encabezado**: pesa (entrenamiento; tenue = sugerido en rotación) o cama azul (descanso) en vez de la rutina abreviada.
+- **Drive**: el pase de 1 h queda guardado en el computador (`driveTok`), la pantalla de permiso solo se pide la primera vez (`driveOk`) y se recuerda la cuenta (`driveHint`). Sin servidor no hay permiso permanente: tras 1 h Google puede abrir un instante su ventana.
+- Idea pendiente de Joaquín (no hacer sin que la pida): en Comida, que cada "Comida N" parta eligiendo una alternativa del plan.
+- Probado en modo demo (Chromium, tamaño celular). No probado: Drive real, gesto atrás en un Android real.

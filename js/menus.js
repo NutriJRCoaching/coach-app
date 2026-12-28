@@ -51,7 +51,7 @@ async function foodIndex() {
 
 // ================================================================ CLIENTE: opciones del plan
 let PV = { k: 0 };
-export function menusHtml(c) {
+export function menusHtml(c, day = {}, when = "hoy") {
   const menus = c.menus || [];
   if (!menus.length) return "";
   if (PV.k >= menus.length) PV.k = 0;
@@ -64,14 +64,17 @@ export function menusHtml(c) {
   ${menus.length > 1 || legTab ? optSeg(menus, legTab) : `<b>${esc(mn.name || "Opción 1")}</b>`}
   ${mn.note ? `<div class="note">${esc(mn.note)}</div>` : ""}
   ${mn.noTime ? `<div class="note">🕒 <b>Sin horario fijo:</b> come cada 3 a 4 horas, como te acomode ese día.</div>` : ""}
-  <p class="muted small">Toca un alimento para ver con qué lo puedes reemplazar.</p></div>
-  ${(mn.meals || []).map((m, i) => `<div class="card pmeal" style="--mc:${mealColor(m, i)}"><div class="pmh"><b>${esc(m.name)}</b>${m.free ? `<span class="ptime">Libre durante el día</span>` : m.time && !mn.noTime ? `<span class="ptime">${esc(m.time)} hrs</span>` : ""}</div>
-    ${(m.items || []).map((it, j) => `<div class="fi" data-a="pvSwap" data-i="${i}" data-j="${j}"><span>${esc(it.name)}<small>${esc(itemLine(it))}</small>${isExtra(it) ? `<small class="pgrp">Extra</small>` : `<small class="pgrp">${esc(it.cat)}</small>`}</span>${isExtra(it) ? "" : '<span class="swap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></span>'}</div>`).join("") || `<div class="muted small">Sin alimentos</div>`}
+  <p class="muted small"><b>Toca un alimento cuando lo comas</b> y queda anotado en tu registro de ${esc(when)}. Con ⇄ ves con qué lo puedes reemplazar.</p></div>
+  ${(mn.meals || []).map((m, i) => `<div class="card pmeal" style="--mc:${mealColor(m, i)}"><div class="pmh"><b>${esc(m.name)}</b>${m.free ? `<span class="ptime">Libre durante el día</span>` : m.time && !mn.noTime ? `<span class="ptime">${esc(m.time)} hrs</span>` : ""}${(m.items || []).length > 1 ? `<button class="btn tiny primary ateall" data-a="planLogAll" data-k="${PV.k}" data-i="${i}">✓ Comí todo</button>` : ""}</div>
+    ${(m.items || []).map((it, j) => { const meal = /^Comida \d+$/.test(m.name) ? m.name : "Comida " + (i + 1), done = (day.meals?.[meal] || []).some((x) => x.plan && x.pk === planKey(it.name));
+      return `<div class="fi ${done ? "eaten" : ""}" data-a="planLog" data-k="${PV.k}" data-i="${i}" data-j="${j}"><span>${esc(it.name)}<small>${esc(itemLine(it))}</small>${isExtra(it) ? `<small class="pgrp">Extra</small>` : `<small class="pgrp">${esc(it.cat)}</small>`}</span><span class="row">${isExtra(it) ? "" : `<button class="swap" data-a="pvSwap" data-i="${i}" data-j="${j}" aria-label="Reemplazos"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>`}<span class="plog">${done ? "✓" : "＋"}</span></span></div>`; }).join("") || `<div class="muted small">Sin alimentos</div>`}
     ${m.note ? `<div class="note">${esc(m.note)}</div>` : ""}</div>`).join("")}
   ${has("plan_shop") ? `<a class="btn big block" href="#compras">Lista de compras</a>` : ""}`;
 }
 act("pvOpt", (el) => { PV.k = +el.dataset.k; refresh(); });
 const optSeg = (menus, legTab) => `<div class="seg scroll">${menus.map((x, k) => `<button class="${k === PV.k ? "on" : ""}" data-a="pvOpt" data-k="${k}">${esc(x.name || "Opción " + (k + 1))}</button>`).join("")}${legTab ? `<button class="${PV.k === -1 ? "on" : ""}" data-a="pvOpt" data-k="-1">Día con legumbres</button>` : ""}</div>`;
+// misma llave que usa el registro para saber qué alimentos del plan ya se anotaron
+const planKey = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
 export const legPauta = (c) => (c.pautaLeg && Object.values(c.pautaLeg).some((v) => +v > 0) ? c.pautaLeg : null);
 const fmtP = (v) => { const n = +v || 0, w = Math.floor(n), f = { 0.25: "¼", 0.5: "½", 0.75: "¾" }[Math.round((n - w) * 4) / 4]; return n ? `${w || ""}${f || ""}` || "0" : "0"; };
 // Pauta del día con legumbres: lo que cambia respecto de un día normal
@@ -92,9 +95,9 @@ act("pvSwap", async (el) => {
   if (!it.cat || !gInfo || !gInfo[4] || !it.por) return sheet(it.name, `${isExtra(it) && it.kcal ? `<p class="small">${it.g ? r0(it.g) + " g · " : ""}${r0(it.kcal)} kcal · C ${r1(it.cho)} · L ${r1(it.fat)} · P ${r1(it.prot)}</p>` : ""}<p class="muted">Este alimento no pertenece a un grupo de intercambio, así que no tiene reemplazos directos. Si quieres cambiarlo, pregúntale a tu coach.</p>`);
   const list = [...(await foodIndex()).values()].filter((f) => f.cat === it.cat && f.portion > 0).sort((a, b) => a.name.localeCompare(b.name, "es"));
   const rows = list.map((f) => { const g = it.por * f.portion, hm = homeMeasure(g, f.medida, f.medidaG), same = nk(f.name) === nk(it.name);
-    return `<div class="li row between sw-row ${same ? "same" : ""}" data-n="${esc(nk(f.name))}"><span>${esc(f.name)}${same ? ' <span class="badge g">en tu plan</span>' : ""}</span><span class="sw-q"><b>${r0(g)} g</b>${hm ? `<small>${esc(hm)}</small>` : ""}</span></div>`; }).join("");
+    return `<div class="li row between sw-row ${same ? "same" : ""}" data-n="${esc(nk(f.name))}" data-a="planSwapLog" data-k="${PV.k}" data-i="${el.dataset.i}" data-j="${el.dataset.j}" data-f="${esc(f.name)}" data-g="${r0(g)}"><span>${esc(f.name)}${same ? ' <span class="badge g">en tu plan</span>' : ""}</span><span class="sw-q"><b>${r0(g)} g</b>${hm ? `<small>${esc(hm)}</small>` : ""}</span></div>`; }).join("");
   sheet("Reemplazos", `<div class="sw-head"><b>${esc(it.name)}</b><span class="muted small">${porTxt(it.por)} de <b>${esc(it.cat)}</b> · ${r0(gInfo[0] * it.por)} kcal</span></div>
-  <p class="muted small">Cualquiera de estos equivale a lo mismo (${porTxt(it.por)} de ${esc(it.cat.toLowerCase())}). Pésalo tal como aparece (crudo o cocido según el nombre).</p>
+  <p class="muted small">Cualquiera de estos equivale a lo mismo (${porTxt(it.por)} de ${esc(it.cat.toLowerCase())}). Pésalo tal como aparece (crudo o cocido según el nombre). Toca el que comiste para anotarlo.</p>
   <div class="fsearch">${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}<input placeholder="Filtrar…" data-a-input="swFilter" autocomplete="off"></div>
   <div id="swL">${rows || `<p class="muted small">Sin alimentos en este grupo.</p>`}</div>`, { full: true });
 });

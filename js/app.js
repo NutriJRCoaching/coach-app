@@ -100,7 +100,7 @@ act("forgot", async () => {
   const email = $("#loginF [name=email]").value.trim(); if (!email) return toast("Escribe tu correo primero");
   try { await db.resetPass(email); toast("Te enviamos un correo para cambiar la contraseña"); } catch { toast("No se pudo enviar el correo"); }
 });
-act("logout", async () => { S.viewAs = null; await db.signOut(); location.hash = ""; });
+act("logout", async () => { S.viewAs = null; await db.signOut(); try { ["driveTok", "driveOk", "driveHint", "lastRoute"].forEach((k) => localStorage.removeItem(k)); } catch {} location.hash = ""; });
 
 // El coach también puede usar la app como cliente (su propio registro)
 async function enterClient() {
@@ -156,7 +156,7 @@ async function enterClient() {
   }
   S.viewAs = "client"; S.cid = id; S.raw = c; LS.set("viewAs", "client");
   db.watch("clients/" + id, (x) => { if (x && S.cid === id) S.raw = x; });
-  if (!location.hash || location.hash.startsWith("#coach")) location.hash = "inicio";
+  if (!location.hash) location.hash = resumeHash(id); else if (location.hash.startsWith("#coach")) location.hash = "inicio";
   render();
 }
 act("asClient", () => { S.preview = null; enterClient(); });
@@ -195,6 +195,18 @@ db.onWrite = (path) => {
 };
 setInterval(() => { if (!document.hidden && openCid && S.role === "client") markOpen(openCid); }, 3 * 60 * 1000 + 5000);
 
+// v1.134 (caso real): si el celular cerraba la app en pleno entrenamiento, al volver partía en el inicio. Se recuerda dónde estaba
+// el cliente y al abrir de nuevo vuelve ahí (entrenamiento: hasta 4 horas; comida: hasta 15 minutos).
+const keepRoute = () => { if (S.cid && !S.preview && root.classList.contains("client")) LS.set("lastRoute", JSON.stringify({ cid: S.cid, h: location.hash, t: Date.now() })); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) keepRoute(); });
+function resumeHash(cid) {
+  try {
+    const x = JSON.parse(LS.get("lastRoute") || "{}"), age = Date.now() - x.t;
+    if (x.cid === cid && ((/^#sesion\//.test(x.h) && age < 4 * 3600e3) || (x.h === "#comida" && age < 15 * 60e3))) return x.h.slice(1);
+  } catch {}
+  return "inicio";
+}
+
 // ---------------------------------------------------------- AUTH
 export async function onUser(u) {
   S.user = u;
@@ -228,7 +240,7 @@ export async function onUser(u) {
   }
   if (isCoach && LS.get("viewAs") === "client" && !location.hash.startsWith("#coach")) return enterClient();
   const coachHash = location.hash.startsWith("#coach");
-  if (!location.hash || isCoach !== coachHash) location.hash = isCoach ? "coach" : "inicio";
+  if (!location.hash || isCoach !== coachHash) location.hash = isCoach ? "coach" : !location.hash ? resumeHash(S.cid) : "inicio";
   render();
 }
 
@@ -292,6 +304,7 @@ async function render() {
     }
     if (!sameRoute) root.querySelector(".cmain, .cpanel")?.classList.add("enter");
     root.dataset.route = location.hash;
+    keepRoute();
     netBadge();
     // v1.116.1 (Joaquín: "la pantalla se mueve sola mientras me deslizo"): antes se guardaba la posición al EMPEZAR a cargar y se volvía
     // a ella al terminar, aunque ya te hubieras movido. Ahora solo se corrige si el redibujo la cambió.

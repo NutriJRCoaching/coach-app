@@ -181,7 +181,7 @@ async function gymAsk(sessions) {
 // ================================================================ SESIÓN
 let prev = null;
 async function loadSession(id) {
-  if (S.session?.id !== id) { S.session = await db.get(`${P()}/sessions/${id}`); S.exIdx = 0; if (S.session) S.session.id = id; }
+  if (S.session?.id !== id) { S.session = await db.get(`${P()}/sessions/${id}`); S.exIdx = 0; if (S.session) { S.session.id = id; try { const p = JSON.parse(LS.get("sessPos") || "{}"); if (p.id === id) S.exIdx = p.i; } catch {} } } // v1.134: vuelve al ejercicio en que iba
   const sessions = await getSessions(S.cid);
   S.allSess = sessions; prev = S.session ? prevFor(sessions, S.session) : null;
   return S.session;
@@ -195,6 +195,7 @@ export async function sessionView(id) {
   const editing = s.status === "fin";
   document.getElementById("app")?.classList.add("in-session");
   const i = Math.min(S.exIdx || 0, s.exercises.length - 1), ex = s.exercises[i];
+  S.exIdx = i; if (!editing) LS.set("sessPos", JSON.stringify({ id: s.id, i }));
   const exNote = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {};
   if (!S.lib) S.lib = (await db.get("library/exercises").catch(() => null))?.items || [];
   const lims = limitsFor(S.client, ex.name, S.lib);
