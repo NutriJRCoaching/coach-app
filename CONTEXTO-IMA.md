@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.131.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.131.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1508,6 +1508,7 @@ Joaquín revisó los nombres de Bíceps en adelante (página "Ejercicios de clie
 - **Femenino** (`exg` en data.js): si el cliente es mujer ve "Leg Curl Sentada", "mantente erguida". Solo cambia lo que se muestra: en rutinas y biblioteca hay un solo nombre.
 - **Videos pendientes**: checklist en Hoy (`private/_videos`, solo coach). Se marca sola cuando la app ya tiene el video.
 - Rutinas, borradores y biblioteca se renombraron desde el panel. Respaldo previo en los archivos privados del proyecto.
+- v1.131.1: "Hip Thrust con Barra" ya no toma el video de la máquina (en exnames "BB" = barra). Tras publicar, la PWA del panel puede seguir con módulos viejos (caché HTTP de 10 min): antes de escribir datos, confirmar `CONFIG.appVersion` en la página; una versión vieja re-agrega a la biblioteca los nombres antiguos de los videos (`libAddVideos`).
 
 ## v1.130.0 (27-dic) — Escanear código de barras en iPhone
 - Safari no trae `BarcodeDetector`: `js/barcode.js` lo reemplaza con ZXing (`js/vendor/zxing`, wasm de ~1 MB guardado en el repo, sin CDN). Se carga recién al tocar Escanear y solo si el navegador no lee EAN-13 por sí mismo (`nativeScan`); Android sigue con el suyo.
