@@ -15,6 +15,7 @@ import { ownVideo, EX_VIDEOS } from "./exvideos.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
 import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, blockRoutines, blockNow, sugFor, goalItems, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
+import { fatLossView, fiberFor } from "./fatloss.js";
 import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
@@ -151,7 +152,7 @@ act("todoDone", async (el) => {
   catch (e) { console.error(e); el.disabled = false; toast("No se pudo guardar: " + (e.message || e), 4000); }
 });
 
-const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline", "Timeline semanal"], ["etapas", "Etapas"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
+const TABS = [["resumen", "Resumen"], ["datos", "Datos y objetivos"], ["timeline", "Timeline semanal"], ["etapas", "Etapas"], ["grasa", "Pérdida de grasa"], ["entrenos", "Entrenamiento"], ["comida", "Alimentación"], ["plan", "Plan alimentación"], ["progreso", "Progreso"], ["checkins", "Check-in"]];
 let CW = null; // semana que está viendo el coach
 let PF = null; // último cliente precargado
 
@@ -453,7 +454,7 @@ async function clientPanel(cid, tab, AA) {
   window.IMA_VIEW_KEY = `${cid}|${CW.n}`; // v1.118.0: otra semana = otra pantalla (los campos no se arrastran de una semana a otra)
   const wDate = addDays(c.startDate || ymd(), (CW.n - 1) * 7);
   const w = weekInfo(c, wDate);
-  const views = { feedback: checkinsView, resumen: summaryView, timeline: tlView, etapas: stagesView, entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + suppCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
+  const views = { feedback: checkinsView, resumen: summaryView, timeline: tlView, etapas: stagesView, grasa: async (c) => fatLossView(c, reqCalc(c, (await lastWeight(c.id)) || c.weightStart || null).get), entrenos: trainingView, rutinas: trainingView, comida: foodView, plan: async (c) => { const cc = await planCtx(c); S._coachClient = cc; return planDocCard(c) + suppCard(c) + (await menusEditor(cc)); }, progreso: progView, checkins: checkinsView, datos: dataView };
   const weekNav = ["timeline", "entrenos", "comida", "checkins", "feedback"].includes(tab);
   return `${hoyBar(cid)}<div class="row between chead"><h1 class="row">${avatar(cid === S.user?.uid ? { name: "Joa Coach" } : c, "lg")}<span>${esc(cid === S.user?.uid ? "Joacoach · tu registro" : c.name)} <small class="muted">· ${c.service ? esc(SERVICES[c.service]) : "Asesoría sin definir"}${c.startDate ? (appStart(c) > ymd() ? ` · empieza el ${fmtDate(appStart(c))}` : ` · Semana ${now.n}`) : ""}${c.service === "entrenamiento" ? "" : ` · <span style="color:${phaseColor(applyStage(c).phase)}">${esc(applyStage(c).phase || "")}</span>`}</small></span></h1>
   <span class="row gap">${recSupported() ? `<button class="btn small" data-a="recFree" data-cid="${cid}" title="Graba un video cuando quieras (pantalla + tu cara) y mándaselo a este cliente">🎥 Grabar video</button>` : ""}<label class="btn small" title="Mándale un video que ya tienes en el computador (ej. uno que grabaste y descargaste)">⬆ Mandar un video<input type="file" accept="video/*" hidden data-a-change="frFile" data-cid="${cid}"></label><button class="btn small primary" data-a="previewClient" data-id="${cid}">👁 Ver como cliente</button></span></div>
@@ -465,7 +466,7 @@ async function clientPanel(cid, tab, AA) {
   ${(AA?.A?.cli || []).length ? `<div class="alertbar clibar"><span class="clil">Le toca a ${esc((c.name || "").split(" ")[0])}:</span>${AA.A.cli.map((a) => `<a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`).join("")}</div>` : ""}
   <div class="row between">
   ${weekNav ? `<div class="row gap wknav"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><span class="wkrel ${w.n === now.n ? "cur" : w.n === now.n - 1 ? "prev" : "old"}">${w.n === now.n ? "Semana actual" : w.n === now.n - 1 ? "Semana anterior" : `Hace ${now.n - w.n} semanas`}</span><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first, true)} – ${fmtDate(w.last, true)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button>${w.n !== now.n ? `<button class="btn tiny ghost" data-a="cwShift" data-n="${now.n - w.n}">Ir a la actual</button>` : now.n > 1 ? `<button class="btn tiny ghost" data-a="cwShift" data-n="-1">Ver la anterior</button>` : ""}</div>` : "<span></span>"}</div>
-  <nav class="ctabs">${TABS.filter(([k]) => !(k === "plan" && !has("plan_menus", c)) && !(k === "etapas" && c.service === "entrenamiento")).map(([k, l]) => `<a href="#coach/c/${cid}/${k}" class="${k === tab ? "on" : ""}">${k === "rutinas" && c.service === "nutricion" ? "Rutinas (las arma el cliente)" : l}</a>`).join("")}</nav>
+  <nav class="ctabs">${TABS.filter(([k]) => !(k === "plan" && !has("plan_menus", c)) && !((k === "etapas" || k === "grasa") && c.service === "entrenamiento")).map(([k, l]) => `<a href="#coach/c/${cid}/${k}" class="${k === tab ? "on" : ""}">${k === "rutinas" && c.service === "nutricion" ? "Rutinas (las arma el cliente)" : l}</a>`).join("")}</nav>
   <div class="cbody">${await (views[tab] || tlView)(c, w)}</div>`;
 }
 act("cwShift", (el) => { CW.n += +el.dataset.n; refresh(); });
@@ -1415,7 +1416,7 @@ async function microCard(c, days, regDays) {
   // v1.79.0: los envasados de Open Food Facts traen de su etiqueta fibra, azúcares, grasa saturada y sodio (columnas 8–11 de offchile.js)
   const { OFF_CL } = await import("./offchile.js"), OFFM = {};
   for (const r of OFF_CL) if (r.length > 8 && r.slice(8, 12).some((v) => v != null)) OFFM["cl-" + r[0]] = [...r.slice(8, 12), ...Array(MICRO_KEYS.length - 4).fill(null)];
-  const F = c.sex === "F", REF = { fib: [F ? 25 : 38, "min"], na: [2000, "max"], k: [F ? 2600 : 3400, "min"], ca: [1000, "min"], fe: [F ? 18 : 8, "min"], mg: [F ? 320 : 420, "min"], zn: [F ? 8 : 11, "min"], vc: [F ? 75 : 90, "min"], vd: [15, "min"], b12: [2.4, "min"], fol: [400, "min"], va: [F ? 700 : 900, "min"] };
+  const F = c.sex === "F", REF = { fib: [fiberFor(+applyStage(c).kcal || 0) || (F ? 25 : 38), "min"], na: [2000, "max"], k: [F ? 2600 : 3400, "min"], ca: [1000, "min"], fe: [F ? 18 : 8, "min"], mg: [F ? 320 : 420, "min"], zn: [F ? 8 : 11, "min"], vc: [F ? 75 : 90, "min"], vd: [15, "min"], b12: [2.4, "min"], fol: [400, "min"], va: [F ? 700 : 900, "min"] };
   const L = { fib: ["Fibra", "g"], sug: ["Azúcares totales", "g"], sat: ["Grasa saturada", "g"], na: ["Sodio", "mg"], k: ["Potasio", "mg"], ca: ["Calcio", "mg"], fe: ["Hierro", "mg"], mg: ["Magnesio", "mg"], zn: ["Zinc", "mg"], vc: ["Vitamina C", "mg"], vd: ["Vitamina D", "µg"], b12: ["Vitamina B12", "µg"], fol: ["Folato", "µg"], va: ["Vitamina A", "µg"] };
   // v1.114.0 (Joaquín: calcio de 448 mg/día con ~4 lácteos): los envasados y alimentos sin micros toman los de su EQUIVALENTE GENÉRICO
   // de la base (mismo grupo de intercambio o misma primera palabra: "Yoghurt proteína X" → yogurt; "Leche Colun…" → leche), el de macros
@@ -1449,7 +1450,7 @@ async function microCard(c, days, regDays) {
   return `<details class="card-d micro"><summary class="card-t">🧪 Micronutrientes · promedio por día <small class="muted">datos para el ${cov} % de lo que comió${cov < 70 ? " (bajo: tómalo como referencia)" : ""}</small></summary>
   <table class="tbl small">${MICRO_KEYS.map(row).join("")}</table>
   ${viaGen.size ? `<details class="small"><summary class="muted">${viaGen.size} alimento${viaGen.size > 1 ? "s" : ""} sin micros propios usa${viaGen.size > 1 ? "n" : ""} los de su equivalente genérico</summary><ul class="small">${[...viaGen].map(([a, b]) => `<li>${esc(a)} → <span class="muted">${esc(b)}</span></li>`).join("")}</ul></details>` : ""}
-  <p class="muted small">Solo lo ves tú. Fuente: USDA (cada alimento de la base emparejado con su equivalente de composición parecida) y, en los envasados, su etiqueta (fibra, azúcares, grasa saturada y sodio) más el resto de su equivalente genérico de macros parecidos. KFC, "añadir rápido", extras y lo que no tiene equivalente no suman: por eso "dato en X %" en cada nutriente (bajo 70 % sale "bajo-estimado"). Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
+  <p class="muted small">Solo lo ves tú. Fuente: USDA (cada alimento de la base emparejado con su equivalente de composición parecida) y, en los envasados, su etiqueta (fibra, azúcares, grasa saturada y sodio) más el resto de su equivalente genérico de macros parecidos. KFC, "añadir rápido", extras y lo que no tiene equivalente no suman: por eso "dato en X %" en cada nutriente (bajo 70 % sale "bajo-estimado"). Referencias para adulto${F ? " (mujer)" : ""}: recomendación diaria (IOM/NIH); fibra, 14 g por cada 1.000 kcal de su meta; sodio máx. 2.000 mg (OMS). Como el registro tiene huecos, los valores reales suelen ser algo mayores.</p></details>`;
 }
 // v1.66: macros del día a día; al tocar un día se abre su desglose (antes era una lista aparte más abajo). Se usa en Alimentación y en Check-in.
 function dayFoods(x, d, photos = []) {

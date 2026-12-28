@@ -38,6 +38,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | js/board.js | (v1.128) **Tablero**: todas las rutinas del cliente juntas, una fila por ejercicio. Modo `live` (rutinas de hoy) y `draft` (borrador del bloque siguiente) + publicar bloque |
 | js/blockreport.js | (v1.129) **Informe del bloque** en PDF: `blockData` (cálculo), `sections` (hojas), `openReport` (pantalla en un iframe). Se carga al pedirlo |
 | js/alerts.js | Pendientes del coach por cliente: `alertsFor(c, ctx)` → rojo (urgente) / amarillo (pendiente) / gris (info). `loadCtx` carga rutinas, sesiones, 7 días, check-ins, feedbacks y `access` |
+| js/fatloss.js | (v1.135) Pestaña **Pérdida de grasa** del panel: proyección a la meta, punto de partida, números iniciales y seguimiento semanal |
 | js/features.js | **Qué incluye cada servicio**: lista `FEATURES` (32 funciones × 1-1 / solo entrenamiento / solo nutrición) con valores de fábrica; el coach las cambia con casillas (doc `library/services`). En la app del cliente todo se pregunta con `has("clave")` |
 | js/voice.js | Registro de comidas por voz o texto: separa los alimentos, cantidades, medidas caseras y gramos estimados |
 | js/menus.js | **Plan por opciones** (editor del coach + vista del cliente), **reemplazos** por grupo, **lista de compras** y **escala de hambre** con carita (`faceSvg`) |
@@ -1608,3 +1609,12 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - `render()` espera las acciones pendientes (`actsSettled`, hasta 4 s): la búsqueda devolvía su promesa y "Añadir" esperaba a los productos envasados. **Una acción que solo lee no debe devolver su promesa.**
 - `db.read`: una lista vacía ya confirmada por el servidor desde que se abrió la app se entrega al instante (antes cada redibujo de Comida sin fotos esperaba al servidor).
 - La ventana se cierra al tocar "Añadir" y las lecturas de Comida van en paralelo. Medido en demo con productos compartidos lentos: 4,0 s → 0,07 s. Falta verlo en su celular.
+
+## v1.135.0 (28-dic) — Pérdida de grasa (panel del coach)
+- Pedido de Joaquín: usar como referencia todo el manual de pérdida de grasa que mandó (es un PDF comercial: no va en el repo) y verlo en el panel. Pestaña nueva **Pérdida de grasa** (no aparece en solo entrenamiento).
+- `client.cut = {start, bfStart, bfGoal, speed, def, prot, fatPct, maintFirst}`. Peso meta = masa libre de grasa / (1 − % objetivo); mínimo 8 % hombres, 18 % mujeres. Ritmo semanal por tramo de % de grasa (`rateBand`, mujeres +10 puntos); con "como los ejemplos" reproduce 110 kg 15→10 % (8 sem) y 20→10 % (14 sem).
+- Partida: déficit 20 % (tope 30), proteína 2,2 g/kg, grasa 25 % con mínimo 0,5/0,55 g/kg, fibra 14 g/1.000 kcal (también es la referencia de fibra en micronutrientes), pasos ≥ 7.000 y 2 × 15 min de cardio suave si promedia < 10.000.
+- Nada cambia solo: botones para poner el ritmo en la etapa actual y la meta de pasos. Las metas del plan se siguen fijando en Plan alimentación (esta pestaña las muestra al lado).
+- El manual gratis NO trae reglas para estancamientos (eso está en su versión pagada): no se inventó un semáforo.
+- Probado en modo demo (escritorio).
+
