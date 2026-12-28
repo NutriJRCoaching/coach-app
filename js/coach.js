@@ -573,9 +573,11 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "", hist = null) {
   // v1.106.1 (Joaquín): ⚠ en los días MUY fuera de lo habitual del cliente (aparte de los colores vs la meta). Lo habitual = mediana de
   // sus otros días con dato de esta semana y la anterior (mín. 4). Ej.: 36.200 pasos cuando suele hacer ~10.000. El promedio avisa
   // cuánto daría sin esos días, porque un día así mueve toda la semana.
-  const OUT = { kcal: [0.5, 1.5], cho: [0.45, 1.6], fat: [0.45, 1.7], prot: [0.5, 1.6], steps: [0.35, 2], water: [0.4, 2], sleep: [0.6, 1.4] };
+  const OUT = { kcal: [0.5, 1.5], cho: [0.45, 1.6], fat: [0.45, 1.7], prot: [0.5, 1.6], steps: [0.35, 2], water: [0.4, 2] };
   const med = (a) => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
   const outlier = (k, f, r) => { const v = f(r); if (v == null || v === 0) return null;
+    // v1.132.3 (Joaquín): el sueño solo se marca bajo 4 h o sobre 10 h (suele ser un am/pm mal anotado)
+    if (k === "sleep") return v < 4 || v > 10 ? { v, ampm: true } : null;
     const base = [...R, ...pR].filter((q) => q !== r).map(f).filter((x) => x != null && x !== 0); if (base.length < 4) return null; const m = med(base); if (!m) return null;
     if (k === "weight" || k === "wcorr") return Math.abs(v - m) >= 1.5 ? { m, v } : null;
     // Pasos bajos NO se marcan (1.000–3.000 es normal si se quedó en la casa): solo menos de 1.000, que suele ser que olvidó anotarlos
@@ -583,7 +585,7 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "", hist = null) {
     const T = OUT[k]; if (!T) return null; const q = v / m; return q <= T[0] || q >= T[1] ? { m, v, q } : null; };
   const num = ([k, l, f0, goal, fmt]) => { const f = (r) => (revNo(r.x, k) ? null : f0(r)), a = agg(R, f), pa = agg(pR, f);
     const O = new Map(R.map((r) => [r, outlier(k, f, r)]).filter(([, o]) => o)), aClean = O.size ? agg(R.filter((r) => !O.has(r)), f) : null;
-    const otip = (o) => o.low1k ? `Menos de 1.000 pasos (${fmt(o.v)}): ¿se le olvidó anotarlos o no llevó el celular?` : `Muy fuera de lo habitual: ${fmt(o.v)} vs ~${fmt(o.m)} de costumbre${o.q ? ` (${o.q >= 1 ? "×" + String(r1(o.q)).replace(".", ",") : String(Math.round(o.q * 100)) + " %"})` : ""}. Puede mover el promedio de toda la semana: ¿hizo algo distinto ese día o fue un error al anotar?`;
+    const otip = (o) => o.ampm ? `${fmt(o.v)} h de sueño (${o.v < 4 ? "menos de 4" : "más de 10"}): ¿se equivocó entre am y pm al anotar?` : o.low1k ? `Menos de 1.000 pasos (${fmt(o.v)}): ¿se le olvidó anotarlos o no llevó el celular?` : `Muy fuera de lo habitual: ${fmt(o.v)} vs ~${fmt(o.m)} de costumbre${o.q ? ` (${o.q >= 1 ? "×" + String(r1(o.q)).replace(".", ",") : String(Math.round(o.q * 100)) + " %"})` : ""}. Puede mover el promedio de toda la semana: ¿hizo algo distinto ese día o fue un error al anotar?`;
     // v1.113.0 (Joaquín): en Alimentación, el ⚠ lleva al día en "macros del día a día" con lo que comió ese día abierto
     const FOODK = ["kcal", "cho", "fat", "prot"].includes(k);
     const cellO = (r) => { const h = cell(k, f0(r), goal, fmt, r.x), o = O.get(r); return o ? h.replace(/<\/td>$/, ` <span class="outl${FOODK ? " go" : ""}" data-tip="${esc(otip(o) + (FOODK ? " · Toca para ver lo que comió ese día." : ""))}"${FOODK ? ` data-a="goFoodDay" data-d="${r.d}"` : ""}>⚠</span></td>`).replace(/^<td class="/, '<td class="hasout ') : h; };
@@ -1454,7 +1456,7 @@ function dayFoods(x, d, photos = []) {
 }
 function macroTable(c, days, regDays, photos = []) {
   const cnt = regDays.filter((d) => !revNo(days[d], "food")), n = cnt.length || 1, meta = { kcal: c.kcal, cho: c.cho, fat: c.fat, prot: c.prot }, K = ["kcal", "cho", "fat", "prot"];
-  const cls = (v, m, k) => { if (!m) return ""; const e = Math.abs(v - m) / m; if (k === "prot" && v > m) return "okc"; return e <= 0.05 ? "okc" : e <= 0.1 ? "lowc" : "hic"; };
+  const cls = (v, m, k) => judge(k, v, m, c.phase || ""); // v1.132.3: mismo criterio que "La semana en números"
   const pct = (v, m) => { if (!m) return ""; const x = Math.round((Math.abs(v - m) / m) * 100); return `<small class="pc">${x ? `${v >= m ? "+" : "−"}${x}%` : "≈"}</small>`; };
   const tot = regDays.map((d) => [d, dayTotals(days[d])]), avgT = {}; for (const k of K) avgT[k] = tot.filter(([d]) => !revNo(days[d], "food")).reduce((a, [, t]) => a + t[k], 0) / n;
   const low = tot.length > 1 ? tot.reduce((a, b) => (b[1].kcal < a[1].kcal ? b : a))[0] : null;
@@ -1463,7 +1465,7 @@ function macroTable(c, days, regDays, photos = []) {
     ${tot.map(([d, t]) => { const bad = kcalOff(t), cul = bad ? badItems(days[d]) : []; return `<tr class="dayrow" data-a="dayTog" data-d="${d}"><td><span class="tw">▸</span> ${fmtDate(d, true)}${revNo(days[d], "food") ? ' <span class="badge" title="El cliente indicó que le faltó registrar y no se acuerda">no cuenta en el promedio</span>' : revOk(days[d], "food") ? ' <span class="badge g" title="En la revisión del check-in confirmó que comió eso">confirmado</span>' : d === low ? ' <span class="badge">el más bajo</span>' : ""}${bad ? ` <span class="badge y" title="${esc(cul.map((x) => x.name).join(", "))}">⚠ kcal ≠ macros</span>` : ""}</td>${K.map((k) => revNo(days[d], "food") ? `<td class="muted"><s>${r0(t[k])}</s></td>` : `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>${bad && cul.length ? `<tr class="kcbad"><td colspan="5">Revisar: ${cul.map((x) => `<b>${esc(x.name)}</b> (${r0(x.k)} kcal, macros suman ${r0(x.km)})`).join(" · ")}</td></tr>` : ""}<tr class="dayfoods" hidden><td colspan="5">${dayFoods(days[d], d, photos)}</td></tr>`; }).join("")}
     <tr class="avgrow"><td><b>Promedio</b></td>${K.map((k) => `<td class="${cls(avgT[k], meta[k], k)}"><b>${r0(avgT[k])}</b> ${pct(avgT[k], meta[k])}</td>`).join("")}</tr>
     <tr class="muted"><td>Meta</td>${K.map((k) => `<td>${meta[k] || "–"}</td>`).join("")}</tr></table>
-    <p class="muted small">Verde ±5 % · amarillo 6–10 % · rojo más de 10 % de la meta (proteína sobre la meta cuenta como bien). El % del promedio es la diferencia con la meta.</p>`;
+    <p class="muted small">Mismos colores que en “La semana en números” (según la meta y la etapa). El % del promedio es la diferencia con la meta.</p>`;
 }
 act("goFoodDay", (el) => { const tr = document.querySelector(`tr.dayrow[data-d="${el.dataset.d}"]`); if (!tr) return toast("Ese día no tiene comidas registradas");
   let n = tr.nextElementSibling; while (n && !n.classList.contains("dayfoods")) n = n.nextElementSibling; if (n?.hidden) { n.hidden = false; tr.classList.add("open"); }
@@ -1984,10 +1986,11 @@ function replyCard(r) {
   ${r.viewed ? `<p class="small muted">Vio el ${Math.round(r.viewed)} % del video</p>` : ""}</div>`;
 }
 act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.dataset.w}`, { seen: true }); resetAlerts(); refresh(); });
-act("recStart", async (el) => {
-  const cid = CW.cid, week = el.dataset.w, cn = (await getClient(cid))?.name || "cliente";
+act("recStart", (el) => recordRetro(el.dataset.w));
+async function recordRetro(week) {
+  const cid = CW.cid, cn = (await getClient(cid))?.name || "cliente";
   await startRecording({ name: `Retro ${cn} semana ${+String(week).replace(/\D/g, "")}`, guideHtml: recGuideHtml(), onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
-});
+}
 // ---------- Grabar en cualquier momento (no solo la retro semanal): ej. un video de bienvenida mostrando la app con "Ver como cliente".
 // Al terminar: subir a Drive y mandárselo al cliente (clients/{id}/videos: le aparece en el inicio hasta que lo vea y queda en Más → Videos de tu coach),
 // o solo copiar el link, o descargarlo.
@@ -1999,6 +2002,9 @@ const recGuideHtml = () => { const t = document.querySelector("#mgtab .mtt"), p 
   return (t ? `<div class="card"><div class="card-t">🎯 Metas</div><div class="scroll-x">${t.outerHTML}</div></div>` : "") + (p ? p.outerHTML : ""); };
 act("recFree", async (el) => {
   const cid = el.dataset.cid || S.preview?.cid || CW?.cid || null;
+  // v1.132.3 (Joaquín): grabando desde Check-in es la retro de la semana, aunque se toque "🎥 Grabar video"
+  const retro = document.querySelector('[data-a="recStart"][data-w]');
+  if (retro && cid === CW?.cid) return recordRetro(retro.dataset.w);
   const fn = cid ? (await getClient(cid))?.name : "";
   await startRecording({ name: `Video ${fn || "IMA"}`, guideHtml: recGuideHtml(), onDone: ({ blob, secs }) => { if (FREEREC?.url) URL.revokeObjectURL(FREEREC.url); FREEREC = { cid, blob, secs, url: URL.createObjectURL(blob) }; freeRecSheet(); } });
 });

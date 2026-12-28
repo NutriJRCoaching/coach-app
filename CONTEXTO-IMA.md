@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.132.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.132.3**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1579,3 +1579,8 @@ Pedido de Joaquín: diseñar ocupaba mucho espacio y había que saltar de un lad
 **Diseño** (lienzo "IMA · vista previa del rediseño", bloque CSS v1.127.0): tarjetas sin borde; entreno de hoy arriba (`.train-hero`); calorías y macros juntas (`.kcard`; el aro va a #semana y los macros a #comida); Comida con barra; Mi plan sin contornos de color; calendarios con tinte (`--dc`, `--rc`, `--pc`); Pasos con últimos 7 días; Timeline con etapa y semanas en filas (`weeksList`), la tabla completa plegada. Panel: menú con todos los clientes por servicio y Resumen (`.sg2`) con los entrenamientos de la semana.
 
 Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en iPhone ni con el Firestore real.
+
+## v1.132.3 (28-dic)
+- "La semana en números": el ⚠ de sueño sale solo bajo 4 h o sobre 10 h (posible error am/pm).
+- "Macros del día a día" usa los mismos colores que la semana en números (`judge`).
+- "🎥 Grabar video" tocado desde Check-in graba la **retro de la semana** (`recordRetro`), no un video suelto.
