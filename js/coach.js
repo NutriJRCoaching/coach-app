@@ -20,7 +20,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { sessionProgress, revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
+import { renameLift, addAka, sessionProgress, revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -1103,7 +1103,7 @@ function blockGrid(c, r, sessions, rv) {
   return `<div class="card blk" data-rdirty><div class="row between"><div class="card-t">${esc(r.name)} · semana a semana</div><span class="row gap">${rs.k === "ok"
     ? `<label class="revck on"><input type="checkbox" checked data-a-change="rRevUndo" data-id="${r.id}"> ✓ Revisada · ${rs.same ? "sin cambios" : "ajustes listos"} para la semana ${nextN}</label>`
     : `<label class="revck"><input type="checkbox" data-a-change="rRevOk" data-id="${r.id}" data-w="${T.key}" data-same="${hasCh ? "" : "1"}"> Marcar revisada · ${hasCh ? "ajustes listos" : "sin cambios"}</label>`}</span></div>
-  ${r.exercises.some((e) => lastWs(B.exs.find((x) => x.e.id === e.id)?.cells?.[B.weeks.filter((wk) => B.exs.find((x) => x.e.id === e.id)?.cells?.[wk]?.sets?.length).pop()])) ? `<p class="row gap small"><button class="btn tiny" data-a="wLastAll" data-rid="${r.id}">⤵ Kg sugerido = lo que hizo en su última sesión (todos los ejercicios)</button><span class="muted">Después ajustas a mano los que quieras subir o bajar.</span></p>` : ""}
+  ${r.exercises.some((e) => lastWs(B.exs.find((x) => x.e.id === e.id)?.cells?.[B.weeks.filter((wk) => B.exs.find((x) => x.e.id === e.id)?.cells?.[wk]?.sets?.length && !B.exs.find((x) => x.e.id === e.id).cells[wk].replaced).pop()])) ? `<p class="row gap small"><button class="btn tiny" data-a="wLastAll" data-rid="${r.id}">⤵ Kg sugerido = lo que hizo en su última sesión (todos los ejercicios)</button><span class="muted">Después ajustas a mano los que quieras subir o bajar.</span></p>` : ""}
   <label>Comentario general de la rutina (lo ve al empezarla)<textarea rows="2" data-a-change="rNote" placeholder="Ej: Esta semana sube un poco el peso en los multiarticulares y cuida la bajada en todo.">${esc(r.note || "")}</textarea></label>
   <div class="bxs">${r.exercises.map((e, k) => { const cs = B.exs.find((x) => x.e.id === e.id)?.cells || {};
     // v1.66 (pedido de Joaquín): lo que cambia respecto de lo indicado la semana anterior (series, reps o RIR) se pinta en rojo
@@ -1112,18 +1112,21 @@ function blockGrid(c, r, sessions, rv) {
     const lm = limitsFor(c, e.name, RE?.lib || []);
     // v1.106.2 (Joaquín: "ocupa mucho espacio… prefiero más largo para abajo que para los lados"): un bloque por ejercicio.
     // Izquierda: la ÚLTIMA sesión vs la anterior. Derecha: lo que va a hacer. Debajo, las semanas anteriores en una línea cada una.
-    const wd = B.weeks.filter((wk) => cs[wk]?.sets?.length), lk = wd[wd.length - 1], last = lk ? cs[lk] : null, pv = wd.length > 1 ? cs[wd[wd.length - 2]] : null;
+    const wd = B.weeks.filter((wk) => cs[wk]?.sets?.length), lk = wd[wd.length - 1], last = lk ? cs[lk] : null;
+    // v1.136.0: un reemplazo SOS es otro ejercicio: cada semana se compara con la anterior en que hizo ese mismo
+    const like = (a, b) => (!a.replaced && !b.replaced) || a.name === b.name, before = (i) => cs[wd.slice(0, i).filter((w) => like(cs[w], cs[wd[i]])).pop()] || null;
+    const pv = last ? before(wd.length - 1) : null, own = [...wd].reverse().map((w) => cs[w]).find((x) => !x.replaced) || null;
     const V = last ? cellVerdict(last, pv) : null;
-    const line = (wk) => { const cl = cs[wk], i = wd.indexOf(wk), p = i > 0 ? cs[wd[i - 1]] : null, v = cellVerdict(cl, p);
+    const line = (wk) => { const cl = cs[wk], p = before(wd.indexOf(wk)), v = cellVerdict(cl, p);
       return `<div class="hl"><span class="hw">Sem ${+wk.slice(1)}</span><span class="muted">${cl.date ? fmtDate(cl.date) : ""}</span><span class="hp">${esc(planStr(cl.plan) || "libre")}</span><span class="hs">${cl.sets.map((y) => `${fW(y.w) || "–"}×${y.r || "–"}${y.w2 !== undefined ? ` | ${fW(y.w2) || "–"}×${y.r2 || "–"}` : ""}`).join(" · ")}</span>${v ? `<span class="hv ${v.k}">${v.t}</span>` : ""}${cl.notes.length ? `<span class="cnote in" data-tip="${esc(cl.notes.join("\n"))}">💬</span>` : ""}</div>`; };
     const older = wd.slice(0, -1).slice(-3).reverse();
-    const vs1 = (() => { if (wd.length < 2) return ""; const f = cs[wd[0]].sets, l = last.sets; const out = l.slice(0, 2).map((y, j) => { const a = f[j]; if (!a || y.w === "" || a.w === "" || y.w == null || a.w == null) return ""; const dw = r1((+y.w || 0) - (+a.w || 0)), dr = repsDelta(y, a); return `S${j + 1} <b class="${dw > 0 ? "g" : dw < 0 ? "r" : ""}">${dw > 0 ? "+" : ""}${fW(dw)} kg</b> <span class="${dr > 0 ? "g" : dr < 0 ? "r" : "muted"}">${dr > 0 ? "+" : ""}${dr} reps</span>`; }).filter(Boolean); return out.length ? `<div class="hl vs1l" data-tip="Última sesión vs la primera de esta rutina (reps contando el RIR)"><span class="hw">vs 1ª vez</span>${out.join(" · ")}</div>` : ""; })();
+    const vs1 = (() => { const fw = wd.find((w) => like(cs[w], last || {})); if (!fw || fw === lk) return ""; const f = cs[fw].sets, l = last.sets; const out = l.slice(0, 2).map((y, j) => { const a = f[j]; if (!a || y.w === "" || a.w === "" || y.w == null || a.w == null) return ""; const dw = r1((+y.w || 0) - (+a.w || 0)), dr = repsDelta(y, a); return `S${j + 1} <b class="${dw > 0 ? "g" : dw < 0 ? "r" : ""}">${dw > 0 ? "+" : ""}${fW(dw)} kg</b> <span class="${dr > 0 ? "g" : dr < 0 ? "r" : "muted"}">${dr > 0 ? "+" : ""}${dr} reps</span>`; }).filter(Boolean); return out.length ? `<div class="hl vs1l" data-tip="Última sesión vs la primera de esta rutina (reps contando el RIR)"><span class="hw">vs 1ª vez</span>${out.join(" · ")}</div>` : ""; })();
     return `<div class="bx"><div class="bx-h"><b>${k + 1}. ${esc(e.name || "—")}</b><button class="lnk" data-a="exTrendC" data-k="${k}" data-tip="1RM estimado sesión a sesión">📈</button>${lm.length ? `<span class="limtag ${lm[0].mode}" data-tip="${esc(lm.map((l) => `${LIMIT_MODE[l.mode]}: ${l.title || l.target}${l.notes ? " · " + l.notes : ""}`).join("\n"))}">🩹 ${LIMIT_MODE[lm[0].mode]}</span>` : ""}${V ? `<span class="verd ${V.k}">${V.t}</span>` : ""}${last?.tech === "mejor" ? `<span class="badge tech-mejor">técnica ↑</span>` : ""}${last?.replaced ? `<span class="repl" data-tip="${esc("Hizo un reemplazo: " + (last.name || ""))}">⇄ reemplazo</span>` : ""}
         <span class="bx-opts"><label class="unick" data-tip="El cliente anota cada serie por lado (izquierda y derecha)"><input type="checkbox" ${(e.uni ?? isUniName(e.name)) ? "checked" : ""} data-a-change="exUni" data-rid="${r.id}" data-k="${k}"> Unilateral</label>${k < r.exercises.length - 1 || e.pair ? `<label class="unick" data-tip="Se hace seguido con el siguiente ejercicio y el descanso va después de los dos"><input type="checkbox" ${e.pair ? "checked" : ""} data-a-change="exPair" data-rid="${r.id}" data-k="${k}"> Biserie con el siguiente</label>` : ""}${k && r.exercises[k - 1]?.pair ? `<small class="pairtag">↳ en biserie con el anterior</small>` : ""}</span></div>
       <div class="bx-g"><div class="bx-last">${last ? `<div class="bx-lt"><b>Semana ${+lk.slice(1)}</b> · ${last.date ? fmtDate(last.date) : ""} · <span class="pl ${pv && planStr(pv.plan) !== planStr(last.plan) ? "chg" : ""}" data-tip="Lo que le indicaste">${esc(planStr(last.plan) || "libre")}</span></div>
           ${(() => { const fl = setFlags(last.sets); const side = (w, rr, rir) => `<b>${fW(w) || "–"}</b><span class="x">×</span><b>${rr || "–"}</b>${rirT(rir) ? `<small>${esc(rirT(rir))}</small>` : ""}`; return last.sets.map((y, j) => `<div class="sr"><i>S${j + 1}</i><span class="sv">${side(y.w, y.r, y.rir)}${y.w2 !== undefined ? `<span class="sep">|</span>${side(y.w2, y.r2, y.rir2 ?? y.rir)}` : ""}</span>${sugChip(y, last.plan?.[j])}${dChip(y, pv?.sets?.[j])}${fl[j]?.length ? `<span class="flag" data-tip="${esc(fl[j].join("\n"))}">!</span>` : ""}</div>`).join(""); })()}
           ${last.notes.map((n) => `<div class="cnote" data-tip="${esc(n)}">💬 ${esc(n)}</div>`).join("")}` : `<div class="muted small">Aún no lo hace${weeks.length ? "" : " (rutina sin entrenamientos)"}.</div>`}</div>
-        <div class="bx-next"><div class="bx-lt"><b>Semana ${nextN}</b> · lo que va a hacer ${lastWs(last) ? `<button class="lnk wlast" data-a="wLast" data-rid="${r.id}" data-k="${k}" data-ws="${lastWs(last)}" data-tip="Pone como kg sugerido de cada serie lo que hizo en su última sesión (${esc(lastWs(last).split(",").map((v) => v || "–").join(" · "))} kg)">⤵ kg de la última</button>` : ""} <label class="nser">Series <input type="number" min="0" max="10" value="${(e.sets || []).length}" data-a-change="gSets" data-rid="${r.id}" data-k="${k}" class="${base && base.length !== (e.sets || []).length ? "chg" : ""}" ${base ? `data-tip="La semana anterior: ${base.length} series"` : ""}></label></div>
+        <div class="bx-next"><div class="bx-lt"><b>Semana ${nextN}</b> · lo que va a hacer ${lastWs(own) ? `<button class="lnk wlast" data-a="wLast" data-rid="${r.id}" data-k="${k}" data-ws="${lastWs(own)}" data-tip="Pone como kg sugerido de cada serie lo que hizo en su última sesión (${esc(lastWs(last).split(",").map((v) => v || "–").join(" · "))} kg)">⤵ kg de la última</button>` : ""} <label class="nser">Series <input type="number" min="0" max="10" value="${(e.sets || []).length}" data-a-change="gSets" data-rid="${r.id}" data-k="${k}" class="${base && base.length !== (e.sets || []).length ? "chg" : ""}" ${base ? `data-tip="La semana anterior: ${base.length} series"` : ""}></label></div>
           <div class="psets">${(e.sets || []).map((x, j) => `<span class="ps"><small>S${j + 1}</small><input class="${dif(x.reps, j, "reps")}" ${base ? `data-base="${esc(bv(j, "reps") ?? "\u0000")}"` : ""} value="${esc(x.reps ?? "")}" data-a-change="setF" data-rid="${r.id}" data-k="${k}" data-j="${j}" data-f="reps" placeholder="8-10" title="Repeticiones de la serie ${j + 1}${base && bv(j, "reps") !== null ? ` (semana anterior: ${esc(bv(j, "reps") || "–")})` : ""}"><select class="${dif(x.rir, j, "rir")}" ${base ? `data-base="${esc(bv(j, "rir") ?? "\u0000")}"` : ""} data-a-change="setF" data-rid="${r.id}" data-k="${k}" data-j="${j}" data-f="rir" title="RIR de la serie ${j + 1}">${["", "F", 0, 1, 2, 3, 4, 5].map((v) => `<option value="${v}" ${String(x.rir ?? "") === String(v) ? "selected" : ""}>${v === "" ? "RIR –" : v === "F" ? "Fallo" : "RIR " + v}</option>`).join("")}</select><input class="kgs" value="${esc(x.w ?? "")}" data-a-change="setF" data-rid="${r.id}" data-k="${k}" data-j="${j}" data-f="w" placeholder="kg" inputmode="decimal" title="Kg sugerido de la serie ${j + 1} (opcional)"></span>`).join("") || '<span class="muted small">Pon cuántas series</span>'}</div>
           <input class="wnote" value="${esc(e.weekNote || "")}" data-a-change="exF" data-rid="${r.id}" data-k="${k}" data-f="weekNote" placeholder="Comentario del ejercicio (ej: controla la bajada)">${exVidCell(e, k)}</div></div>
       ${older.length || vs1 ? `<div class="bx-hist">${older.map(line).join("")}${vs1}</div>` : ""}</div>`; }).join("")}</div>
@@ -1170,7 +1173,7 @@ function routineEditor(r, lib) {
 // Así apareció "305" en un Jalón: era el kg de la Pantorrilla en Prensa (mismo n° de ejercicio en la otra rutina).
 const wrongR = (el) => { if (el.dataset.rid && el.dataset.rid !== RE?.r?.id) { toast("Ese cambio era de otra rutina: no se guardó. Vuelve a escribirlo en su rutina.", 4000); return true; } return false; };
 act("flagInfo", (el) => toast(el.title, 7000));
-act("exTrendC", async (el) => { const e = RE?.r?.exercises?.[+el.dataset.k]; if (!e) return; sheet("Progreso · " + e.name, exTrendHtml(exTrend(await getSessions(RE.cid), RE.r.id, e.id, e.name), e.name), { wide: true }); });
+act("exTrendC", async (el) => { const e = RE?.r?.exercises?.[+el.dataset.k]; if (!e) return; sheet("Progreso · " + e.name, exTrendHtml(exTrend(await getSessions(RE.cid), RE.r.id, e.id, e.name, e), e.name), { wide: true }); });
 // v1.68: el kg sugerido vale para una semana (r.wWeek). Al pasar a ajustar la semana siguiente se borra, siempre que esa
 // semana ya se usó (hizo la rutina esa semana o la semana ya pasó). Rutinas antiguas sin wWeek: se asume la semana que se ajusta ahora.
 function wWeekCheck(r, T, sessions, c) {
@@ -1244,11 +1247,19 @@ act("exUni", (el) => { if (wrongR(el)) return; RE.r.exercises[+el.dataset.k].uni
 act("exPair", (el) => { if (wrongR(el)) return; RE.r.exercises[+el.dataset.k].pair = el.checked; refresh(); });
 act("exF", async (el) => { if (wrongR(el)) return;
   const e = RE.r.exercises[+el.dataset.k], f = el.dataset.f;
+  if (f === "name") {
+    const v = el.value.trim(), lib = (await db.get("library/exercises"))?.items || [], l = lib.find((x) => x.name === v);
+    if (!v || v === e.name) return;
+    const same = renameLift(e, v, lib);
+    // v1.136.0: otro ejercicio = ejercicio nuevo, con sus propios datos y sin el kg, video ni tips del anterior
+    const t = same ? e : (RE.r.exercises[+el.dataset.k] = { id: uid(), name: v, sets: (e.sets || []).map(({ w, ...x }) => x), alts: [], ...(e.rest ? { rest: e.rest } : {}), ...(e.pair ? { pair: true } : {}) });
+    if (l) Object.assign(t, { libId: l.id, video: (same && t.video) || l.video || "", notes: (same && t.notes) || l.tips || "", alts: same && t.alts?.length ? t.alts : (l.alts || []).map((a) => ({ name: a.name, video: a.video || "", tips: a.tips || "" })) });
+    refresh(); return;
+  }
   if (f === "sets") e.sets = parseSets(el.value);
   else if (f === "alts") e.alts = el.value.split(";").map((x) => x.trim()).filter(Boolean).map((x) => { const [name, video] = x.split("|").map((y) => y.trim()); return { name, video: video || "" }; });
   else if (f === "rest") e[f] = num(el.value);
   else e[f] = el.value;
-  if (f === "name") { const lib = (await db.get("library/exercises"))?.items || []; const l = lib.find((x) => x.name === el.value); if (l) { e.video = e.video || l.video || ""; e.notes = e.notes || l.tips || ""; e.alts = e.alts?.length ? e.alts : (l.alts || []).map((a) => ({ name: a.name, video: a.video || "", tips: a.tips || "" })); e.libId = l.id; refresh(); } }
 });
 act("exAdd", () => { RE.r.exercises.push({ id: uid(), name: "", sets: [{ reps: "8-10", rir: 1 }, { reps: "8-10", rir: 1 }], alts: [] }); refresh(); });
 act("exDel", (el) => { RE.r.exercises.splice(+el.dataset.k, 1); refresh(); });
@@ -2470,7 +2481,7 @@ export async function libSyncRoutine(list) {
 // Cambia en las rutinas de TODOS los clientes los ejercicios (por nombre o libId) y reemplazos (por nombre) al ejercicio K.
 // También en la versión anterior guardada (changes.base) y en la rutina abierta, así no le aparece al cliente como modificación.
 async function routinesUse(K, names, oids = new Set()) {
-  const fixL = (L) => { let ch = 0; for (const x of L || []) { if (oids.has(x.libId) || names.has(nkEx(x.name))) { if (x.name !== K.name || x.libId !== K.id) ch++; x.name = K.name; x.libId = K.id; } for (const a of x.alts || []) if (names.has(nkEx(a.name)) && a.name !== K.name) { a.name = K.name; ch++; } } return ch; };
+  const fixL = (L) => { let ch = 0; for (const x of L || []) { if (oids.has(x.libId) || names.has(nkEx(x.name))) { if (x.name !== K.name || x.libId !== K.id) ch++; if (nkEx(x.name) !== nkEx(K.name)) addAka(x, x.name); x.name = K.name; x.libId = K.id; } for (const a of x.alts || []) if (names.has(nkEx(a.name)) && a.name !== K.name) { a.name = K.name; ch++; } } return ch; };
   let n = 0;
   for (const c of await db.list("clients")) for (const r of await db.list(`clients/${c.id}/routines`).catch(() => [])) {
     if (r.own) continue; const k = fixL(r.exercises); if (!k) continue; n += k;
@@ -2562,12 +2573,12 @@ async function libRename(e, old) {
   const nk = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   if (!old || nk(old) === nk(e.name)) return 0; let n = 0;
   for (const c of await db.list("clients")) for (const r of await db.list(`clients/${c.id}/routines`).catch(() => [])) {
-    let ch = false; for (const x of r.exercises || []) { if (x.libId === e.id || nk(x.name) === nk(old)) { x.name = e.name; x.libId = e.id; ch = true; n++; } for (const a of x.alts || []) if (nk(a.name) === nk(old)) { a.name = e.name; ch = true; } }
+    let ch = false; for (const x of r.exercises || []) { if (x.libId === e.id || nk(x.name) === nk(old)) { addAka(x, x.name); x.name = e.name; x.libId = e.id; ch = true; n++; } for (const a of x.alts || []) if (nk(a.name) === nk(old)) { a.name = e.name; ch = true; } }
     if (ch) await db.set(`clients/${c.id}/routines/${r.id}`, { exercises: r.exercises });
   }
   // v1.128.0: también en los borradores del bloque siguiente
   for (const c of await db.list("clients")) if (c.nextBlock?.routines) {
-    let ch = false; for (const r of c.nextBlock.routines) for (const x of r.exercises || []) if (x.libId === e.id || nk(x.name) === nk(old)) { x.name = e.name; x.libId = e.id; ch = true; }
+    let ch = false; for (const r of c.nextBlock.routines) for (const x of r.exercises || []) if (x.libId === e.id || nk(x.name) === nk(old)) { addAka(x, x.name); x.name = e.name; x.libId = e.id; ch = true; }
     if (ch) await db.set("clients/" + c.id, { nextBlock: c.nextBlock });
   }
   return n;
@@ -2607,7 +2618,7 @@ async function renShow() {
 act("renRev", async () => { toast("Revisando las rutinas de todos los clientes…"); await renShow(); });
 act("renBack", async (el) => {
   const x = RREV[+el.dataset.i]; if (!x) return; const r = await db.get(`clients/${x.cid}/routines/${x.rid}`), e = (r?.exercises || []).find((z) => z.id === x.exId); if (!e) return toast("Ya no está en la rutina");
-  e.name = x.was; delete e.libId; // sin libId: el ejercicio vuelve a tomar los datos del de la biblioteca con ese nombre (si existe)
+  addAka(e, e.name); e.name = x.was; delete e.libId; // sin libId: el ejercicio vuelve a tomar los datos del de la biblioteca con ese nombre (si existe)
   await db.set(`clients/${x.cid}/routines/${x.rid}`, { exercises: r.exercises }); toast(`${x.cname.split(" ")[0]} · ${x.rname}: vuelve a "${x.was}" ✓`); await renShow();
 });
 act("libGuess", async () => { const items = (await db.get("library/exercises"))?.items || []; let n = 0; items.forEach((e) => { if (!e.group) { const g = guessMuscle(e.name); if (g) { e.group = g; n++; } } }); await libSave("exercises", items); toast(`${n} ejercicios con grupo asignado (revísalos)`); refresh(); });

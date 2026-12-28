@@ -5,6 +5,8 @@ import { S } from "./state.js";
 import { ymd, addDays, weekInfo, e1rm, uid, esc, fmtDate, diffDays, parseYmd } from "./util.js";
 import { REAL_FOODS, realToFood } from "./realfoods.js";
 import { GROUPS } from "./foods.js";
+import { nkEx, sameEx as sameName, exTokens } from "./exnames.js";
+import { ownVideo } from "./exvideos.js";
 
 const C = (cid = S.cid) => "clients/" + cid;
 export const dayPath = (date, cid) => `${C(cid)}/days/${date}`;
@@ -279,7 +281,61 @@ export const refSet = (prev, exId, j) => prev?.exercises?.find((e) => e.exId ===
 // · Ejercicio original: solo cuenta cuando se hizo el original (no un reemplazo SOS que quedó en su lugar).
 // · Reemplazo SOS (e.replaced): la última vez que se hizo ese reemplazo (por nombre), aunque haya sido en otra semana o como extra.
 const normN = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-const sameEx = (y, e) => (e.replaced ? normN(y.name) === normN(e.name) : !y.replaced && (y.exId === e.exId || normN(y.name) === normN(e.name)));
+// v1.136.0 (Joaquín): CAMBIO DE EJERCICIO. Al cambiar un ejercicio en una rutina, el casillero (exId) podía quedar igual y heredaba los
+// pesos y el progreso del anterior. Ahora el mismo exId solo cuenta si además es el mismo ejercicio (sameLift); un cambio de NOMBRE sí
+// conserva su historial: por libId (renombrar en la biblioteca), por aka (nombres anteriores del ejercicio) o por esta lista.
+const RENAMED = [
+  ["Curl Martillo", "Curl Martillo con Mancuernas Bilateral Sentado"],
+  ["Remo Foco Dorsal Uni PL", "Remo Unilateral Alto en Máquina con Discos Agarre Supino"],
+  ["Remo T Trapecio y DP", "Remo T Agarre Neutro"],
+  ["SLDL o 45°", "SLDL en Máquina"],
+  ["PL Press Inclinado", "Press de Pecho Acostado en Máquina con Agarre Neutro"],
+  ["Remo Espalda Completa", "Remo con Apoyo en Pecho en Máquina Agarre Neutro"],
+  ["Hip Thrust BB", "Hip Thrust en Máquina con Peso Integrado"],
+  ["Press Militar Delt Ant", "Press Militar 90° en Máquina con Discos"],
+  ["Remo Foco Dorsal + Trapecio", "Remo Gironda Bilateral con Agarre Neutro 45° de Abducción de Codo"],
+  ["Remo Espalda Completa Máquina", "Remo Gironda Bilateral con Agarre Neutro 45° de Abducción de Codo"],
+  ["Extensión de Tríceps Trasnuca con Mancuernas", "Extensión de Tríceps Bilateral con Mancuernas Acostado"],
+  ["Hip Thrust en Máquina Pausa Arriba", "Hip Thrust en Máquina con Discos"],
+  ["Preacher Curl Unilateral DB", "Curl Predicador Unilateral con Mancuerna en Banco Scott"],
+  ["DB RDL (Straps)", "V Stance RDL con Mancuernas"],
+  ["DB Curl Sentada", "Curl de Bíceps con Mancuernas Bilateral Sentado"],
+  ["Extensión de Tríceps Apoyada", "Extensión de Tríceps Bilateral en Polea con Espalda Apoyada"],
+  ["Press Militar en Máquina/Smith", "Press Militar Recorrido Completo en Smith"],
+  ["Abdomen en Polea", "Crunch Abdominal en Polea de Espaldas"],
+  ["Pantorrilla Tempo 330 Prensa TG", "Pantorrilla en Prensa Technogym"],
+  ["Chest Press Hammer", "Press de Pecho HS Sentado en Máquina con Discos"],
+  ["Remo Unilateral en Banco Polea", "Remo Unilateral Alto en Polea Sentado"],
+  ["Preacher Curl Bilateral Hammer", "Curl Predicador Bilateral en Máquina"],
+  ["Pantorrilla Tempo 330 Parado", "Pantorrilla en Máquina Parado"],
+  ["Dip Machine Hammer Strength", "Fondos en Máquina Hammer Strength"],
+  ["Extensión de Tríceps en Polea Agarre V", "Extensión de Tríceps Bilateral en Polea con Espalda Apoyada"],
+  ["Preacher Curl en Máquina Bilateral", "Curl Predicador Bilateral en Máquina"]
+];
+const RN = new Set(RENAMED.map(([a, b]) => nkEx(a) + "|" + nkEx(b)));
+const renamed = (a, b) => nkEx(a) === nkEx(b) || RN.has(nkEx(a) + "|" + nkEx(b)) || RN.has(nkEx(b) + "|" + nkEx(a));
+const sameNamed = (a, b) => renamed(a, b) || sameName(a, b) || (!!ownVideo(a) && ownVideo(a) === ownVideo(b));
+const precise = (a, b) => { const x = exTokens(a || ""), y = exTokens(b || ""); return x.every((t) => y.includes(t)) || y.every((t) => x.includes(t)); };
+const hadName = (o, n) => (o?.aka || []).some((a) => nkEx(a) === nkEx(n));
+// ¿y (lo entrenado) y e (el ejercicio de ahora) son el mismo ejercicio, aunque se llamen distinto?
+export function sameLift(y, e) {
+  if (sameNamed(y.name, e.name) || hadName(e, y.name) || hadName(y, e.name)) return true;
+  const a = !y.replaced && y.libId, b = !e.replaced && e.libId;
+  return a && b ? a === b : precise(y.name, e.name);
+}
+// Lo que se planificó en un ejercicio de una sesión (si hubo reemplazo SOS, el original)
+const planned = (q) => (q.replaced ? { name: q.replacedFrom || q.orig?.name || q.name, libId: q.libId, aka: q.aka } : q);
+// El coach escribe otro nombre en un ejercicio de una rutina: true = es el mismo (queda con ese nombre y recuerda el anterior);
+// false = es OTRO ejercicio (quien llama crea uno nuevo, para que no herede pesos, setup ni progreso). lib = ítems de la biblioteca.
+export function renameLift(e, v, lib = []) {
+  if (!String(e.name || "").trim()) { e.name = v; return true; }
+  const l = lib.find((x) => nkEx(x.name) === nkEx(v));
+  if (!(sameNamed(e.name, v) || (precise(e.name, v) && !(l && e.libId && l.id !== e.libId)))) return false;
+  addAka(e, e.name); e.name = v; if (l) e.libId = l.id; else delete e.libId;
+  return true;
+}
+export const addAka = (e, old) => { if (old && !hadName(e, old)) e.aka = [...(e.aka || []), old].slice(-6); };
+const sameEx = (y, e) => (e.replaced ? renamed(y.name, e.name) : !y.replaced && ((y.exId === e.exId && sameLift(y, e)) || renamed(y.name, e.name)));
 const hasData = (y) => (y?.sets || []).some((z) => z.w !== "" || z.r !== "");
 // Entrenamiento en otro gimnasio (v1.57): session.otherGym = { name, keep: [exId…] }. Sus ejercicios NO sirven de referencia
 // ni cuentan para el progreso, salvo los de `keep` (mismo equipo, ej. mancuernas).
@@ -291,7 +347,7 @@ export function lastEx(sessions, s, e) {
   // serie de la última vez: primero por id; por nombre solo si ese ejercicio anterior no corresponde a otro ejercicio de la sesión de hoy.
   const ids = new Set((s.exercises || []).map((y) => y.exId).filter((id) => id && id !== e.exId));
   const ok = (x, y) => hasData(y) && exCounts(x, y);
-  const pick = (list) => { for (const x of list) { const L = x.exercises || []; const m = (!e.replaced && L.find((y) => !y.replaced && y.exId === e.exId && ok(x, y))) || L.find((y) => sameEx(y, e) && !ids.has(y.exId) && ok(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; } return null; };
+  const pick = (list) => { for (const x of list) { const L = x.exercises || []; const m = (!e.replaced && L.find((y) => !y.replaced && y.exId === e.exId && sameLift(y, e) && ok(x, y))) || L.find((y) => sameEx(y, e) && !ids.has(y.exId) && ok(x, y)); if (m) return { ex: m, date: x.date, sid: x.id }; } return null; };
   // v1.65.2 (pedido de Joaquín): primero la última sesión de ESTA MISMA rutina (ej. el lunes pasado para "Posterior A");
   // solo si en esta rutina nunca se hizo el ejercicio, la última vez en cualquier rutina.
   // v1.66.1 (Joaquín: "las comparaciones son de una sesión vs otra"): un ejercicio original se compara SOLO con la sesión anterior de su
@@ -301,7 +357,7 @@ export function lastEx(sessions, s, e) {
   const g = gymKey(s);
   if (g) {
     const here = before.filter((x) => gymKey(x) === g), okG = (x, y) => hasData(y);
-    const pickG = (list) => { for (const x of list) { const L = x.exercises || []; const m = (!e.replaced && L.find((y) => !y.replaced && y.exId === e.exId && okG(x, y))) || L.find((y) => sameEx(y, e) && !ids.has(y.exId) && okG(x, y)); if (m) return { ex: m, date: x.date, sid: x.id, gym: x.otherGym.name, otherR: x.routineId !== s.routineId }; } return null; };
+    const pickG = (list) => { for (const x of list) { const L = x.exercises || []; const m = (!e.replaced && L.find((y) => !y.replaced && y.exId === e.exId && sameLift(y, e) && okG(x, y))) || L.find((y) => sameEx(y, e) && !ids.has(y.exId) && okG(x, y)); if (m) return { ex: m, date: x.date, sid: x.id, gym: x.otherGym.name, otherR: x.routineId !== s.routineId }; } return null; };
     const r = (s.routineId && pickG(here.filter((x) => x.routineId === s.routineId))) || pickG(here); if (r) return r;
   }
   if (s.routineId) { const same = pick(before.filter((x) => x.routineId === s.routineId)); if (same || !e.replaced) return same; }
@@ -415,7 +471,7 @@ export function routineFor(r, weekKey, sessions) {
   // Lo fijo del ejercicio (unilateral) se toma siempre de la versión actual
   // v1.111.4 (Joaquín: "le cambié el nombre al press de un cliente y en la vista cliente sigue el video anterior"): nombre, video,
   // tips, tempo, descanso y reemplazos son lo fijo del ejercicio → se ven al tiro; solo series/reps/RIR/kg esperan a la semana siguiente.
-  const FIX = ["name", "libId", "video", "notes", "tempo", "rest", "alts"];
+  const FIX = ["name", "libId", "aka", "video", "notes", "tempo", "rest", "alts"];
   ex = ex.map((o) => { const cur = (r.exercises || []).find((x) => x.id === o.id); if (!cur) return o; const fx = {}; for (const k of FIX) if (cur[k] !== undefined) fx[k] = cur[k];
     return { ...o, ...fx, ...(cur.uni != null ? { uni: cur.uni } : {}), pair: !!cur.pair }; });
   return { ...r, exercises: ex, note: ch.baseNote ?? r.note, changes: null, pending: wk };
@@ -473,7 +529,7 @@ export function newSession(client, routine0, date = ymd(), sessions = null) {
       // v1.68: el kg sugerido es de una semana (routine.wWeek); si es de otra semana no se muestra
       const sides = e.uni ?? isUniName(e.name), tg = (e.sets || []).map((x) => (staleW && x.w != null ? (({ w, ...o }) => o)(x) : x));
       return {
-        exId: e.id, name: e.name, ...(e.libId ? { libId: e.libId } : {}), ...(e.alt ? { alt: true } : {}), video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
+        exId: e.id, name: e.name, ...(e.libId ? { libId: e.libId } : {}), ...(e.aka ? { aka: e.aka } : {}), ...(e.alt ? { alt: true } : {}), video: e.video || "", inc: e.inc || 2.5, rest: e.rest || null, notes: e.notes || "", tempo: e.tempo || "", weekNote: e.weekNote || "", wSug: e.wSug || "", weekVideo: e.weekVideo?.url ? e.weekVideo : null,
         target: sides ? splitSides(tg) : tg, alts: e.alts || [], changed: mods.ids.has(e.id), chg: mx[e.id] || [], sides, pair: !!e.pair,
         sets: sides ? splitSides(tg.map(blankSet), blankSet) : tg.map(blankSet), tech: ""
       };
@@ -1110,7 +1166,7 @@ export function routineBlock(routine, sessions) {
     for (const wk of weeks) {
       // la última sesión de esa semana donde el ejercicio cuenta (las de otro gimnasio no, salvo los ejercicios que se mantienen)
       let s = null, x = null;
-      for (const ss of [...byWeek.get(wk)].reverse()) { const y = ss.exercises.find((q) => q.exId === e.id) || ss.exercises.find((q) => q.name === e.name); if (y && exCounts(ss, y)) { s = ss; x = y; break; } }
+      for (const ss of [...byWeek.get(wk)].reverse()) { const y = ss.exercises.find((q) => q.exId === e.id && sameLift(planned(q), e)) || ss.exercises.find((q) => renamed(q.name, e.name)); if (y && exCounts(ss, y)) { s = ss; x = y; break; } }
       if (!x) continue;
       const tg = x.sides ? (x.target || []).filter((_, k) => k % 2 === 0) : x.target || [];
       const sets = [];
@@ -1253,7 +1309,7 @@ export function blockRoutines(sessions, from, to) {
   for (const s of sessions.filter((x) => x.status === "fin" && x.routineId && x.weekKey >= from && x.weekKey <= to).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))) {
     if (!M.has(s.routineId)) M.set(s.routineId, { id: s.routineId, name: s.routineName || "Rutina", exercises: [] });
     const r = M.get(s.routineId);
-    for (const e of s.exercises || []) if (!e.extra && e.exId && !r.exercises.some((y) => y.id === e.exId)) r.exercises.push({ id: e.exId, name: (e.replaced && (e.replacedFrom || e.orig?.name)) || e.name });
+    for (const e of s.exercises || []) if (!e.extra && e.exId && !r.exercises.some((y) => y.id === e.exId && sameLift(planned(e), y))) r.exercises.push({ id: e.exId, ...planned(e) });
   }
   return [...M.values()].reverse();
 }
@@ -1273,7 +1329,7 @@ export function lastDone(sessions, e) {
   const n = normN(e?.name); if (!n) return null;
   for (const s of (sessions || []).filter((x) => x.status === "fin").sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))) {
     const L = (s.exercises || []).filter((y) => hasData(y) && exCounts(s, y));
-    const y = L.find((q) => q.exId === e.id && !q.replaced) || L.find((q) => normN(q.name) === n);
+    const y = L.find((q) => q.exId === e.id && !q.replaced && sameLift(q, e)) || L.find((q) => renamed(q.name, e.name));
     if (y) return { ex: y, date: s.date };
   }
   return null;
@@ -1307,7 +1363,7 @@ export function blockSummary(routines, sessions, from, to) {
   for (const r of routines) {
     const B = routineBlock(r, ss); if (!B.weeks.length) continue;
     const ex = B.exs.map(({ e, cells }) => {
-      const ks = B.weeks.filter((w) => cells[w]?.sets?.length); if (ks.length < 2) return { e, v: null, n: ks.length };
+      const ks = B.weeks.filter((w) => cells[w]?.sets?.length && !cells[w].replaced); if (ks.length < 2) return { e, v: null, n: ks.length };
       const a = cells[ks[0]], b = cells[ks[ks.length - 1]];
       return { e, a, b, wa: ks[0], wb: ks[ks.length - 1], v: blockVerdict(a.sets, b.sets) };
     });
@@ -1346,10 +1402,10 @@ export function paceTxt(p) {
 // 1RM = kg × 36 / (37 − (reps + RIR)). Fallo o sin RIR = RIR 0. Se descartan series con reps + RIR > 12 (las fórmulas fallan más ahí)
 // y las de otro gimnasio. Solo sesiones de la MISMA rutina (regla de Joaquín: se compara sesión vs sesión de la misma rutina).
 export function e1rmB(w, r, rir) { const W = +w, eff = (+r || 0) + (rir === "F" || rir === "" || rir == null ? 0 : +rir); if (!(W > 0) || !(+r > 0) || eff > 12) return null; return (W * 36) / (37 - eff); }
-export function exTrend(sessions, routineId, exId, name) {
+export function exTrend(sessions, routineId, exId, name, lift = {}) {
   const out = [];
   for (const s of sessions.filter((x) => x.status === "fin" && (!routineId || x.routineId === routineId)).sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0))) {
-    const e = (s.exercises || []).find((q) => (exId && q.exId === exId && !q.replaced) || q.name === name); if (!e || !exCounts(s, e)) continue;
+    const e = (s.exercises || []).find((q) => (exId && q.exId === exId && !q.replaced && sameLift(q, { ...lift, name })) || renamed(q.name, name)); if (!e || !exCounts(s, e)) continue;
     let best = null; for (const t of e.sets || []) { const v = e1rmB(t.w, t.r, t.rir); if (v && (!best || v > best.v)) best = { v, w: t.w, r: t.r, rir: t.rir }; }
     if (best) out.push({ date: s.date, ...best });
   }

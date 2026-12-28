@@ -245,7 +245,7 @@ function planTable(ex) {
   const ri = refInfo(prev, ex.exId), step = ex.sides ? 2 : 1, rows = [];
   // v1.128.0: rutina nueva con un ejercicio que ya hacía en el bloque anterior → no se muestra el peso de antes, sino uno sugerido desde ese
   const T1 = ex.sides ? ex.target.filter((_, k) => k % 2 === 0) : ex.target, S1 = S.session;
-  const before = !ri?.sets?.length && !S1?.otherGym ? sugFor((S.allSess || []).filter((x) => x.id !== S1?.id && (x.startedAt || 0) < (S1?.startedAt || Infinity)), { id: ex.exId, name: ex.name, sets: T1 }) : null;
+  const before = !ri?.sets?.length && !S1?.otherGym ? sugFor((S.allSess || []).filter((x) => x.id !== S1?.id && (x.startedAt || 0) < (S1?.startedAt || Infinity)), { id: ex.exId, name: ex.name, ...(ex.replaced ? {} : { libId: ex.libId, aka: ex.aka }), sets: T1 }) : null;
   for (let j = 0; j < ex.target.length; j += step) {
     const t = ex.target[j] || {}, ref = refSet(prev, ex.exId, j), ref2 = ex.sides ? refSet(prev, ex.exId, j + 1) : null;
     const rf = (x) => x && (x.w !== "" || x.r !== "") ? `<b>${esc(kgTxt(x.w) || "–")} × ${x.r || "–"}</b>${x.rir !== "" && x.rir != null ? ` · ${x.rir === "F" ? "fallo" : "RIR " + x.rir}` : ""}${x.tech ? ` <span class="tc ${x.tech}">${x.tech === "peor" ? "↓" : x.tech === "mejor" ? "↑" : "="}</span>` : ""}` : "";
@@ -473,7 +473,7 @@ function sosUsed(ex) {
     for (const y of x.exercises || []) if (y.replaced && (y.exId === ex.exId || y.replacedFrom === orig) && !seen.has(y.name.toLowerCase())) seen.set(y.name.toLowerCase(), { name: y.name, date: x.date });
   return [...seen.values()];
 }
-act("exTrend", () => { const ex = cur(); sheet("Progreso · " + exg(ex.name), exTrendHtml(exTrend(S.allSess || [], S.session.routineId, ex.replaced ? "" : ex.exId, ex.name), ex.name)); });
+act("exTrend", () => { const ex = cur(); sheet("Progreso · " + exg(ex.name), exTrendHtml(exTrend(S.allSess || [], S.session.routineId, ex.replaced ? "" : ex.exId, ex.name, ex), ex.name)); });
 // v1.88.0 (Joaquín): el cliente solo elige entre los reemplazos que dejó el coach: los marcados en la biblioteca para ese ejercicio
 // (lib item `subs`) + los de su rutina (ex.alts). Ya no se escribe un nombre libre (se perdía después).
 const nkS = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();

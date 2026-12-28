@@ -9,7 +9,7 @@
 import { db } from "./db.js";
 import { toast } from "./ui.js";
 import { esc, ymd, addDays, parseYmd, weekInfo, dayTotals, sleepHours, sum, avg } from "./util.js";
-import { getClient, getSessions, getDays, applyStage, exCounts, exGroup, MUSCLES, isUniName, repsEff, e1rmB, weightCorr, foodCounts, revNo, progPhotos, PHOTO_TYPES, MEASURE_ZONES } from "./data.js";
+import { getClient, getSessions, getDays, sameLift, applyStage, exCounts, exGroup, MUSCLES, isUniName, repsEff, e1rmB, weightCorr, foodCounts, revNo, progPhotos, PHOTO_TYPES, MEASURE_ZONES } from "./data.js";
 import { readiness } from "./sessinfo.js";
 
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -54,8 +54,10 @@ export function blockData({ c, from, to, sessions, days, photos = [], lib = [], 
     const en = { date: s.date, wk: s.weekKey, sets, one: weak(sets[0]), sides: !!x.sides, tech, notes: (x.sets || []).map((a) => a.note).filter(Boolean), gym: G.at, cg: norm(G.away ? G.home : G.at) };
     if (!exCounts(s, x)) { const k = norm(G.at) + "|" + s.routineId + "|" + x.exId; if (!away.has(k)) away.set(k, { gym: G.at, name: x.name, routine: s.routineName, L: [] }); away.get(k).L.push(en); continue; }
     if (x.extra) continue;
-    const k = `${s.routineId || "x"}_${x.exId}`; if (!M.has(k)) M.set(k, { k, name: x.name, routine: s.routineName || "Rutina", all: [] });
-    const m = M.get(k); m.name = x.name; m.all.push(en);
+    // v1.136.0: si en ese casillero se cambió de ejercicio, cada uno tiene su propia fila
+    let k = `${s.routineId || "x"}_${x.exId}`; for (let n = 2; M.has(k) && !sameLift(M.get(k).lift, x); n++) k = `${s.routineId || "x"}_${x.exId}#${n}`;
+    if (!M.has(k)) M.set(k, { k, name: x.name, routine: s.routineName || "Rutina", all: [] });
+    const m = M.get(k); m.name = x.name; m.lift = x; m.all.push(en);
   }
   const exs = [...M.values()].map((m) => exercise(m, N, lib));
   const cmp = exs.filter((x) => x.v), cnt = (v) => cmp.filter((x) => x.v === v).length;

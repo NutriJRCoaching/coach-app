@@ -8,8 +8,7 @@ import { db } from "./db.js";
 import { S, refresh } from "./state.js";
 import { act, toast, confirmBox, sheet, closeSheet } from "./ui.js";
 import { esc, ymd, fmtDate, weekInfo, uid, r1 } from "./util.js";
-import { getClient, getRoutines, getSessions, routinesInOrder, routineColor, isRotation, targetWeek, weekPlan, sugFor, isUniName, tempoTxt, limitsFor, LIMIT_MODE, blockNow } from "./data.js";
-import { exTokens } from "./exnames.js";
+import { getClient, getRoutines, getSessions, routinesInOrder, routineColor, isRotation, targetWeek, weekPlan, sugFor, renameLift, isUniName, tempoTxt, limitsFor, LIMIT_MODE, blockNow } from "./data.js";
 import { ownVideo } from "./exvideos.js";
 import { undoSource, forget, flush } from "./undo.js";
 import { saveRoutine, exDiff, migrateWSug, muscleTotals, allTemplates, libSyncRoutine, resetAlerts, dropRE, endBlock } from "./coach.js";
@@ -143,9 +142,7 @@ act("bdF", async (el) => {
   if (f === "name") {
     if (!v || v === e.name) { refresh(); return; }
     // Otro ejercicio = ejercicio nuevo (si no, heredaría el último peso y el setup del anterior). Si solo se precisó el nombre, sigue siendo el mismo.
-    const a = exTokens(e.name), b = exTokens(v), same = a.every((t) => b.includes(t)) || b.every((t) => a.includes(t));
-    if (same) { e.name = v; const l = ((await db.get("library/exercises"))?.items || []).find((x) => x.name === v); if (l) e.libId = l.id; else delete e.libId; }
-    else {
+    if (!renameLift(e, v, (await db.get("library/exercises"))?.items || [])) {
       const ne = await fromLib({ id: uid(), name: v, sets: (e.sets || []).map(({ w, ...x }) => x), alts: [], ...(e.rest ? { rest: e.rest } : {}), ...(e.pair ? { pair: true } : {}) }); r.exercises[k] = ne; if (BD.open.delete(e.id)) BD.open.add(ne.id); if (BD.mode === "draft") autoKg(ne, sessions); refresh(); return; }
     auto();
   } else if (f === "n") { const n = Math.max(0, Math.min(10, +v || 0)); e.sets ||= []; while (e.sets.length < n) e.sets.push({ ...(e.sets[e.sets.length - 1] || { reps: "8-10", rir: 1 }) }); e.sets.length = n; auto(); }

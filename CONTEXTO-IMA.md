@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.134.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.136.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1628,3 +1628,11 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 
 ## v1.135.2 (28-dic)
 - Él confirmó mala señal ese día (datos móviles, wifi irregular). Hipótesis sin probar: la caché persistente de Firestore no abrió en su Android (ya pasó con la sesión, v1.90.2) y lo pendiente de subir se perdió al cerrar la app. La copia local ahora se guarda **antes** de leer el día.
+
+## v1.136.0 (28-dic) — Detectar el cambio de ejercicio
+- Reporte: tras cambiar ejercicios en una rutina, la tabla semana a semana y la referencia de pesos seguían usando el ejercicio anterior. Causa: el nombre se cambiaba sin cambiar el `id` del ejercicio, y todo lo que compara iba por `exId`.
+- `data.js` `sameLift(entrenado, actual)`: el mismo `exId` solo cuenta si además es el mismo ejercicio. Mismo nombre (o casi), `aka`, lista `RENAMED` (renombres anteriores) o mismo video → sí; si ambos tienen `libId` → manda el `libId`; sin `libId` → sí cuando un nombre solo precisa al otro. Lo usan `lastEx`/`prevFor`, récords, `routineBlock`, `blockRoutines`, `lastDone` (kg sugerido), `exTrend` e informe del bloque.
+- Al editar (tablero y "Ejercicios de…"): `renameLift`. Otro ejercicio = `id` nuevo y sin el kg, video ni tips del anterior; mismo ejercicio = guarda el nombre anterior en `e.aka` (también al renombrar o unir en la Biblioteca). **Todo código nuevo que compare historial debe usar `sameLift`, no solo `exId`.**
+- Reemplazo SOS en la tabla semana a semana: ya no se compara con el ejercicio original ni se usa su kg como "última sesión"; tampoco entra al resumen del bloque.
+- Las fotos/nota de setup (`exnotes/{exId}`) de cambios antiguos siguen asociadas al casillero.
+
