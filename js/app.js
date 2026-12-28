@@ -1,4 +1,5 @@
 import { LS } from "./util.js";
+import { recoverDays } from "./journal.js";
 // Arranque, inicio de sesión y navegación
 import { CONFIG } from "./config.js";
 import morphdom from "./vendor/morphdom.js";
@@ -199,6 +200,12 @@ setInterval(() => { if (!document.hidden && openCid && S.role === "client") mark
 // el cliente y al abrir de nuevo vuelve ahí (entrenamiento: hasta 4 horas; comida: hasta 15 minutos).
 const keepRoute = () => { if (S.cid && !S.preview && root.classList.contains("client")) LS.set("lastRoute", JSON.stringify({ cid: S.cid, h: location.hash, t: Date.now() })); };
 document.addEventListener("visibilitychange", () => { if (document.hidden) keepRoute(); });
+// v1.135.1: repone lo anotado en el día que no haya llegado al servidor (al abrir, al volver y al recuperar la señal)
+addEventListener("ima-toast", (e) => toast(e.detail, 7000));
+const recover = () => { if (!document.hidden && S.cid && !S.preview && root.classList.contains("client")) recoverDays(S.cid).then((n) => n && render()); };
+document.addEventListener("visibilitychange", () => setTimeout(recover, 2500));
+addEventListener("online", () => setTimeout(recover, 3000));
+setTimeout(recover, 6000); setInterval(recover, 5 * 60e3);
 function resumeHash(cid) {
   try {
     const x = JSON.parse(LS.get("lastRoute") || "{}"), age = Date.now() - x.t;

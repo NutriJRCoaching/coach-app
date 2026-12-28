@@ -1,4 +1,5 @@
 // Acceso a datos del cliente + lógica de entrenamiento compartida (cliente y coach)
+import { journal, watchSync } from "./journal.js";
 import { db } from "./db.js";
 import { S } from "./state.js";
 import { ymd, addDays, weekInfo, e1rm, uid, esc, fmtDate, diffDays, parseYmd } from "./util.js";
@@ -12,14 +13,17 @@ export const getDay = async (date, cid) => (await db.get(dayPath(date, cid))) ||
 // a escribir la 1 y la 2 tal como las tenía ESTE dispositivo, y podían pisar lo anotado en otro (celular y computador, o la vista del coach).
 export async function setDay(date, data, cid) {
   const path = dayPath(date, cid), prev = await getDay(date, cid);
-  if (db.unread?.(path)) return db.addTo(path, data);
+  const mine = !S.preview && (cid || S.cid) === S.cid; // solo lo que anota la persona en su propia app
+  if (db.unread?.(path)) { if (mine) { db.addTo(path, data); return watchSync(); } return db.addTo(path, data); }
   const out = {}, nz = (x) => (Array.isArray(x) && !x.length ? null : x ?? null), same = (a, b) => JSON.stringify(nz(a)) === JSON.stringify(nz(b));
   for (const [k, v] of Object.entries(data)) {
     if (["meals", "mealNotes", "supps", "recDone", "rev"].includes(k) && v && typeof v === "object" && !Array.isArray(v)) {
       const ch = Object.fromEntries(Object.entries(v).filter(([x, y]) => !same(y, prev[k]?.[x]))); if (Object.keys(ch).length) out[k] = ch;
     } else out[k] = v;
   }
-  return Object.keys(out).length ? db.set(path, out) : undefined;
+  if (mine) journal(path, data);
+  if (!Object.keys(out).length) return;
+  await db.set(path, out); if (mine) watchSync();
 }
 export async function getDays(from, to, cid) {
   // Semanas pasadas: se piden solo esos días. Lo reciente (10 días) y los tramos largos salen de la lista guardada en el dispositivo.

@@ -29,6 +29,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | Archivo | Qué hace |
 |---|---|
 | js/config.js | Firebase, `coachEmailHash` (SHA-256 del correo del coach; el correo NO va en el código), `vapidKey`, `appName`, `appVersion`, comidas por defecto |
+| js/journal.js | (v1.135.1) Copia en el celular de agua, sueño, peso, pasos y cardio; repone lo que falte en el servidor y avisa si no sube. **No importar ui.js** (data.js lo usa también scripts/reminders.mjs) |
 | js/db.js | Capa de datos (`get`, `list`, `set`, `del`, `watch`, auth). Lectura rápida: caché si ya se descargó + revisión del servidor en segundo plano (`onStale` → re-render). v1.17.1: **memoria de 20 s** (`remember`/`forget`) que entrega al instante lo ya leído y comparte lecturas iguales; al guardar se olvida el doc y su colección. El panel precarga las colecciones del cliente al abrir su ficha (era lento cambiar de pestaña) |
 | js/app.js | Login (recordar correo; la sesión siempre queda guardada), roles, `enterClient` (el coach como cliente, carga su rutina y sus metas una vez), render, transición `.enter`, aviso de actualización |
 | js/client.js | Vistas del cliente: inicio (campana de pendientes que se mueve, días con rutina abreviada), comida (Comida 1…N + "Agregar otra comida", sin mostrar hora, comidas con borde rojo brillante, voz, código de barras (lee una vez y espera ~1 s con "Cargando datos del producto…"), macros C/L/P de cada alimento bajo su nombre, renombrar alimento escaneado o registrado), agua (+200), peso (dos preguntas Sí/No: "¿En ayunas?" → `weightFast` y "¿Después de ir al baño?" → `weightBath`; obliga a responder ambas), progreso, ajustes (recordatorios, horario, avisos push, "Probar notificación"), pasos de ayer + informe de ayer en 3 niveles con confeti |
@@ -1618,3 +1619,9 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - El manual gratis NO trae reglas para estancamientos (eso está en su versión pagada): no se inventó un semáforo.
 - Probado en modo demo (escritorio).
 
+
+## v1.135.1 (28-dic) — Sueño y agua que se borraban
+- Reporte: lo anotado de sueño (mañana) y agua (tarde) desapareció y le llegó el aviso "llevas 0 L" (ese aviso lee el servidor). **Causa no encontrada**: ningún cambio de v1.134–1.135 escribe o borra esos campos.
+- Red de seguridad (`js/journal.js`): `setDay` guarda copia local (3 días) y `recoverDays` (al abrir, volver, recuperar señal y cada 5 min) la compara con el servidor y repone lo que falte. Aviso si en 20 s no sube. Efecto conocido: algo borrado desde otro dispositivo podría volver.
+- Si se repite: pedir si salió un aviso rojo "No se pudo guardar" o el de "todavía no se sube", y revisar el día en el panel. Lo perdido antes de esta versión no se recupera solo.
+- Probado en modo demo (borrando el día y reabriendo). No probado contra Firebase real.
