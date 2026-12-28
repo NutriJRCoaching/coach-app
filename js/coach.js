@@ -184,7 +184,7 @@ export async function coachView() {
   if (sec === "c" && cid) main = await clientPanel(cid, tab || "resumen", ALL[cid]);
   else if (sec === "lib") main = await library();
   else if (sec === "clientes") main = await overview(clients, ALL);
-  else { await loadBackupInfo(); main = hoyView(clients, ALL); }
+  else { await loadBackupInfo(); VIDT = (await db.get(VIDP).catch(() => null))?.items || []; main = hoyView(clients, ALL); }
   const nR = Object.values(ALL).reduce((t, v) => t + v.A.filter((a) => a.c === "r").length, 0), nY = Object.values(ALL).reduce((t, v) => t + v.A.filter((a) => a.c === "y").length, 0);
   // v1.117.0 (Joaquín: "no me has actualizado el panel con la vista nueva"): menú con íconos, arriba solo los clientes con
   // pendientes tuyos y el resto plegado en "Al día", por servicio. El cliente abierto siempre queda a la vista.
@@ -235,10 +235,24 @@ function hoyView(clients, ALL) {
   <div class="hoycols"><div class="hoyl">${items.length ? `<div class="side-g hoyh">Pendientes</div><div class="hoygrid">${[...byC.entries()].map(([cid, xs]) => { const c = clients.find((y) => y.id === cid) || {}; return `<div class="card hoyc ${xs.some((x) => x.c === "r") ? "urg" : ""}"><div class="row between"><a class="row hoyn" href="#coach/c/${cid}/resumen">${avatar(c)}<span><b>${esc(c.name || "")}</b><small class="muted">${esc(SERVICES[c.service] || "")}${c.startDate ? ` · semana ${weekInfo(c, ymd()).n}` : ""}</small></span></a><span class="row gap"><button class="btn tiny ghost" data-a="previewClient" data-id="${cid}" title="Ver como cliente">👁</button></span></div>${cMeta(c, ALL[cid]?.x)}
     ${xs.map((x) => `<div class="hoyrow"><button class="hoyi ${x.c}" data-a="hoyGo" data-i="${items.indexOf(x)}"><span class="dot"></span><span>${esc(x.t)}</span>›</button>${pdx(cid, x.t)}</div>`).join("")}</div>`; }).join("")}</div>`
     : `<div class="card center pad"><div class="big">🎉</div><p>No hay nada pendiente. Buen momento para revisar planes o grabar contenido.</p></div>`}</div>
-  <div class="hoyr">${waitCard(clients, ALL)}${ayerCard(clients, ALL)}</div></div>
+  <div class="hoyr">${waitCard(clients, ALL)}${ayerCard(clients, ALL)}${videoCard()}</div></div>
   ${paused.length ? `<p class="muted small">En pausa (sin pendientes ni check-ins): ${paused.map((c) => esc(c.name)).join(", ")}</p>` : ""}
   <p class="muted small">Toca un pendiente: se abre donde se resuelve y arriba te queda "Siguiente →" para pasar al próximo sin volver aquí. La tabla de todos tus clientes está en <a href="#coach/clientes"><b>Clientes</b></a>.</p>`;
 }
+// v1.131.0 (Joaquín): checklist de videos de ejecución pendientes. Vive en private/_videos (solo el coach lo lee).
+// Se marca solo cuando la app ya tiene el video de ese nombre; también se puede marcar a mano.
+const VIDP = "private/_videos";
+let VIDT = [];
+const vidDone = (x) => x.done || !!ownVideo(x.n);
+function videoCard() {
+  const left = VIDT.filter((x) => !vidDone(x)).length, groups = [...new Set(VIDT.map((x) => x.g))];
+  return `<details class="card" id="vidTodo"><summary class="card-t">🎥 Videos pendientes${VIDT.length ? ` <small>· ${left} de ${VIDT.length}</small>` : ""}</summary>
+  ${groups.map((g) => `<div class="side-g">${esc(g)}</div>${VIDT.map((x) => x.g !== g ? "" : `<label class="chk" style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" ${vidDone(x) ? "checked" : ""} data-a-change="vidTick" data-n="${esc(x.n)}"><span${vidDone(x) ? ' class="muted" style="text-decoration:line-through"' : ""}>${esc(x.n)}</span></label>`).join("")}`).join("")}
+  <div class="row gap mt"><input id="vidNew" placeholder="Agregar ejercicio por grabar"><button class="btn" data-a="vidAdd">＋</button></div></details>`;
+}
+const vidSave = async (fn) => { const items = fn((await db.get(VIDP))?.items || []); await db.set(VIDP, { items }, false); VIDT = items; refresh(); };
+act("vidTick", (el) => vidSave((L) => L.map((x) => (x.n === el.dataset.n ? { ...x, done: el.checked } : x))));
+act("vidAdd", () => { const n = $("#vidNew")?.value.trim(); if (!n) return; return vidSave((L) => (L.some((x) => x.n === n) ? L : [...L, { n, g: "Grabar", done: false }])); });
 // v1.120.1 (Joaquín: "no me aparece que mis clientes tengan pendiente enviar sus check-in"): lo que depende de cada cliente
 // (check-in sin enviar, pago vencido, entrenos atrasados…). No suma a tus pendientes, pero queda a la vista en Hoy. Check-ins primero.
 function waitCard(clients, ALL) {

@@ -1022,6 +1022,18 @@ export function gtxt(s, c = S.client) {
   return String(s).replace(/\b(lleno|orgulloso|adolorido|seguro|hambriento|satisfecho|recuperado|relajado|despierto|cansado|descansado|perdido|cómodo)(?![\wáéíóúñ])/gi, (w) => { const f = FEM[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
 }
 
+// v1.131.0 (Joaquín): nombres y tips de ejercicios en femenino para las clientas ("Leg Curl Sentada", "mantente erguida"). Solo cambia lo que
+// se MUESTRA: en la rutina y la biblioteca el ejercicio tiene un solo nombre (así calzan el video, el historial y las series por grupo).
+// "Torso/pecho erguido" habla del cuerpo, no de ella: queda igual.
+const EXF = { sentado: "sentada", parado: "parada", acostado: "acostada", arrodillado: "arrodillada", erguido: "erguida" };
+export function exg(s, c = S.client) {
+  if (!isFem(c) || !s) return s;
+  return String(s).replace(/((?:torso|tronco|cuerpo|pecho|cuello)\s+)?\b(sentado|parado|acostado|arrodillado|erguido)(?![\wáéíóúñ])/gi, (all, body, w) => {
+    if (body && /^erguido$/i.test(w)) return all;
+    const f = EXF[w.toLowerCase()]; return (body || "") + (w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f);
+  }).replace(/(párate alt)o(?![\wáéíóúñ])/gi, "$1a");
+}
+
 // ---------- Check-in: a qué semana corresponde
 // Si su día de check-in cae al inicio de la semana (≤ 2 días después de que parte, ej. domingo con semanas dom–sáb),
 // el check-in de ese día es el de la SEMANA ANTERIOR. ciOff = días desde el inicio de la semana hasta el día de check-in.
@@ -1201,7 +1213,7 @@ const dayTotals0 = (x) => { let k = 0; for (const items of Object.values(x?.meal
 // v1.89.0: color de cada grupo muscular (biblioteca)
 export const MUSCLE_COLORS = { Pecho: "#e11d48", Espalda: "#2563eb", Hombros: "#f59e0b", "Bíceps": "#8b5cf6", "Tríceps": "#ec4899", Antebrazos: "#a16207", "Cuádriceps": "#16a34a", Isquiotibiales: "#0d9488", "Glúteos": "#ea580c", Aductores: "#65a30d", Abductores: "#0891b2", Pantorrillas: "#6366f1", Abdomen: "#ca8a04", Cardio: "#dc2626", Otro: "#6b7280" };
 export const MUSCLES = ["Pecho", "Espalda", "Hombros", "Bíceps", "Tríceps", "Antebrazos", "Cuádriceps", "Isquiotibiales", "Glúteos", "Aductores", "Abductores", "Pantorrillas", "Abdomen", "Cardio", "Otro"];
-export const GUESS = [[/pantorr|gemel|calf/i, "Pantorrillas"], [/abduct/i, "Abductores"], [/aduct/i, "Aductores"], [/abdom|crunch|plancha|core/i, "Abdomen"], [/hip thrust|gl[uú]te|patada|kickback/i, "Glúteos"], [/leg curl|curl femoral|femoral|rdl|rumano|isquio|nordic/i, "Isquiotibiales"], [/leg ext|extensi[oó]n de cu[aá]d|sentadilla|squat|prensa|hack|zancada|estocada|bulgar/i, "Cuádriceps"], [/tr[ií]cep|dip|fondos|press franc/i, "Tríceps"], [/b[ií]cep|curl|preacher|martillo/i, "Bíceps"], [/elevaci|lateral|militar|deltoid|face pull|hombro|overhead/i, "Hombros"], [/jal[oó]n|remo|dominad|pull ?up|pull ?over|espalda|row/i, "Espalda"], [/press|pec ?fly|pecfly|apertura|pecho|chest|banca|cruce/i, "Pecho"], [/bici|trote|cinta|el[ií]ptic|cardio/i, "Cardio"]];
+export const GUESS = [[/pantorr|gemel|calf/i, "Pantorrillas"], [/abduct|abducci[oó]n de cadera/i, "Abductores"], [/aduct|aducci[oó]n de cadera/i, "Aductores"], [/abdom|crunch|plancha|core|leg raise|rotaci[oó]n de torso/i, "Abdomen"], [/hip thrust|gl[uú]te|patada|kickback/i, "Glúteos"], [/leg curl|curl femoral|femoral|s?rdl|sldl|piernas r[ií]gidas|rumano|isquio|nordic/i, "Isquiotibiales"], [/leg ext|extensi[oó]n de cu[aá]d|sentadilla|squat|prensa|hack|zancada|estocada|bulgar/i, "Cuádriceps"], [/tr[ií]cep|katana|dip|fondos|press franc/i, "Tríceps"], [/b[ií]cep|curl|preacher|martillo/i, "Bíceps"], [/elevaci|lateral|militar|deltoid|face pull|hombro|overhead/i, "Hombros"], [/jal[oó]n|remo|dominad|pull ?up|pull ?over|espalda|row/i, "Espalda"], [/press|pec ?fly|pecfly|apertura|pecho|chest|banca|cruce/i, "Pecho"], [/bici|trote|cinta|el[ií]ptic|cardio/i, "Cardio"]];
 export const guessMuscle = (n) => (GUESS.find(([re]) => re.test(n || "")) || [])[1] || "";
 
 // ---------- Lesiones y limitaciones (v1.69, idea de tracked.gg): client.limits = [{ id, title, notes, kind: "ex"|"mus", target, mode: "evitar"|"precaucion", status: "activa"|"recuperacion"|"resuelta", at }]

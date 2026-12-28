@@ -1,7 +1,7 @@
 // v1.80 (pedido de Joaquín, 5-dic): orden real de los ejercicios, preguntas de antes de entrenar y "¿qué tan preparado llegó?" (este último SOLO lo ve el coach).
 // Lo usan la app del cliente (sesión, resumen, calendario) y el panel del coach (Entrenamiento y Check-in).
 import { esc, fmtDate, addDays, sleepHours, sum, dayTotals, pad } from "./util.js";
-import { applyStage } from "./data.js";
+import { applyStage, exg } from "./data.js";
 
 // ---------------------------------------------------------------- ORDEN
 // v1.80.1 (Joaquín): el orden real lo indica el cliente al terminar. "¿Pudiste seguir el orden?" Sí → el planificado;
@@ -18,7 +18,7 @@ const planPos = (s, k) => (s.exercises || []).slice(0, k + 1).filter((e) => !e.e
 // { changed, seq: [{name, plan, real, extra}], moved: [nombres que se hicieron antes de lo que tocaba] }
 export function orderInfo(s) {
   const O = execOrder(s); if (!O) return null;
-  const seq = O.map((x, i) => ({ name: x.e.name, plan: x.e.extra ? null : planPos(s, x.k), real: i + 1, extra: !!x.e.extra, k: x.k }));
+  const seq = O.map((x, i) => ({ name: exg(x.e.name), plan: x.e.extra ? null : planPos(s, x.k), real: i + 1, extra: !!x.e.extra, k: x.k }));
   const P = seq.filter((x) => !x.extra).map((x) => x.plan);
   let changed = false; for (let i = 1; i < P.length; i++) if (P[i] < P[i - 1]) changed = true;
   // "movidos": los que se hicieron antes que alguno que en la rutina iba primero

@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.130.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 27-dic-2026, versión **1.131.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1501,6 +1501,13 @@ Tras el incidente del 14/15-dic Joaquín pidió revisar qué otros errores de es
 - Joaquín aprobó reescribir el historial: los 328 cambios siguen, con otros identificadores, sin nombres, correos ni datos de clientes; CONTEXTO-IMA.md solo existe en el historial desde v1.125.1.
 - **Un clon anterior al 27-dic no sirve**: clonar de nuevo. No hacer merge ni push desde uno viejo, porque volvería a subir lo borrado.
 - También se quitaron 6 nombres que quedaban en comentarios del código. Ojo: `grep` con tildes puede no encontrarlos según el idioma del sistema; buscar con Python.
+
+## v1.131.0 (28-dic) — Nombres de Bíceps a Abdomen, biblioteca sin repetidos, femenino y videos pendientes
+Joaquín revisó los nombres de Bíceps en adelante (página "Ejercicios de clientes vs videos IMA"). Regla de nombres: descriptivos y completos; la pausa es un comentario en los tips, no parte del nombre; "Sentado/Parado" en masculino.
+- **Videos** (exvideos.js): los nombres viejos quedan en `also`. RDL con Mancuernas NO usa el video de Peso Muerto Piernas Rígidas. Hip Thrust: "con Peso Integrado" (tiene video) y "con Discos" (sin video) según la máquina de cada cliente. Abductores: el video es la versión **con cadera flexionada**; la de torso neutro es otro ejercicio (por grabar).
+- **Femenino** (`exg` en data.js): si el cliente es mujer ve "Leg Curl Sentada", "mantente erguida". Solo cambia lo que se muestra: en rutinas y biblioteca hay un solo nombre.
+- **Videos pendientes**: checklist en Hoy (`private/_videos`, solo coach). Se marca sola cuando la app ya tiene el video.
+- Rutinas, borradores y biblioteca se renombraron desde el panel. Respaldo previo en los archivos privados del proyecto.
 
 ## v1.130.0 (27-dic) — Escanear código de barras en iPhone
 - Safari no trae `BarcodeDetector`: `js/barcode.js` lo reemplaza con ZXing (`js/vendor/zxing`, wasm de ~1 MB guardado en el repo, sin CDN). Se carga recién al tocar Escanear y solo si el navegador no lee EAN-13 por sí mismo (`nativeScan`); Android sigue con el suyo.

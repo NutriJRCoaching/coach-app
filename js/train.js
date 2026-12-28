@@ -6,7 +6,7 @@ import { act, toast, sheet, closeSheet, chips, beep, notify, confirmBox, exTrend
 import { LS, esc, ymd, addDays, fmtDate, weekInfo, r1, num, embedUrl, uid, pad, parseYmd, D3, compressImage, mediaUrl } from "./util.js";
 import { saveAudio, loadAudio, delAudio } from "./audiostore.js";
 import { toMp3, isMp3 } from "./mp3.js";
-import { sugFor, getRoutines, getSessions, weekPlan, routineColor, skippedList, prevSession, prevFor, clientMods, tempoTxt, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, gymKey, gymList, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
+import { exg, sugFor, getRoutines, getSessions, weekPlan, routineColor, skippedList, prevSession, prevFor, clientMods, tempoTxt, exModMap, exHistory, prCheck, routineFor, routinesInOrder, exCounts, refInfo, nextHint, lastEx, gymKey, gymList, refSet, newSession, suggest, splitSides, setProgress, perfText, repsEff, exProgress, sessionProgress, limitsFor, LIMIT_MODE, exTrend } from "./data.js";
 import { I } from "./icons.js";
 import { helpBtn } from "./manual.js";
 import { has } from "./features.js";
@@ -112,7 +112,7 @@ function rotCard(plan, today) {
 const pairTag = (L, k) => (L[k]?.pair && L[k + 1] ? ` <span class="badge pair">Biserie con ${esc(L[k + 1].name)}</span>` : k && L[k - 1]?.pair ? ` <span class="badge pair">Biserie con ${esc(L[k - 1].name)}</span>` : "");
 const pairHint = (L, k) => (L[k]?.pair && L[k + 1] ? `<div class="pairhint">Biserie: haz esta serie y pasa directo a <b>${esc(L[k + 1].name)}</b>, sin descanso. Descansa después de los dos.</div>` : k && L[k - 1]?.pair ? `<div class="pairhint">Biserie con <b>${esc(L[k - 1].name)}</b>: ahora sí descansa antes de la siguiente ronda.</div>` : "");
 // Ajustes de esta semana de un ejercicio (v1.63)
-const chgHtml = (l) => (l?.length ? `<div class="chgnote"><b>Ajuste de esta semana</b>${l.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : "");
+const chgHtml = (l) => (l?.length ? `<div class="chgnote"><b>Ajuste de esta semana</b>${l.map((t) => `<span>${esc(exg(t))}</span>`).join("")}</div>` : "");
 // Ver la rutina sin empezarla: ejercicios, series, reps, RIR e indicaciones
 act("viewRoutine", async (el) => {
   const r0 = (await getRoutines(S.cid)).find((x) => x.id === el.dataset.r); if (!r0) return;
@@ -120,10 +120,10 @@ act("viewRoutine", async (el) => {
   const mods = clientMods(r, weekInfo(S.client, ymd()).key, sessions), mids = mods.ids, MX = exModMap(r, mods);
   sheet(r.name, `${r.note ? `<div class="coachnote rnote"><b>Tu coach:</b> ${esc(r.note)}</div>` : ""}${MX.removed.length ? `<div class="chgnote">Se quitó de esta rutina: ${MX.removed.map(esc).join(", ")}</div>` : ""}${(r.exercises || []).map((e, k) => {
     const lx = lastEx(sessions, { id: "", startedAt: Infinity, routineId: r.id, exercises: (r.exercises || []).map((x) => ({ exId: x.id })) }, { exId: e.id, name: e.name })?.ex, done = (lx?.sets || []).filter((x) => x.w !== "" || x.r !== "");
-    return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(e.name)}</b>${pairTag(r.exercises, k)}${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${(() => { const l = limitsFor(S.client, e.name, S.lib || []); return l.length ? ` <span class="badge y">🩹 ${LIMIT_MODE[l[0].mode]}</span>` : ""; })()}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
+    return `<div class="rvx" style="--exc:${exColor(k)}"><b>${k + 1}. ${esc(exg(e.name))}</b>${pairTag(r.exercises, k)}${mids.has(e.id) ? ' <span class="badge r">Modificado</span>' : ""}${(() => { const l = limitsFor(S.client, e.name, S.lib || []); return l.length ? ` <span class="badge y">🩹 ${LIMIT_MODE[l[0].mode]}</span>` : ""; })()}${e.weekNote || e.weekVideo?.url ? ` <span class="badge cmt">${e.weekVideo?.url ? "🎥" : "💬"} ${e.weekVideo?.url && !e.weekNote ? "Video" : "Comentario"} de Joacoach</span>` : ""}
     <div class="small">${(e.sets || []).map((t, j) => `<span class="rvset">S${j + 1}: ${planTxt(t)}</span>`).join("") || '<span class="muted">Series libres</span>'}${tempoTxt(e.tempo) ? `<span class="rvset rvtempo" title="Segundos: bajada-pausa-subida${tempoTxt(e.tempo).split("-").length > 3 ? "-pausa" : ""}">Tempo <b>${esc(tempoTxt(e.tempo))}</b></span>` : ""}</div>
     ${chgHtml(MX.map[e.id])}
-    ${(() => { const vt = has("train_videos") ? videoTag(exVideoUrl(e.name, e.video), e.name) : ""; return e.notes || vt ? `<details class="rvtips"><summary>Tips de ejecución${vt ? " · 🎥 Video" : ""}</summary>${vt}${e.notes ? `<ul class="tiplist small">${String(e.notes).split(/\n|•/).map((x) => x.trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</details>` : ""; })()}
+    ${(() => { const vt = has("train_videos") ? videoTag(exVideoUrl(e.name, e.video), e.name) : ""; return e.notes || vt ? `<details class="rvtips"><summary>Tips de ejecución${vt ? " · 🎥 Video" : ""}</summary>${vt}${e.notes ? `<ul class="tiplist small">${exg(String(e.notes)).split(/\n|•/).map((x) => x.trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</details>` : ""; })()}
     ${done.length ? `<div class="muted small">Última vez: ${done.map((x) => `${x.w || "–"}×${x.r || "–"}`).join(" · ")}</div>` : ""}</div>`;
   }).join("") || `<p class="muted">Esta rutina aún no tiene ejercicios.</p>`}
   <button class="btn primary big" data-a="startRoutine" data-r="${r.id}">Empezar esta rutina</button>`);
@@ -205,8 +205,8 @@ export async function sessionView(id) {
   <div class="extabs">${s.exercises.map((e, k) => { const done = e.sets.length && e.sets.every((x) => x.done); return `<button class="${k === i ? "on" : ""} ${done ? "done" : ""} ${e.extra ? "extra" : ""} ${e.changed ? "chg" : ""}" style="--exc:${exCol(s.exercises, k)}" data-a="exGo" data-i="${k}" title="${e.extra ? "Ejercicio extra (fuera de tu rutina)" : ""}">${e.extra ? "+" : exNum(s.exercises, k)}</button>`; }).join("")}</div>
   ${exDoneHtml(s, i)}
   <div class="card ex ${ex.extra ? "extra" : ""}" style="--exc:${exCol(s.exercises, i)}">
-    <h3 class="ex-name">${esc(ex.name)}</h3>
-    <div class="exbadges">${ex.changed ? '<span class="badge r">Modificado</span>' : ""}${ex.extra ? '<span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.alt ? '<span class="badge b">Alternado</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<span class="badge y">SOS · en vez de ${esc(ex.replacedFrom)}</span>` : ""}${planBadges(ex)}</div>
+    <h3 class="ex-name">${esc(exg(ex.name))}</h3>
+    <div class="exbadges">${ex.changed ? '<span class="badge r">Modificado</span>' : ""}${ex.extra ? '<span class="badge b">Extra · fuera de la rutina</span>' : ""}${ex.alt ? '<span class="badge b">Alternado</span>' : ""}${pairTag(s.exercises, i)}${ex.replaced ? `<span class="badge y">SOS · en vez de ${esc(exg(ex.replacedFrom))}</span>` : ""}${planBadges(ex)}</div>
     <div class="extools">${ex.extra ? "" : `<button class="btn tiny ghost" data-a="exTrend" title="Tu progreso en este ejercicio">📈 Progreso</button>${has("train_self") ? "" : `<button class="btn tiny ghost sosb" data-a="sosOpen">${I.swap} Reemplazos SOS</button>`}`}<button class="btn tiny ${ex.sides ? "primary" : "ghost"}" data-a="toggleSides" title="Anotar cada lado por separado">Izq / Der</button></div>
     ${orderNote(S.allSess || [], s, i)}
     ${lims.map((l) => `<div class="limwarn ${l.mode}">🩹 <b>${l.mode === "evitar" ? "Joacoach te pidió evitar este ejercicio" : "Hazlo con precaución"}</b>${l.title ? ` · ${esc(l.title)}` : ""}${l.notes ? `<br>${esc(l.notes)}` : ""}${l.mode === "evitar" && !ex.extra ? `<br><button class="btn tiny" data-a="sosOpen">Ver reemplazos</button>` : ""}</div>`).join("")}
@@ -262,18 +262,18 @@ function planTable(ex) {
 const setsTxt = (e) => e.sets.filter((x) => x.w !== "" || x.r !== "").map((x) => `${kgTxt(x.w) || "–"}×${x.r || "–"}${x.rir !== "" && x.rir != null ? ` ${x.rir === "F" ? "F" : "RIR " + x.rir}` : ""}`).join(" · ");
 function exDoneHtml(s, i) {
   const L = s.exercises.map((e, k) => ({ e, k })).filter(({ e, k }) => k < i && e.sets.length && e.sets.every((x) => x.done));
-  return L.length ? `<div class="exdone">${L.map(({ e, k }) => `<button class="exd-r" data-a="exGo" data-i="${k}"><span class="exd-c">${I.check || "✓"}</span><span class="exd-b"><b>${esc(e.name)}</b><small>${esc(setsTxt(e))}</small></span>${s.exercises[k].sets.some((x, j) => prOf(s, e, j)) ? `<span class="exd-pr">🏆 Récord</span>` : ""}</button>`).join("")}</div>` : "";
+  return L.length ? `<div class="exdone">${L.map(({ e, k }) => `<button class="exd-r" data-a="exGo" data-i="${k}"><span class="exd-c">${I.check || "✓"}</span><span class="exd-b"><b>${esc(exg(e.name))}</b><small>${esc(setsTxt(e))}</small></span>${s.exercises[k].sets.some((x, j) => prOf(s, e, j)) ? `<span class="exd-pr">🏆 Récord</span>` : ""}</button>`).join("")}</div>` : "";
 }
 function exNextHtml(s, i) {
   const L = s.exercises.map((e, k) => ({ e, k })).filter(({ e, k }) => k > i && !(e.sets.length && e.sets.every((x) => x.done)));
   if (!L.length) return "";
-  return `<div class="card nextl"><div class="card-t">Lo que sigue</div>${L.map(({ e, k }) => `<button class="nx-r" data-a="exGo" data-i="${k}" style="--exc:${exCol(s.exercises, k)}"><span class="nx-n">${e.extra ? "+" : exNum(s.exercises, k)}</span><span class="nx-b"><b>${esc(e.name)}</b><small>${planBadges(e, true)}</small></span>${e.weekNote ? `<span class="nx-c" title="Tu coach te dejó un comentario">💬</span>` : ""}${I.chev}</button>`).join("")}</div>`;
+  return `<div class="card nextl"><div class="card-t">Lo que sigue</div>${L.map(({ e, k }) => `<button class="nx-r" data-a="exGo" data-i="${k}" style="--exc:${exCol(s.exercises, k)}"><span class="nx-n">${e.extra ? "+" : exNum(s.exercises, k)}</span><span class="nx-b"><b>${esc(exg(e.name))}</b><small>${planBadges(e, true)}</small></span>${e.weekNote ? `<span class="nx-c" title="Tu coach te dejó un comentario">💬</span>` : ""}${I.chev}</button>`).join("")}</div>`;
 }
 // v1.107.0 (Joaquín): "Video y tips de ejecución" en un solo desplegable (el video arriba y los tips abajo), y aparte "Tu setup",
 // grande, para que siempre lo pueda replicar igual (asiento, agarre, máquina). Los tips son del coach; el setup es de cada persona.
 function vtipsHtml(ex) {
   const vu = has("train_videos") ? exVideoUrl(ex.name, ex.video) : "", vt = vu ? videoTag(vu, ex.name) : "", e = vu && !vt ? embedUrl(vu) : "";
-  const tips = String(ex.notes || "").split(/\n|•|·/).map((x) => x.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean);
+  const tips = exg(String(ex.notes || "")).split(/\n|•|·/).map((x) => x.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean);
   if (!vu && !tips.length) return "";
   const sub = [vu ? "Video de tu coach" : "", tips.length ? `${tips.length} tip${tips.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
   return `<details class="vtips" data-mid="vt-${esc(ex.exId || ex.name)}"><summary><span class="vplay"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="#0a0a0b"/></svg></span><span class="vt"><b>Video y tips de ejecución</b><small>${sub}</small></span><span class="chev">${I.chev}</span></summary>
@@ -397,7 +397,7 @@ const warmHtml = (w, inc) => { const L = w > 0 ? warmSets(w, inc) : [];
     <p class="muted small">Sin llegar a cansarte: descansa ~1 min entre cada una. No se anotan en el registro.</p>` : `<p class="muted small">Anota el peso de tu primera serie para ver la aproximación.</p>`; };
 act("warmOpen", () => {
   const ex = cur(), ref = refSet(prev, ex.exId, 0), w = +ex.sets[0]?.w || parseFloat(String(ex.wSug || "").replace(",", ".")) || +ref?.w || 0;
-  sheet(`Aproximación · ${ex.name}`, `<label>Peso de tu primera serie (kg)<input type="text" inputmode="decimal" step="0.5" value="${w || ""}" data-a-input="warmW"></label><div id="warmOut">${warmHtml(w, +ex.inc || 2.5)}</div>`);
+  sheet(`Aproximación · ${exg(ex.name)}`, `<label>Peso de tu primera serie (kg)<input type="text" inputmode="decimal" step="0.5" value="${w || ""}" data-a-input="warmW"></label><div id="warmOut">${warmHtml(w, +ex.inc || 2.5)}</div>`);
 });
 act("warmW", (el) => { const o = document.getElementById("warmOut"); if (o) o.innerHTML = warmHtml(+el.value || 0, +cur().inc || 2.5); });
 act("addSet", () => {
@@ -444,7 +444,7 @@ act("vidDel", async (el) => { const j = +el.dataset.j; if (!(await confirmBox("�
 act("vidShare", async (el) => {
   const j = +el.dataset.j, ex = cur(), st = ex.sets[j], blob = await vGet(vKey(j)); if (!blob) return;
   const file = new File([blob], `${ex.name} - serie ${j + 1}.mp4`.replace(/[\\/:*?"<>|]/g, ""), { type: blob.type || "video/mp4" });
-  const text = `${ex.name} · ${ex.sides ? `serie ${Math.floor(j / 2) + 1} ${j % 2 ? "der." : "izq."}` : "serie " + (j + 1)}: ${st.w || "–"} kg × ${st.r || "–"}${st.rir !== "" ? " RIR " + st.rir : ""}`;
+  const text = `${exg(ex.name)} · ${ex.sides ? `serie ${Math.floor(j / 2) + 1} ${j % 2 ? "der." : "izq."}` : "serie " + (j + 1)}: ${st.w || "–"} kg × ${st.r || "–"}${st.rir !== "" ? " RIR " + st.rir : ""}`;
   try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text }); } catch (e) { if (e.name === "AbortError") return; }
   toast("Tu celular no permite compartir el video desde aquí; envíalo desde la galería");
 });
@@ -452,8 +452,8 @@ act("vidShare", async (el) => {
 // Tips de ejecución: video, indicaciones, configuración y reemplazos en un solo lugar
 act("tips", async () => {
   const ex = cur(), n = (await db.get(`${P()}/exnotes/${ex.exId}`)) || {}, vu = exVideoUrl(ex.name, ex.video), vt = videoTag(vu, ex.name), e = vt ? null : embedUrl(vu);
-  const tips = String(ex.notes || "").split(/\n|•|·/).map((x) => x.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean);
-  sheet(ex.name, `<div class="card-t">${I.gear}Tu configuración</div><p class="muted small">Altura del asiento, apoyos, agarre, distancia a la polea… Queda guardado para la próxima vez.</p>
+  const tips = exg(String(ex.notes || "")).split(/\n|•|·/).map((x) => x.replace(/^[-*\d.)\s]+/, "").trim()).filter(Boolean);
+  sheet(exg(ex.name), `<div class="card-t">${I.gear}Tu configuración</div><p class="muted small">Altura del asiento, apoyos, agarre, distancia a la polea… Queda guardado para la próxima vez.</p>
   <textarea id="suT" rows="2" placeholder="Ej: asiento 3, respaldo 5, a 10 cm de la polea">${esc(n.text || "")}</textarea>
   <div class="thumbs">${(n.photos || []).map((p, k) => `<span class="thw"><img src="${p}" data-zoom alt="Foto ${k + 1}"><button class="thx" data-a="setupPhotoDel" data-k="${k}" aria-label="Eliminar foto">✕</button></span>`).join("")}<label class="padd">＋<input type="file" accept="image/*" hidden data-a-change="setupPhoto"></label></div>
   <button class="btn primary block mt" data-a="setupSave">Guardar configuración</button>
@@ -472,7 +472,7 @@ function sosUsed(ex) {
     for (const y of x.exercises || []) if (y.replaced && (y.exId === ex.exId || y.replacedFrom === orig) && !seen.has(y.name.toLowerCase())) seen.set(y.name.toLowerCase(), { name: y.name, date: x.date });
   return [...seen.values()];
 }
-act("exTrend", () => { const ex = cur(); sheet("Progreso · " + ex.name, exTrendHtml(exTrend(S.allSess || [], S.session.routineId, ex.replaced ? "" : ex.exId, ex.name), ex.name)); });
+act("exTrend", () => { const ex = cur(); sheet("Progreso · " + exg(ex.name), exTrendHtml(exTrend(S.allSess || [], S.session.routineId, ex.replaced ? "" : ex.exId, ex.name), ex.name)); });
 // v1.88.0 (Joaquín): el cliente solo elige entre los reemplazos que dejó el coach: los marcados en la biblioteca para ese ejercicio
 // (lib item `subs`) + los de su rutina (ex.alts). Ya no se escribe un nombre libre (se perdía después).
 const nkS = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -484,9 +484,9 @@ function sosOptions(ex) {
 }
 act("sosOpen", () => {
   const ex = cur(), opts = sosOptions(ex); SOSL = opts;
-  const line = (name, extra, attrs) => `<div class="li row between"><span><b>${esc(name)}</b>${extra ? `<br><small class="muted">${extra}</small>` : ""}</span><button class="btn tiny primary" ${attrs}>${ex.replaced && ex.name === name ? "Usando" : "Usar"}</button></div>`;
-  sheet("Reemplazo SOS", `<p class="muted small">Solo para hoy, si <b>${esc(ex.replaced ? ex.replacedFrom : ex.name)}</b> está ocupado o no está disponible. Tu rutina no cambia: la próxima vez vuelve el original con lo que hiciste la última vez que lo hiciste.</p>
-  ${ex.replaced ? `<button class="btn block mt" data-a="sosBack">↩ Volver a ${esc(ex.replacedFrom)}</button>` : ""}
+  const line = (name, extra, attrs) => `<div class="li row between"><span><b>${esc(exg(name))}</b>${extra ? `<br><small class="muted">${extra}</small>` : ""}</span><button class="btn tiny primary" ${attrs}>${ex.replaced && ex.name === name ? "Usando" : "Usar"}</button></div>`;
+  sheet("Reemplazo SOS", `<p class="muted small">Solo para hoy, si <b>${esc(exg(ex.replaced ? ex.replacedFrom : ex.name))}</b> está ocupado o no está disponible. Tu rutina no cambia: la próxima vez vuelve el original con lo que hiciste la última vez que lo hiciste.</p>
+  ${ex.replaced ? `<button class="btn block mt" data-a="sosBack">↩ Volver a ${esc(exg(ex.replacedFrom))}</button>` : ""}
   ${(() => { const L = (n) => limitsFor(S.client, n, S.lib || []), last = new Map(sosUsed(ex).map((u) => [nkS(u.name), u.date])); const ok = opts.map((a, k) => ({ a, k, l: L(a.name) })).filter((o) => !o.l.some((l) => l.mode === "evitar"));
     return ok.length ? `<div class="card-t mt">Elige uno de estos</div>${ok.map(({ a, k, l }) => line(a.name, [last.has(nkS(a.name)) ? "Última vez: " + fmtDate(last.get(nkS(a.name))) : "", exVideoUrl(a.name, a.video) ? `<a target="_blank" href="${esc(exVideoUrl(a.name, a.video))}">Ver video</a>` : "", l.length ? "🩹 Con precaución" : ""].filter(Boolean).join(" · "), `data-a="useAlt" data-k="${k}"`)).join("")}`
       : `<p class="note mt">Tu coach todavía no dejó reemplazos para este ejercicio. Si no puedes hacerlo hoy, avísale por WhatsApp y déjalo sin anotar.</p>`; })()}
@@ -506,7 +506,7 @@ act("useAltName", (el) => doReplace({ name: el.dataset.n }));
 // v1.69: "Este ejercicio me molestó" → le llega al coach (campana y Entrenamiento → Lesiones y limitaciones)
 act("painOpen", () => {
   const ex = cur();
-  sheet("¿Te molestó " + ex.name + "?", `<p class="muted small">Le avisaremos a Joacoach para que ajuste tu rutina. Si es un dolor fuerte, detén el ejercicio.</p>
+  sheet("¿Te molestó " + exg(ex.name) + "?", `<p class="muted small">Le avisaremos a Joacoach para que ajuste tu rutina. Si es un dolor fuerte, detén el ejercicio.</p>
   <label>¿Cuánto?</label><div class="chips" id="painLv">${[["leve", "Leve"], ["moderada", "Moderada"], ["fuerte", "Fuerte"]].map(([v, t]) => `<button class="chip" data-a="painLv" data-v="${v}">${t}</button>`).join("")}</div>
   <label>¿Dónde y en qué parte del movimiento?<textarea id="painN" rows="2" placeholder="Ej: hombro derecho al bajar"></textarea></label>
   <button class="btn primary block" data-a="painSend">Avisar a Joacoach</button>`);
@@ -522,7 +522,7 @@ act("painSend", async () => {
 act("sosBack", () => {
   const ex = cur(), o = ex.orig || { name: ex.replacedFrom };
   ex.name = o.name; ex.video = o.video ?? ex.video; ex.notes = o.notes ?? ex.notes; ex.replaced = false; delete ex.replacedFrom; delete ex.orig;
-  save(); closeSheet(); toast("Volviste a " + ex.name); refresh();
+  save(); closeSheet(); toast("Volviste a " + exg(ex.name)); refresh();
 });
 act("setupSave", async () => { await db.set(`${P()}/exnotes/${cur().exId}`, { text: $("#suT").value }); closeSheet(); toast("Guardado"); refresh(); });
 act("setupPhoto", async (el) => {
@@ -652,7 +652,7 @@ act("svChip", (el) => {
 const ordBase = (s) => { const L = s.exercises.map((e, k) => k).filter((k) => s.exercises[k].sets.some((x) => x.w !== "" || x.r !== "")); return L.length ? L : s.exercises.map((e, k) => k); };
 function ordEditor(s) {
   const L = s.survey?.realOrder?.length ? s.survey.realOrder : ordBase(s);
-  return `<p class="muted small">Ordénalos como los hiciste de verdad (el primero arriba):</p><div class="ordlist">${L.map((k, i) => { const e = s.exercises[k]; if (!e) return ""; return `<div class="ordit"><b>${i + 1}</b><span>${esc(e.name)}${e.extra ? ' <small class="muted">(extra)</small>' : ""}</span><button class="btn tiny ghost" data-a="ordMv" data-i="${i}" data-d="-1" ${i === 0 ? "disabled" : ""} aria-label="Subir">▲</button><button class="btn tiny ghost" data-a="ordMv" data-i="${i}" data-d="1" ${i === L.length - 1 ? "disabled" : ""} aria-label="Bajar">▼</button></div>`; }).join("")}</div>`;
+  return `<p class="muted small">Ordénalos como los hiciste de verdad (el primero arriba):</p><div class="ordlist">${L.map((k, i) => { const e = s.exercises[k]; if (!e) return ""; return `<div class="ordit"><b>${i + 1}</b><span>${esc(exg(e.name))}${e.extra ? ' <small class="muted">(extra)</small>' : ""}</span><button class="btn tiny ghost" data-a="ordMv" data-i="${i}" data-d="-1" ${i === 0 ? "disabled" : ""} aria-label="Subir">▲</button><button class="btn tiny ghost" data-a="ordMv" data-i="${i}" data-d="1" ${i === L.length - 1 ? "disabled" : ""} aria-label="Bajar">▼</button></div>`; }).join("")}</div>`;
 }
 act("ordMv", (el) => {
   const s = S.session, L = [...(s.survey.realOrder?.length ? s.survey.realOrder : ordBase(s))], i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= L.length) return;
@@ -686,7 +686,7 @@ function setCell(x, ref) {
 // v1.124.0 (Joaquín): las series (o ejercicios completos) que no se hicieron quedan a la vista en el resumen como pendientes
 function skippedHtml(s) {
   const L = skippedList(s); if (!L.length) return "";
-  return `<div class="skipbox"><b>⏭ Quedó pendiente</b>${L.map((x) => `<div class="small">${esc(x.name)}: ${x.all ? "no se hizo" : `serie${x.miss.length > 1 ? "s" : ""} ${x.miss.join(", ")} saltada${x.miss.length > 1 ? "s" : ""}`}</div>`).join("")}</div>`;
+  return `<div class="skipbox"><b>⏭ Quedó pendiente</b>${L.map((x) => `<div class="small">${esc(exg(x.name))}: ${x.all ? "no se hizo" : `serie${x.miss.length > 1 ? "s" : ""} ${x.miss.join(", ")} saltada${x.miss.length > 1 ? "s" : ""}`}</div>`).join("")}</div>`;
 }
 export async function summaryView(id) {
   const s = await loadSession(id); if (!s) return "";
@@ -705,7 +705,7 @@ export async function summaryView(id) {
   return `${head("Resumen de la sesión", "entreno")}
   <div class="card"><h3>${esc(s.routineName)}</h3><div class="muted small">${fmtDate(s.date, true)}${mins ? ` · ${mins} min` : ""}</div>
   <div class="stats3 mt"><div><b>${s.exercises.filter((e) => e.sets.some((x) => x.w !== "" || x.done)).length}</b><small>Ejercicios</small></div><div><b>${sets}</b><small>Series</small></div><div><b>${sv.intensidad ?? sv.dureza ?? "—"}</b><small>Intensidad /10</small></div></div>
-  ${(() => { const L = s.exercises.flatMap((e) => e.sets.map((_, j) => prOf(s, e, j)).filter(Boolean).map((p) => `${esc(e.name)}: ${esc(p.t.replace(/^Nuevo peso: /, "nuevo peso, ").replace(/^Récord: /, ""))}`)); return L.length ? `<div class="prcard"><b>🏆 ${L.length} récord${L.length > 1 ? "s" : ""} personal${L.length > 1 ? "es" : ""} hoy</b>${L.map((t) => `<span>${t}</span>`).join("")}</div>` : ""; })()}
+  ${(() => { const L = s.exercises.flatMap((e) => e.sets.map((_, j) => prOf(s, e, j)).filter(Boolean).map((p) => `${esc(exg(e.name))}: ${esc(p.t.replace(/^Nuevo peso: /, "nuevo peso, ").replace(/^Récord: /, ""))}`)); return L.length ? `<div class="prcard"><b>🏆 ${L.length} récord${L.length > 1 ? "s" : ""} personal${L.length > 1 ? "es" : ""} hoy</b>${L.map((t) => `<span>${t}</span>`).join("")}</div>` : ""; })()}
   ${skippedHtml(s)}
   ${sr?.text ? `<div class="card coachnote"><b>💬 Tu coach:</b> ${esc(sr.text)}</div>` : ""}
   ${feel.length || sv.articular === "si" ? `<div class="feelrow">${feel.map(([l, v, n]) => `<span class="pill">${l} ${v}/${n}</span>`).join("")}${sv.articular === "si" ? `<span class="pill r">Molestia: ${esc(sv.articularDet || "sí")}</span>` : ""}</div>` : ""}
@@ -713,7 +713,7 @@ export async function summaryView(id) {
   <label class="card ogcli"><span><b>🏋️ Entrené en otro gimnasio</b><small class="muted">Con otras máquinas: estos pesos no se usan como referencia ni para tu progreso${s.otherGym && (s.otherGym.keep || []).length ? " (salvo los ejercicios que tu coach dejó)" : ""}.</small></span><input type="checkbox" ${s.otherGym ? "checked" : ""} data-a-change="ogCli"></label></div>
   ${RD?.n ? `<div class="card">${readyHtml(RD, { title: fem ? "¿Qué tan preparada llegaste?" : "¿Qué tan preparado llegaste?", client: true })}</div>` : ""}
   ${orderHtml(s) ? `<div class="card">${orderHtml(s)}</div>` : ""}
-  ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), ri = refInfo(prev, e.exId), cmp = !og || !!ri?.gym, xp = has("train_suggest") && cmp ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(e.name)}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(e.replacedFrom)})</small>` : ""}${og && ri?.gym ? `<small class="muted vsd">🏋️ vs ${fmtDate(ri.date)} en ${esc(ri.gym)}</small>` : og ? `<small class="muted vsd">🏋️ ${s.otherGym?.name ? `Primera vez en ${esc(s.otherGym.name)}` : "Otro gimnasio"}: no se compara</small>` : ri?.date ? `<small class="muted vsd">vs ${fmtDate(ri.date)}</small>` : ""}
+  ${s.exercises.map((e) => { const done = e.sets.filter((x) => x.w !== "" || x.r !== ""); if (!done.length) return ""; const og = !exCounts(s, e), ri = refInfo(prev, e.exId), cmp = !og || !!ri?.gym, xp = has("train_suggest") && cmp ? exProgress(e, prev) : null; return `<div class="card ${e.extra ? "extra" : ""}"><b>${esc(exg(e.name))}</b>${e.extra ? ' <span class="badge b">Extra</span>' : ""}${xp && xp.k !== "new" ? ` <span class="prog ${xp.k}">${PGI[xp.k]} ${xp.t}</span>` : ""}${e.replaced ? ` <small class="muted">(en vez de ${esc(exg(e.replacedFrom))})</small>` : ""}${og && ri?.gym ? `<small class="muted vsd">🏋️ vs ${fmtDate(ri.date)} en ${esc(ri.gym)}</small>` : og ? `<small class="muted vsd">🏋️ ${s.otherGym?.name ? `Primera vez en ${esc(s.otherGym.name)}` : "Otro gimnasio"}: no se compara</small>` : ri?.date ? `<small class="muted vsd">vs ${fmtDate(ri.date)}</small>` : ""}
     ${xp?.note ? `<div class="muted small" style="margin-top:4px">${esc(xp.note)}</div>` : ""}
     ${e.sets.map((x, j) => { if (x.w === "" && x.r === "") return e.extra || x.done ? "" : `<div class="srow skipped-set"><span class="sl">${e.sides ? `S${Math.floor(j / 2) + 1}${j % 2 ? "D" : "I"}` : "S" + (j + 1)}</span><span class="sv">Serie saltada</span></div>`; const ref = has("train_suggest") && (exCounts(s, e) || refInfo(prev, e.exId)?.gym) ? refSet(prev, e.exId, j) : null; const pg = has("train_suggest") ? setProgress(x, ref) : null;
       const lab = e.sides ? `Serie ${Math.floor(j / 2) + 1} ${j % 2 ? "der." : "izq."}` : `Serie ${j + 1}`;
@@ -819,7 +819,7 @@ async function sessionImage(s) {
     const h = 64 + sets.length * 46;
     g.fillStyle = "#141418"; g.beginPath(); g.roundRect(P, y, W - P * 2, h, 22); g.fill();
     g.fillStyle = col; g.beginPath(); g.roundRect(P, y, 10, h, [22, 0, 0, 22]); g.fill();
-    g.fillStyle = "#fff"; g.font = F(800, 32); g.fillText((e.extra ? "+ " : "") + e.name, P + 34, y + 46);
+    g.fillStyle = "#fff"; g.font = F(800, 32); g.fillText((e.extra ? "+ " : "") + exg(e.name), P + 34, y + 46);
     let yy = y + 92;
     sets.forEach(([x, j]) => {
       const lab = e.sides ? `S${Math.floor(j / 2) + 1} ${j % 2 ? "Der" : "Izq"}` : `S${j + 1}`;
