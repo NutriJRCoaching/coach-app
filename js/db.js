@@ -135,7 +135,9 @@ const fire = {
     if (this.known(key)) {
       try {
         const v = map(await cache()), j = JSON.stringify(v);
-        if (Array.isArray(v) && !v.length) throw 0; // lista vacía en el celular: mejor confirmar con el servidor
+        // lista vacía en el celular: se confirma con el servidor, salvo que ya la haya confirmado vacía desde que se abrió la app
+        // (v1.134.1: antes la comida sin fotos esperaba al servidor en cada redibujo y registrar un alimento se sentía lento)
+        if (Array.isArray(v) && !v.length && this.snap.get(key) !== "[]") throw 0;
         this.snap.set(key, j);
         server().then((r) => { if ((this.forgotAt.get(key) || 0) >= t0) return; // se guardó algo mientras tanto: manda lo local
           const nv = map(r), nj = JSON.stringify(nv); if (nj !== this.snap.get(key)) { this.snap.set(key, nj); this.memo.set(key, { at: Date.now(), p: Promise.resolve(nv) }); this.stale(key); } }).catch(() => {});

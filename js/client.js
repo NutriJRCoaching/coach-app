@@ -360,13 +360,14 @@ async function waterView() {
 
 // ================================================================ COMIDA
 async function food() {
-  await loadWB();
-  const c = S.client, day = await getDay(S.date), tot = dayTotals(day);
+  // v1.134.1: las lecturas de la pantalla van juntas (antes una detrás de otra: cada espera se sumaba)
+  const [, day, pics, mine, recur] = await Promise.all([loadWB(), getDay(S.date), db.query(P() + "/photos", [["date", "==", S.date]]), db.list(P() + "/foods"), recurring()]);
+  const c = S.client, tot = dayTotals(day);
   const water = sum(day.water || [], (x) => x.ml);
-  const photos = (await db.query(P() + "/photos", [["date", "==", S.date]])).filter((p) => p.kind === "comida");
-  const saved = (await db.list(P() + "/foods")).filter((f) => f.type === "receta").sort((a, b) => (b.used || 0) - (a.used || 0)).slice(0, 3);
+  const photos = pics.filter((p) => p.kind === "comida");
+  const saved = mine.filter((f) => f.type === "receta").sort((a, b) => (b.used || 0) - (a.used || 0)).slice(0, 3);
   // Atajos a Mis comidas solo en la próxima comida vacía (la primera vacía después de la última con algo), para no llenar todo
-  const REC = (await recurring()).filter((r) => r.from <= S.date && !day.recDone?.[r.id] && S.date >= addDays(ymd(), -1));
+  const REC = recur.filter((r) => r.from <= S.date && !day.recDone?.[r.id] && S.date >= addDays(ymd(), -1));
   const ML = mealList(day), lastFull = ML.reduce((a, m, i) => ((day.meals?.[m] || []).length ? i : a), -1), nextEmpty = ML.slice(lastFull + 1).find((m) => !(day.meals?.[m] || []).length);
   return `${head("Alimentación")}${dayStrip()}
   <div class="card sticky-macros foodsum"><div class="row between fs-t"><div><small class="muted">Llevas</small><div class="fs-k"><b>${r0(tot.kcal).toLocaleString("es-CL")}</b> <span>de ${(c.kcal || 0).toLocaleString("es-CL")} kcal</span></div></div><span class="fs-q">${c.kcal ? (tot.kcal > c.kcal ? `<b>${r0(tot.kcal - c.kcal).toLocaleString("es-CL")}</b> sobre tu meta` : `quedan <b>${r0(c.kcal - tot.kcal).toLocaleString("es-CL")}</b>`) : ""}</span></div>
@@ -574,11 +575,13 @@ async function showResults(custom) {
   const shared = (sharedRaw || []).filter((f) => !foodEmpty(f)).map((f) => ({ ...f, id: "bc-" + f.id, src: "bc" }));
   draw(shared, off || [], false, await within(getFoodBase(), 300, null)); // por si entretanto llegaron los alimentos del coach
 }
-act("foodSearch", (el) => {
+// v1.134.1: no devuelve la búsqueda: si la devolviera, "Añadir" esperaría (hasta 4 s) a que terminen los productos envasados antes de redibujar
+act("foodSearch", (el) => { typeSearch(el); });
+function typeSearch(el) {
   FS.q = el.value; FS.sel = null;
   if (FS.q.trim()) { if (FS.tab !== "buscar") { FS.prevTab = FS.tab; FS.tab = "buscar"; $("#ftabs").innerHTML = ftabsHtml(); return renderFoodTab(); } return showResults(); }
   FS.tab = FS.prevTab || "frec"; FS.planG = 0; FS.fromPlan = null; $("#ftabs").innerHTML = ftabsHtml(); renderFoodTab();
-});
+}
 // "Mi plan": alimentos de una opción del plan, por tiempo de comida. Al tocar uno queda con los gramos del plan:
 // si el nombre calza con la base de alimentos reales se abre directo; si no, se busca para que el cliente elija el real.
 const stripP = (s) => norm(String(s || "")).replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
@@ -764,10 +767,11 @@ act("foodAdd", async () => {
   await addItems([{ name: f.name, g: FS.selG, kcal: f.kcal, cho: f.cho, fat: f.fat, prot: f.prot, cat: f.cat || "", por: f.portion || null, fid: f.id, ...(FS.fromPlan ? { plan: true, pk: FS.fromPlan } : {}) }]);
 });
 async function addItems(items) {
+  closeSheet(); // v1.134.1: la ventana se cierra al toque, antes de guardar
   const d = await getDay(S.date), t = S.date === ymd() ? hm(new Date()) : null;
   if (t) items = items.map((it) => ({ t, ...it }));
   await setDay(S.date, { meals: { ...(d.meals || {}), [FS.meal]: [...(d.meals?.[FS.meal] || []), ...items] } });
-  closeSheet(); toast("Añadido a " + FS.meal); refresh();
+  toast("Añadido a " + FS.meal); refresh();
 }
 // Cambiar el nombre de un producto (ej. escaneado con un nombre genérico): queda así en tus alimentos y en la base compartida
 act("foodRename", async () => {

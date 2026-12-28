@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.134.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.134.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1603,3 +1603,8 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - **Drive**: el pase de 1 h queda guardado en el computador (`driveTok`), la pantalla de permiso solo se pide la primera vez (`driveOk`) y se recuerda la cuenta (`driveHint`). Sin servidor no hay permiso permanente: tras 1 h Google puede abrir un instante su ventana.
 - Idea pendiente de Joaquín (no hacer sin que la pida): en Comida, que cada "Comida N" parta eligiendo una alternativa del plan.
 - Probado en modo demo (Chromium, tamaño celular). No probado: Drive real, gesto atrás en un Android real.
+
+## v1.134.1 (28-dic) — Registrar un alimento sin demora
+- `render()` espera las acciones pendientes (`actsSettled`, hasta 4 s): la búsqueda devolvía su promesa y "Añadir" esperaba a los productos envasados. **Una acción que solo lee no debe devolver su promesa.**
+- `db.read`: una lista vacía ya confirmada por el servidor desde que se abrió la app se entrega al instante (antes cada redibujo de Comida sin fotos esperaba al servidor).
+- La ventana se cierra al tocar "Añadir" y las lecturas de Comida van en paralelo. Medido en demo con productos compartidos lentos: 4,0 s → 0,07 s. Falta verlo en su celular.
