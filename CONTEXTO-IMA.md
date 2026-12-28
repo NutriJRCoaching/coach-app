@@ -1625,3 +1625,6 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - Red de seguridad (`js/journal.js`): `setDay` guarda copia local (3 días) y `recoverDays` (al abrir, volver, recuperar señal y cada 5 min) la compara con el servidor y repone lo que falte. Aviso si en 20 s no sube. Efecto conocido: algo borrado desde otro dispositivo podría volver.
 - Si se repite: pedir si salió un aviso rojo "No se pudo guardar" o el de "todavía no se sube", y revisar el día en el panel. Lo perdido antes de esta versión no se recupera solo.
 - Probado en modo demo (borrando el día y reabriendo). No probado contra Firebase real.
+
+## v1.135.2 (28-dic)
+- Él confirmó mala señal ese día (datos móviles, wifi irregular). Hipótesis sin probar: la caché persistente de Firestore no abrió en su Android (ya pasó con la sesión, v1.90.2) y lo pendiente de subir se perdió al cerrar la app. La copia local ahora se guarda **antes** de leer el día.

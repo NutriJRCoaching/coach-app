@@ -12,8 +12,9 @@ export const getDay = async (date, cid) => (await db.get(dayPath(date, cid))) ||
 // v1.127.0: de los mapas del día (comidas, notas, suplementos…) se guarda solo lo que cambió. Antes, al anotar la Comida 3 se volvían
 // a escribir la 1 y la 2 tal como las tenía ESTE dispositivo, y podían pisar lo anotado en otro (celular y computador, o la vista del coach).
 export async function setDay(date, data, cid) {
-  const path = dayPath(date, cid), prev = await getDay(date, cid);
-  const mine = !S.preview && (cid || S.cid) === S.cid; // solo lo que anota la persona en su propia app
+  const path = dayPath(date, cid), mine = !S.preview && (cid || S.cid) === S.cid; // solo lo que anota la persona en su propia app
+  if (mine) journal(path, data); // antes de leer nada: con mala señal la lectura puede demorarse y la app cerrarse
+  const prev = await getDay(date, cid);
   if (db.unread?.(path)) { if (mine) { db.addTo(path, data); return watchSync(); } return db.addTo(path, data); }
   const out = {}, nz = (x) => (Array.isArray(x) && !x.length ? null : x ?? null), same = (a, b) => JSON.stringify(nz(a)) === JSON.stringify(nz(b));
   for (const [k, v] of Object.entries(data)) {
@@ -21,7 +22,6 @@ export async function setDay(date, data, cid) {
       const ch = Object.fromEntries(Object.entries(v).filter(([x, y]) => !same(y, prev[k]?.[x]))); if (Object.keys(ch).length) out[k] = ch;
     } else out[k] = v;
   }
-  if (mine) journal(path, data);
   if (!Object.keys(out).length) return;
   await db.set(path, out); if (mine) watchSync();
 }
