@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.132.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.133.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1584,3 +1584,13 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - "La semana en números": el ⚠ de sueño sale solo bajo 4 h o sobre 10 h (posible error am/pm).
 - "Macros del día a día" usa los mismos colores que la semana en números (`judge`).
 - "🎥 Grabar video" tocado desde Check-in graba la **retro de la semana** (`recordRetro`), no un video suelto.
+
+## v1.133.0 (28-dic) — Check-in y retroalimentación
+- **Metas del foco** (`js/goalcheck.js`, `checkGoal`): interpreta cada meta (CHO, proteína, grasa, kcal, pasos, agua, sueño/hora de dormir, cardio, pesajes, registro, entrenamientos) y la evalúa con lo registrado. Si no la entiende con seguridad devuelve null → "marcar a mano" (no adivinar, sin IA pagada). Corrección del coach en `prenotes/{semana}.goals`.
+- **Bloque en el check-in** (`ciNewBlock`): bloque terminado + rutina nueva (publicada o borrador `nextBlock`), ejercicios nuevos en morado (compara id, libId y `sameEx`).
+- **Foco antes de grabar**: botón "🎯 Foco próxima semana"; sale al final del guion y al grabar "🎯 Foco" lo muestra en pantalla.
+- **Preguntas del video**: botón "❓ Pregunta" al grabar → campo "Preguntas para tu cliente" (`feedback.questions`) → el cliente responde bajo el video (`fbreplies.answers`) → tarjeta y aviso en el panel.
+- **Barra de subida** global (`upBar` en recorder.js) para toda subida a Drive; avisa antes de cerrar la pestaña.
+- Grabador: 3 Mbps / audio 128 kbps. La transcripción sigue siendo la de Chrome (idea pendiente: repasarla con Whisper local de `transcribe.js`).
+- Probado en modo demo (grabación con cámara falsa incluida). No probado con datos reales ni subida real a Drive.
+

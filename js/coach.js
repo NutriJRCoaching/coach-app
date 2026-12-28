@@ -10,9 +10,10 @@ import { keyPhrases } from "./transcribe.js";
 import { esc, ymd, addDays, fmtDate, weekInfo, dayTotals, itemMacros, sleepHours, sleepColor, r0, r1, num, avg, sum, uid, trend, DAYS, embedUrl, pad, lastOpenTxt, lastOpenCls, mediaUrl } from "./util.js";
 import { PAY_FIELDS } from "./data.js";
 import { nkEx, sameEx, dupGroups } from "./exnames.js";
+import { checkGoal } from "./goalcheck.js";
 import { ownVideo, EX_VIDEOS } from "./exvideos.js";
 let PAYD = null; // datos para transferir (library/payment), para la vista previa en Datos
-import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, blockRoutines, blockNow, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
+import { DEFAULT_RANGES, adjTxt, payMsg, reviewWindow, monthCal, judge, weightCorr, STOOL_KG, waterAuto, routineBlock, blockSummary, blockRoutines, blockNow, sugFor, goalItems, exTrend, weightPace, paceTxt, PHASE_RATE, MUSCLES, MUSCLE_COLORS, guessMuscle, limitsFor, LIMIT_MODE, LIMIT_ST, planStr, setStr, blockSetK, repsDelta, setFlags, isRotation, nextInRotation, appStart, payState, regSoFar, trainSoFar, hasFood, ratioCls, maintEstimate, KCAL_KG } from "./data.js";
 import "./onboarding.js";
 import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
@@ -1698,7 +1699,7 @@ async function checkinsView(c0, w) {
   const pick = (wk, t) => photos.filter((p) => p.week === wk && p.kind === t).sort((a, b) => b.at - a.at)[0];
   const fotos = pb ? `<div class="cmp-grid">${PHOTO_TYPES.map(([t, l]) => { const a = pa && pick(pa, t), b = pick(pb, t); return a || b ? `<div class="cmp" data-a="pvOpen" data-t="${t}" title="Ver en grande"><div>${a ? `<img loading="lazy" src="${mediaUrl(a.id || "", a.data)}">` : "—"}</div><div>${b ? `<img loading="lazy" src="${mediaUrl(b.id || "", b.data)}">` : "—"}</div><small>${l}</small></div>` : ""; }).join("")}</div>${pa ? photoData(c, allDays, pa, pb) : ""}<p class="muted small">${pa ? `Semana ${+pa.slice(1)} vs semana ${w.n}` : `Semana ${w.n} (primeras fotos)`} · toca una para verlas en grande.</p>` : `<p class="muted small">No subió fotos esta semana.</p>`;
   const head = `<div class="card cihead"><div class="row between"><div><h3>Check-in · semana ${w.n} ${ci ? (done ? '<span class="badge g">Respondido ✓</span>' : '<span class="badge r">Sin responder</span>') : '<span class="badge">Aún no lo envía</span>'}</h3><small class="muted">${ci?.date ? "Enviado el " + fmtDate(ci.date, true) + " · " : ""}Día de check-in: ${checkinDayTxt(c)}${c.checkinForm ? " · lo responde por Google Forms (sus respuestas no aparecen aquí)" : ""}</small></div>
-    <span class="row gap coach-only">${recSupported() ? `<button class="btn primary" data-a="recStart" data-w="${w.key}">● Grabar retro</button>` : ""}${ci && !done ? `<button class="btn small ghost" data-a="ciMark" data-w="${w.key}" title="Sin publicar nada en la app (ej. le respondiste por WhatsApp)">Marcar respondido</button>` : ""}</span></div>
+    <span class="row gap coach-only">${recSupported() ? `<button class="btn primary" data-a="recStart" data-w="${w.key}">● Grabar retro</button>` : ""}<button class="btn small ghost" data-a="ciFoco" title="Déjalo escrito antes de grabar; al final lo puedes mostrar">🎯 Foco próxima semana</button>${ci && !done ? `<button class="btn small ghost" data-a="ciMark" data-w="${w.key}" title="Sin publicar nada en la app (ej. le respondiste por WhatsApp)">Marcar respondido</button>` : ""}</span></div>
     <p class="small muted coach-only">Antes de responder: busca el progreso, las barreras y lo que viene, y acuerda <b>una sola acción</b> para la semana. El preanálisis (6) sigue el mismo orden de esta página y al grabar aparece en tu guion, no en el video. Tu retro se publica al final (7).</p></div>`;
   const sec = (n, t) => `<h2 class="cist"><span>${n}</span>${t}</h2>`;
   const pace = c.service === "entrenamiento" ? null : weightPace(c, allDays, [w.last, ymd()].sort()[0]);
@@ -1710,13 +1711,57 @@ async function checkinsView(c0, w) {
   const mg = isNutCi(c) ? `<div class="card" id="mgtab">${mtHtml(c0, w, nextW, ci)}</div>` : "";
   // v1.106.9 (Joaquín): si la clienta marcó en el check-in que está con su periodo (o lo registró en "Mi ciclo" y lo comparte), aviso arriba
   const inCi = ci && (ci.ciclo === "Sí" || ci.nMenst === "Sí"), cyBan = inCi || cyP.length ? `<div class="cyban">🩸 <b>Está con su periodo esta semana</b>${inCi ? " (lo marcó en el check-in)" : ""}${cyP.length ? ` · ${cyP.map((p) => `${fmtDate(p.start)}${p.end ? " – " + fmtDate(p.end) : " (en curso)"}`).join(" · ")}` : ""}<small>Puede explicar más peso por retención, más hambre o antojos, menos energía o cambios en la digestión.${(ci?.nCiclo || []).length ? " Notó: " + esc([].concat(ci.nCiclo).join(", ")) + "." : ""}</small></div>` : "";
-  return head + cyBan + mg + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet, allDays)
+  return head + cyBan + mg + (await ciGoalsAuto(c, w, prevW, days, ci, weekPlan(c, routines, sessions, w.first))) + sec(1, "La semana en números") + weekTable(c, w, days, pdays, prevW, weekPlan(c, routines, sessions, w.first), wDet, allDays)
     + sec(2, "Alimentación · macros del día a día") + `<div class="card">${macroTable(c, days, regDays, foodPh)}${(() => { const L = (c.supps || []).filter((x) => x.name); if (!L.length) return ""; const ds = w.days.filter((d) => d <= ymd()); return `<p class="small">💊 Suplementos: ${L.map((x) => `${esc(x.name)} <b>${ds.filter((d) => days[d]?.supps?.[x.id]).length}/${ds.length}</b> días`).join(" · ")}</p>`; })()}</div>`
     + sec(3, "Entrenamiento") + (await ciTraining(c, w, sessions, routines))
+    + (await ciNewBlock(c, w, sessions, routines))
     + sec(4, "Fotos") + `<div class="card">${fotos}</div>`
     + sec(5, "Su check-in") + (ci ? `${ciKey(ci)}${ci.entrenos && ci.entrenos !== "0/0" ? `<p class="small muted">Entrenamientos según ${c.sex === "F" ? "ella" : "él"}: <b>${esc(ci.entrenos)}</b> · días con registro de comida: ${ci.diasRegistrados ?? "—"}/7</p>` : ""}${ciAnswers(ci, c)}` : `<div class="card"><p class="muted">Aún no envía el check-in de esta semana.</p></div>`)
     + `<details class="predet coach-only" open><summary>${sec(6, "Preanálisis <small class=\"muted\">(solo para ti)</small>")}</summary>${await preanalysis(c0, w)}</details>`
     + `<div class="coach-only">${sec(7, "Tu retro")}${await fbBlock(c0, w)}</div>`;
+}
+
+// v1.133.0 (Joaquín): escribir el foco antes de grabar (mismo borrador de "Tu retro")
+act("ciFoco", () => { const b = document.querySelector(".ge"); if (!b) return; b.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => b.querySelector("textarea")?.focus({ preventScroll: true }), 500); });
+const focoHtml = () => GE.filter((g) => String(g.items).trim()).map((g) => `<div class="fc-g"><b>${themeIcon(g.t)} ${esc(g.t)}</b><ul>${String(g.items).split("\n").map((x) => x.replace(/^\s*[-•*–]\s*/, "").trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
+// Metas del foco de ESTA semana, evaluadas con lo registrado. Lo que no se entiende se marca a mano (prenotes, solo coach).
+const GOALR = { si: ["g", "✓ Lo logró"], medias: ["y", "◐ A medias"], no: ["r", "✗ No lo logró"] };
+async function ciGoalsAuto(c, w, prevW, days, ci, plan) {
+  const G = ci?.focoRes?.length ? ci.focoRes : c.goalsWeek && c.goalsWeek < w.key ? goalItems(c.weeklyGoals || []) : [];
+  if (!G.length) return "";
+  const manual = (await db.get(`clients/${c.id}/prenotes/${w.key}`).catch(() => null))?.goals || {};
+  const rows = G.map((x) => {
+    const key = nkEx(x.it), auto = checkGoal(x.it, { client: c, days, dates: w.days, plan }), m = manual[key], v = m || auto?.r;
+    return `<tr><td>${x.t ? `<small class="muted">${esc(x.t)}</small><br>` : ""}<b>${esc(x.it)}</b></td>
+      <td>${v ? `<b class="${GOALR[v][0]}">${GOALR[v][1]}</b>` : '<span class="badge y">marcar a mano</span>'}<br><small class="muted">${m ? "marcado por ti" : esc(auto?.txt || "")}${m && auto?.txt ? ` · la app: ${esc(auto.txt)}` : ""}</small></td>
+      <td class="small">${x.r ? esc(x.r) : '<span class="muted">—</span>'}</td>
+      <td class="coach-only nowrap">${Object.entries(GOALR).map(([k, [, l]]) => `<button class="chip ${m === k ? "on" : ""}" data-a="goalMark" data-w="${w.key}" data-g="${esc(key)}" data-v="${k}" title="${l}">${l.split(" ")[0]}</button>`).join("")}</td></tr>`;
+  }).join("");
+  return `<div class="card" id="gfoco"><div class="card-t">🎯 Su foco de esta semana</div><div class="scroll-x"><table class="tbl small"><tr><th>Meta</th><th>Resultado</th><th>Marcó en su check-in</th><th class="coach-only">Corregir</th></tr>${rows}</table></div></div>`;
+}
+act("goalMark", async (el) => {
+  const path = `clients/${CW.cid}/prenotes/${el.dataset.w}`, goals = { ...((await db.get(path).catch(() => null))?.goals || {}) };
+  goals[el.dataset.g] = goals[el.dataset.g] === el.dataset.v ? "" : el.dataset.v;
+  await db.set(path, { goals }); refresh();
+});
+// Bloque terminado + rutina nueva (publicada o en borrador), como en el tablero; en color los ejercicios que no hacía antes
+// (se compara por id, biblioteca y nombre parecido: un cambio de nombre no lo vuelve "nuevo")
+async function ciNewBlock(c, w, sessions, routines) {
+  const B = c.blocks || [], last = B[B.length - 1], draft = c.nextBlock?.routines, ended = last && +last.to.slice(1) >= w.n - 1;
+  if (!ended && !draft) return "";
+  const pub = !draft && routines.some((r) => r.block === B.length + 1);
+  const next = draft || (pub ? routinesInOrder(c, routines) : []);
+  const prev = draft ? routines : pub ? (await db.get(`clients/${c.id}/settings/blk-${B.length}`).catch(() => null))?.routines || [] : [];
+  const oldEx = prev.flatMap((r) => r.exercises || []).concat(sessions.filter((s) => !last || draft || (s.weekKey >= last.from && s.weekKey <= last.to)).flatMap((s) => s.exercises || []));
+  const ids = new Set(oldEx.map((e) => e.id).filter(Boolean)), libs = new Set(oldEx.map((e) => e.libId).filter(Boolean)), names = [...new Set(oldEx.map((e) => e.name).filter(Boolean))];
+  const isNew = (e) => oldEx.length && !ids.has(e.id) && !(e.libId && libs.has(e.libId)) && !names.some((n) => sameEx(n, e.name));
+  const j = (L) => { const a = L.map((x) => String(x ?? "")); return new Set(a).size <= 1 ? a[0] ?? "" : a.join(" / "); };
+  const cards = next.filter((r) => r.exercises?.length).map((r) => `<div class="card nb-r" style="--rc:${r.color || routineColor(next, r.id)}"><div class="bd-h"><i class="rdot"></i><b>${esc(r.name)}</b></div>
+    <table class="tbl small"><tr><th>Ejercicio</th><th>Series</th><th>Reps</th><th>RIR</th><th>Kg</th></tr>${r.exercises.map((e) => { const S0 = e.sets || [], sg = S0.some((x) => x.w) ? null : sugFor(sessions, e), kg = sg ? sg.kg : S0.map((x) => x.w), n = isNew(e);
+      return `<tr class="${n ? "nb-new" : ""}"><td>${esc(e.name)}${n ? ' <span class="badge">nuevo</span>' : ""}</td><td>${S0.length}</td><td>${esc(j(S0.map((x) => x.reps)))}</td><td>${esc(j(S0.map((x) => x.rir)))}</td><td class="${sg ? "muted" : ""}">${esc(j(kg.map((v) => String(v ?? "").replace(".", ",")))) || "—"}</td></tr>`; }).join("")}</table></div>`).join("");
+  const title = ended ? `✅ Terminó el bloque ${B.length} (semanas ${+last.from.slice(1)} a ${+last.to.slice(1)})` : "Próximo bloque";
+  return `<div class="card nb"><div class="card-t">${title}</div>
+    ${cards ? `<p class="small">${draft ? `<span class="badge y">Borrador: aún no lo publicas</span> ` : ""}Rutina nueva · en <b class="nb-k">color</b> los ejercicios nuevos.</p><div class="nb-grid">${cards}</div>` : '<p class="small muted">Aún no hay rutina nueva. Diséñala en Entrenamiento.</p>'}</div>`;
 }
 
 act("ciMark", async (el) => { await db.set(`clients/${CW.cid}/feedbacks/${el.dataset.w}`, { answered: true, answeredAt: Date.now() }); resetAlerts(); toast("Marcado como respondido"); refresh(); });
@@ -1909,6 +1954,7 @@ async function fbBlock(c, w) {
   ${dr ? `<div class="fbdraft small"><span>📝 Tienes un borrador sin publicar de esta retro (se guarda solo mientras escribes).</span><button class="btn tiny ghost" data-a="fbDraftDrop">Descartar borrador</button></div>` : ""}
   <label>Link del video (YouTube no listado, Drive, Loom…)<input id="fbV" value="${esc(dr?.fbV ?? (fb.videoUrl || L?.link || ""))}"></label>
   <label>Resumen del video (opcional, uno por línea · el cliente lo ve debajo del video)<textarea id="fbP" rows="5">${esc(dr?.fbP ?? (fb.points || []).join("\n"))}</textarea></label>
+  <label>Preguntas para tu cliente (una por línea · las responde debajo del video)<textarea id="fbQ" rows="3" placeholder="¿Cómo sentiste la sentadilla?">${esc(dr?.fbQ ?? questionsTxt(fb, L))}</textarea></label>
   <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(dr?.fbCh ?? chaptersTxt(fb, L))}</textarea></label>
   <label>Mensaje tuyo (opcional · aparece arriba en su Progreso)<textarea id="fbT" rows="4">${esc(dr?.fbT ?? (fb.text || ""))}</textarea></label>
   ${ciW?.foco ? `<p class="small">Foco que propuso en su check-in: <b>${esc(ciW.foco)}</b></p>` : ""}
@@ -1924,7 +1970,7 @@ function fbDraftGet(k) { try { return JSON.parse(localStorage.getItem(k) || "nul
 function fbDraftSave() {
   if (!FBK || !document.getElementById("fbV")) return;
   const v = (id) => document.getElementById(id)?.value ?? "";
-  try { localStorage.setItem(FBK, JSON.stringify({ fbV: v("fbV"), fbP: v("fbP"), fbCh: v("fbCh"), fbT: v("fbT"), GE, at: Date.now() })); } catch {}
+  try { localStorage.setItem(FBK, JSON.stringify({ fbV: v("fbV"), fbP: v("fbP"), fbCh: v("fbCh"), fbQ: v("fbQ"), fbT: v("fbT"), GE, at: Date.now() })); } catch {}
 }
 function geInit(key, dr, goals) {
   if (GE_KEY === key) return; // mismo cliente y semana: se queda lo que estás escribiendo
@@ -1932,7 +1978,7 @@ function geInit(key, dr, goals) {
   GE = dr?.GE?.length ? dr.GE.map((g) => ({ t: g.t || "", items: g.items || "" })) : goalGroups(goals).map((g) => ({ t: g.t, items: g.items.join("\n") }));
 }
 const geLinesTxt = () => goalLines(GE.map((g) => ({ t: g.t, items: String(g.items).split("\n").map((x) => x.replace(/^\s*[-•*–]\s*/, "")) }))).join("\n");
-document.addEventListener("input", (e) => { if (e.target?.matches?.("#fbV,#fbP,#fbCh,#fbT")) fbDraftSave(); });
+document.addEventListener("input", (e) => { if (e.target?.matches?.("#fbV,#fbP,#fbCh,#fbQ,#fbT")) fbDraftSave(); });
 act("fbDraftDrop", async () => { if (!(await confirmBox("¿Descartar el borrador y volver a lo publicado?", "Descartar"))) return; try { localStorage.removeItem(FBK); } catch {} GE_KEY = null; refresh(); });
 function geHtml() {
   if (!GE.length) GE = [{ t: "", items: "" }];
@@ -1977,10 +2023,19 @@ function chaptersTxt(fb, L) {
 function parseChapters(t) {
   return t.split("\n").map((l) => l.trim().match(/^(\d{1,2}):(\d{2})\s+(.+)$/)).filter(Boolean).map((m) => ({ s: +m[1] * 60 + +m[2], t: m[3].trim() })).sort((a, b) => a.s - b.s);
 }
+// Preguntas para el cliente: lo dicho alrededor de cada marca "❓" y las frases que suenan a pregunta (él las revisa antes de publicar)
+function questionsTxt(fb, L) {
+  if (fb.questions?.length) return fb.questions.join("\n");
+  const cues = L?.cues || [], out = [];
+  for (const t of L?.qmarks || []) out.push(cues.filter((q) => q.e >= t - 8 && q.s <= t + 6).map((q) => q.t).join(" ") || `Pregunta del minuto ${mmss(t)} (escríbela)`);
+  for (const q of cues) if (/\?|cu[eé]ntame|qu[eé] te pareci|c[oó]mo te (sientes|sentiste|fue|has)|me (puedes )?(contar|dec[ií]r)/i.test(q.t) && !out.some((o) => o.includes(q.t))) out.push(q.t);
+  return out.join("\n");
+}
 // Lo que respondió el cliente al terminar de ver el video
 function replyCard(r) {
-  if (!r || !(r.rating || r.duda || r.falto)) return "";
+  if (!r || !(r.rating || r.duda || r.falto || r.answers?.length)) return "";
   return `<div class="card fbreply ${r.seen ? "" : "new"}"><div class="row between"><div class="card-t">💬 Respuesta del cliente a tu retro</div>${r.seen ? `<span class="badge">Leída</span>` : `<button class="btn small" data-a="replySeen" data-w="${r.id}">Marcar leída</button>`}</div>
+  ${(r.answers || []).map((x) => `<p><small class="muted">${esc(x.q)}</small><br><b>${esc(x.a)}</b></p>`).join("")}
   ${r.rating ? `<p>Calificación: <b class="stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</b></p>` : ""}
   ${r.duda ? `<p><b>Duda o consulta:</b> ${esc(r.duda)}</p>` : r.dudaYN === "no" ? `<p class="muted">Sin dudas</p>` : ""}${r.falto ? `<p><b>Sintió que faltó:</b> ${esc(r.falto)}</p>` : r.faltoYN === "no" ? `<p class="muted">No sintió que faltara nada</p>` : ""}
   ${r.viewed ? `<p class="small muted">Vio el ${Math.round(r.viewed)} % del video</p>` : ""}</div>`;
@@ -1989,7 +2044,7 @@ act("replySeen", async (el) => { await db.set(`clients/${CW.cid}/fbreplies/${el.
 act("recStart", (el) => recordRetro(el.dataset.w));
 async function recordRetro(week) {
   const cid = CW.cid, cn = (await getClient(cid))?.name || "cliente";
-  await startRecording({ name: `Retro ${cn} semana ${+String(week).replace(/\D/g, "")}`, guideHtml: recGuideHtml(), onDone: ({ blob, secs, transcript, cues, marks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
+  await startRecording({ name: `Retro ${cn} semana ${+String(week).replace(/\D/g, "")}`, guideHtml: recGuideHtml(), focus: focoHtml, onDone: ({ blob, secs, transcript, cues, marks, qmarks }) => { if (LASTREC?.url) URL.revokeObjectURL(LASTREC.url); LASTREC = { cid, week, blob, secs, transcript, cues, marks, qmarks, url: URL.createObjectURL(blob) }; recSave(); refresh(); setTimeout(() => document.getElementById("fbsec")?.scrollIntoView({ behavior: "smooth" }), 600); toast("Grabación lista ✓ · súbela abajo, en Tu retro"); } });
 }
 // ---------- Grabar en cualquier momento (no solo la retro semanal): ej. un video de bienvenida mostrando la app con "Ver como cliente".
 // Al terminar: subir a Drive y mandárselo al cliente (clients/{id}/videos: le aparece en el inicio hasta que lo vea y queda en Más → Videos de tu coach),
@@ -1999,7 +2054,9 @@ addEventListener("beforeunload", (e) => { if (FREEREC) { e.preventDefault(); e.r
 // v1.102.1: guion al grabar (solo lo ve el coach, fuera del video): las metas (tabla) + el preanálisis, si están en la página.
 // También con "🎥 Grabar video" estando en Check-in (antes ese botón grababa sin guion).
 const recGuideHtml = () => { const t = document.querySelector("#mgtab .mtt"), p = document.querySelector(".pre");
-  return (t ? `<div class="card"><div class="card-t">🎯 Metas</div><div class="scroll-x">${t.outerHTML}</div></div>` : "") + (p ? p.outerHTML : ""); };
+  const gf = document.querySelector("#gfoco .scroll-x"), fc = focoHtml();
+  return (t ? `<div class="card"><div class="card-t">🎯 Metas</div><div class="scroll-x">${t.outerHTML}</div></div>` : "") + (gf ? `<div class="card"><div class="card-t">🎯 Su foco de esta semana</div>${gf.innerHTML}</div>` : "") + (p ? p.outerHTML : "")
+    + (fc ? `<div class="card"><div class="card-t">🎯 Para cerrar: foco de la próxima semana</div>${fc}</div>` : ""); };
 act("recFree", async (el) => {
   const cid = el.dataset.cid || S.preview?.cid || CW?.cid || null;
   // v1.132.3 (Joaquín): grabando desde Check-in es la retro de la semana, aunque se toque "🎥 Grabar video"
@@ -2045,10 +2102,14 @@ act("frDiscard", async () => { if (!(await confirmBox("¿Descartar esta grabaci�
 act("recDownload", () => { if (!LASTREC) return; const a = document.createElement("a"); a.href = LASTREC.url; a.download = `Retro ${new Date().toISOString().slice(0, 10)}.webm`; a.click(); });
 act("recDiscard", async () => { if (!(await confirmBox("¿Descartar esta grabación?"))) return; URL.revokeObjectURL(LASTREC.url); LASTREC = null; recPut(null); refresh(); });
 act("recUpload", async (el) => {
-  const c = await getClient(CW.cid); el.disabled = true;
+  const R = LASTREC, cid = CW.cid, c = await getClient(cid); if (!R) return; el.disabled = true;
   try {
-    const link = await uploadToDrive(LASTREC.blob, `Retro ${c.name} · semana ${+LASTREC.week.slice(1)}.webm`, (p) => { const u = $("#upP"); if (u) u.textContent = `Subiendo… ${Math.round(p * 100)} %`; });
-    LASTREC.link = link; recSave(); $("#fbV").value = link; toast("Video subido ✓ · ahora toca Publicar al cliente"); $("#upP").textContent = "Subido ✓ · el link quedó puesto abajo";
+    const link = await uploadToDrive(R.blob, `Retro ${c.name} · semana ${+R.week.slice(1)}.webm`, (p) => { const u = $("#upP"); if (u) u.textContent = `Subiendo… ${Math.round(p * 100)} %`; });
+    R.link = link; if (LASTREC === R) recSave();
+    // queda en el borrador aunque hayas salido de la pantalla; el campo se llena solo si sigues en ese cliente
+    const key = `ima-fbdraft-${R.cid}-${R.week}`, dr = fbDraftGet(key); if (dr) try { localStorage.setItem(key, JSON.stringify({ ...dr, fbV: link })); } catch {}
+    if (CW?.cid === R.cid && FBK === key && $("#fbV")) { $("#fbV").value = link; const u = $("#upP"); if (u) u.textContent = "Subido ✓ · el link quedó puesto abajo"; }
+    toast("Video subido ✓ · falta tocar Publicar al cliente", 6000);
   } catch (e) { toast("No se pudo subir: " + e.message); el.disabled = false; }
 });
 act("vidFile", async (el) => {
@@ -2072,7 +2133,7 @@ act("trPoints", () => {
 });
 act("fbSave", async (el) => {
   const L = LASTREC?.cid === CW.cid && LASTREC.week === el.dataset.w ? LASTREC : null;
-  const fb = { week: el.dataset.w, videoUrl: $("#fbV").value.trim(), chapters: parseChapters($("#fbCh")?.value || ""), ...(L?.cues?.length && $("#fbV").value.trim() ? { cues: L.cues } : {}), points: $("#fbP").value.split("\n").map((x) => x.trim()).filter(Boolean), text: $("#fbT").value.trim(), at: Date.now() };
+  const fb = { week: el.dataset.w, videoUrl: $("#fbV").value.trim(), questions: ($("#fbQ")?.value || "").split("\n").map((x) => x.trim()).filter(Boolean), chapters: parseChapters($("#fbCh")?.value || ""), ...(L?.cues?.length && $("#fbV").value.trim() ? { cues: L.cues } : {}), points: $("#fbP").value.split("\n").map((x) => x.trim()).filter(Boolean), text: $("#fbT").value.trim(), at: Date.now() };
   // v1.90.1: publicar sin haber subido el video borraba la única copia (pasó con una retro de la semana 2)
   if (L && !fb.videoUrl && !(await confirmBox("Ojo: grabaste un video pero todavía NO lo subes a Drive, así que tu cliente no lo vería. Toca Cancelar y usa \"Subir a mi Drive\" primero. ¿O publicar igual sin video? (la grabación queda guardada)", "Publicar sin video"))) return;
   await db.set(`clients/${CW.cid}/feedbacks/${fb.week}`, { ...fb, answered: true });

@@ -69,7 +69,7 @@ function stageUI(guideHtml) {
 }
 act("guideTog", () => { const on = !document.body.classList.contains("rec-guide"); document.body.classList.toggle("rec-guide", on); LS.set("recGuide", on ? "1" : "0"); if (R) bar(); keepBubbleIn(); });
 
-export async function startRecording({ onDone, guideHtml, name }) {
+export async function startRecording({ onDone, guideHtml, name, focus }) {
   if (R) return;
   if (!navigator.mediaDevices?.getDisplayMedia) return toast("Este navegador no permite grabar la pantalla (usa Chrome en el computador)");
   document.body.classList.add("rec-on"); // oculta los otros clientes, tus pendientes y el preanálisis de la página
@@ -108,11 +108,11 @@ export async function startRecording({ onDone, guideHtml, name }) {
   }
   const out = new MediaStream([videoTrack, ...cam.getAudioTracks()]);
   const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
-  const opts = { mimeType: mime, videoBitsPerSecond: 2_000_000, // v1.67.9: 1080p a 2 Mbps (antes 3): ≈ 15 MB por minuto, un tercio menos y casi igual de nítido
-    audioBitsPerSecond: 96_000 };
+  const opts = { mimeType: mime, videoBitsPerSecond: 3_000_000, // v1.133.0 (Joaquín pidió más calidad): 1080p a 3 Mbps, ≈ 23 MB por minuto
+    audioBitsPerSecond: 128_000 };
   const rec = new MediaRecorder(out, opts);
   const chunks = [];
-  R = { name: cleanName(name || "Video IMA") + " " + stamp(), rec, chunks, out, opts, t0: Date.now(), paused: 0, pausedAt: 0, transcript: "", interim: "", cues: [], marks: [], uStart: null, mirror: LS.get("bubMirror") !== "0", onDone, cam, color: "#ef4444", stopAll: () => { stopTick(); screen.getTracks().forEach((t) => t.stop()); cam.getTracks().forEach((t) => t.stop()); } };
+  R = { name: cleanName(name || "Video IMA") + " " + stamp(), rec, chunks, out, opts, t0: Date.now(), paused: 0, pausedAt: 0, transcript: "", interim: "", cues: [], marks: [], qmarks: [], focus, uStart: null, mirror: LS.get("bubMirror") !== "0", onDone, cam, color: "#ef4444", stopAll: () => { stopTick(); screen.getTracks().forEach((t) => t.stop()); cam.getTracks().forEach((t) => t.stop()); } };
   vt.onended = () => stopRecording(); // si toca "Dejar de compartir" en Chrome
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) {
@@ -203,7 +203,7 @@ act("drawClear", () => R?.clearDraw?.());
 function countdown() {
   return new Promise((res) => { const d = document.createElement("div"); d.className = "reccount"; document.body.appendChild(d); let n = 5; const tick = () => { if (!n) { d.remove(); return res(); } d.textContent = n--; setTimeout(tick, 1000); }; tick(); }); // v1.67.1: 5 s para alcanzar a acomodarte
 }
-function cleanupUI(keepStage) { ["recbub", "recdraw", "recbar", ...(keepStage ? [] : ["recstage", "recguide"])].forEach((id) => document.getElementById(id)?.remove()); }
+function cleanupUI(keepStage) { ["recbub", "recdraw", "recbar", "recfoco", ...(keepStage ? [] : ["recstage", "recguide"])].forEach((id) => document.getElementById(id)?.remove()); }
 function endUI() { cleanupUI(); document.body.classList.remove("rec-on", "rec-guide"); }
 
 // Segundos grabados sin contar las pausas
@@ -223,6 +223,8 @@ function bar() {
   b.innerHTML = `<span class="rdot ${R.pausedAt ? "p" : ""}"></span><b id="recT">${fmt(secs())}</b>
     <button class="rb big" data-a="recPause" title="${R.pausedAt ? "Seguir" : "Pausar"}">${R.pausedAt ? "▶" : "❚❚"}<small>${R.pausedAt ? "Seguir" : "Pausa"}</small></button>
     <button class="rb" data-a="recMark" title="Marcar un capítulo">🔖<small>Capítulo</small></button>
+    ${R.focus ? `<button class="rb" data-a="recQ" title="Marca cuando le haces una pregunta">❓<small>Pregunta</small></button>
+    <button class="rb ${$("#recfoco") ? "on" : ""}" data-a="recFoco" title="Mostrar en pantalla el foco de la próxima semana (sale en el video)">🎯<small>Foco</small></button>` : ""}
     <span class="rsep"></span>
     <button class="rb ${R.drawing ? "on" : ""}" data-a="drawTog" title="Dibujar (se borra solo)">✏️<small>${R.drawing ? "Lápiz ON" : "Lápiz"}</small></button>
     ${C.map(([c, l]) => `<button class="rb sw ${R.drawing && R.color === c ? "on" : ""}" data-a="drawColor" data-c="${c}" title="${l}"><i style="background:${c}"></i></button>`).join("")}
@@ -237,6 +239,16 @@ function bar() {
     <button class="rb stop" data-a="recStop" title="Terminar">■<small>Terminar</small></button>`;
   clearInterval(R.iv); R.iv = setInterval(() => { const t = document.getElementById("recT"); if (t) t.textContent = fmt(secs()); }, 500);
 }
+act("recQ", () => { if (!R) return; R.qmarks.push(Math.round(elapsed())); toast("Pregunta marcada: queda para que la responda bajo el video"); });
+act("recFoco", () => {
+  if (!R) return; const old = $("#recfoco");
+  if (old) old.remove(); else {
+    const h = R.focus?.(); if (!h) return toast("Aún no escribes el foco (abajo, en Tu retro)");
+    const r = stageRect(), d = document.createElement("div"); d.id = "recfoco"; d.className = "recfoco"; d.innerHTML = `<h3>Tu foco para esta semana</h3>${h}`;
+    d.style.left = (r.left + r.right) / 2 + "px"; d.style.top = (r.top + r.bottom) / 2 + "px"; document.body.appendChild(d);
+  }
+  bar();
+});
 act("recPause", () => {
   if (!R) return;
   if (R.pausedAt) { R.paused += Date.now() - R.pausedAt; R.pausedAt = 0; R.rec.resume(); } else { R.pausedAt = Date.now(); R.rec.pause(); }
@@ -253,7 +265,7 @@ act("recRestart", async () => {
   killRec(R);
   clearInterval(R.hb); if (R.sid) lclear(R.sid);
   const rec = new MediaRecorder(R.out, R.opts); R.chunks = [];
-  Object.assign(R, { rec, transcript: "", interim: "", cues: [], marks: [], uStart: null, paused: 0, pausedAt: 0, started: false });
+  Object.assign(R, { rec, transcript: "", interim: "", cues: [], marks: [], qmarks: [], uStart: null, paused: 0, pausedAt: 0, started: false });
   R.clearDraw?.();
   if (!(await waitStart())) return;
   await countdown(); if (!R) return;
@@ -280,7 +292,7 @@ export function stopRecording() {
     // v1.90.0: se descarga sola al computador, apenas terminas (respaldo aunque después no la subas)
     try { saveFile(blob, r.name); toast("Video descargado en tu carpeta Descargas ✓", 4000); } catch (e) { console.warn(e); }
     clearInterval(r.hb); if (r.sid) lclear(r.sid);
-    R = null; r.onDone?.({ blob, secs, transcript: (r.transcript + (r.interim ? " " + r.interim : "")).trim(), cues: r.cues, marks: r.marks });
+    R = null; r.onDone?.({ blob, secs, transcript: (r.transcript + (r.interim ? " " + r.interim : "")).trim(), cues: r.cues, marks: r.marks, qmarks: r.qmarks });
   };
   r.rec.stop();
 }
@@ -310,8 +322,26 @@ async function folderId(name = "IMA · Retroalimentaciones") {
   const f = await (await api("https://www.googleapis.com/drive/v3/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" }) })).json();
   LS.set(key, f.id); return f.id;
 }
+// v1.133.0 (Joaquín): barra de subida que no se pierde al cambiar de pantalla (va en el body, fuera de la vista)
+let UPN = 0;
+addEventListener("beforeunload", (e) => { if (UPN) { e.preventDefault(); e.returnValue = ""; } });
+function upBar(name, size) {
+  let box = $("#upbars"); if (!box) { box = document.createElement("div"); box.id = "upbars"; box.className = "upbars"; document.body.appendChild(box); }
+  const d = document.createElement("div"); d.className = "upbar"; d.innerHTML = `<div class="small"><b></b><span></span></div><progress max="1" value="0"></progress>`;
+  d.querySelector("b").textContent = name.replace(/\.\w+$/, ""); box.appendChild(d); UPN++;
+  const t0 = Date.now(), mb = size / 1048576, sp = d.querySelector("span"); sp.textContent = "Preparando…";
+  return {
+    set(p) { d.querySelector("progress").value = p; const left = p > 0.03 ? Math.round(((Date.now() - t0) / p) * (1 - p) / 1000) : null; sp.textContent = p >= 1 ? "Terminando…" : `${Math.round(p * 100)} % · faltan ${Math.ceil(mb * (1 - p))} MB${left != null ? ` (≈ ${left < 60 ? left + " s" : Math.ceil(left / 60) + " min"})` : ""}`; },
+    end(ok) { UPN--; sp.textContent = ok ? "Subido ✓" : "No se pudo subir"; setTimeout(() => d.remove(), ok ? 5000 : 10000); }
+  };
+}
 // Sube el video (subida reanudable), lo deja visible para quien tenga el link y devuelve el link
 export async function uploadToDrive(blob, name, onProgress, folder) {
+  const ui = upBar(name, blob.size);
+  try { const link = await driveUpload(blob, name, (p) => { ui.set(p); onProgress?.(p); }, folder); ui.end(true); return link; }
+  catch (e) { ui.end(false); throw e; }
+}
+async function driveUpload(blob, name, onProgress, folder) {
   if (!CONFIG.googleClientId) throw new Error("Falta configurar el acceso a Google Drive");
   const parent = await folderId(folder);
   const init = await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": blob.type || "video/webm", "X-Upload-Content-Length": blob.size }, body: JSON.stringify({ name, parents: [parent] }) });

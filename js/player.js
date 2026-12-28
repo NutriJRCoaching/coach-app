@@ -50,6 +50,7 @@ export async function openFeedbackPlayer(fb) {
   } else if (u) video = `<a class="btn primary" target="_blank" href="${esc(u)}">Abrir video</a>`;
   const done = prev.rating || prev.duda || prev.falto;
   sheet(`Tu retroalimentación${fb.forN ? " · semana " + fb.forN : ""}`, `${video}
+    ${fb.questions?.length ? qBlock(fb.questions, prev.answers) : ""}
     ${(fb.points || []).length ? `<div class="goals-t">Resumen del video</div><ul class="fbpts">${fb.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
     <div id="fbSurvey">${done ? thanks() : isFile(u) && P.max < 90 ? `<p class="muted small center">Al terminar el video te haré 3 preguntas cortas 🙌</p>` : survey()}</div>`, { wide: true, onClose: saveViewed });
   const v = $("#fbVid");
@@ -62,6 +63,18 @@ export async function openFeedbackPlayer(fb) {
     v.addEventListener("ended", () => { P.max = 100; saveViewed(); const box = $("#fbSurvey"); if (box && !box.querySelector(".fbsv, .fbthanks")) { box.innerHTML = survey(); box.scrollIntoView({ behavior: "smooth" }); } });
   }
 }
+// v1.133.0 (Joaquín): las preguntas que hizo en el video se responden ahí mismo
+function qBlock(Q, A = []) {
+  return `<div class="fbq"><div class="goals-t">Tu coach te pregunta</div>${Q.map((q, i) => `<label>${esc(q)}<textarea class="fbqa" rows="2" data-q="${esc(q)}">${esc(A.find((a) => a.q === q)?.a || "")}</textarea></label>`).join("")}
+  <button class="btn primary block" data-a="fbAnswer">Enviar respuestas</button></div>`;
+}
+act("fbAnswer", async () => {
+  const answers = $$(".fbqa").map((t) => ({ q: t.dataset.q, a: t.value.trim() })).filter((x) => x.a);
+  if (!answers.length) return toast("Escribe al menos una respuesta");
+  if (S.preview) return toast("Vista del cliente: no se envía");
+  await db.set(P.path, { answers, at: Date.now(), seen: false }); P.prev = { ...P.prev, answers };
+  toast("Enviado a tu coach ✓");
+});
 // v1.68 (pedido de Joaquín): si sale a la mitad del video, al volver sigue desde donde quedó.
 // Se guarda en el celular (LS, al instante) y en su respuesta (fbreplies.pos, por si cambia de celular).
 const posKey = (fb) => `fbPos-${S.cid}-${fb.week}`;

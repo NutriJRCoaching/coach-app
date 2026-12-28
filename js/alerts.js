@@ -155,11 +155,12 @@ export function alertsFor(c, x) {
   // v1.69: molestias que marcó en sus entrenamientos ("Este ejercicio me molestó")
   for (const p of (x.pains || []).filter((p) => !p.seen)) add(p.level === "fuerte" ? "r" : "y", `Le molestó ${p.exName} (${fmtDate(p.date)}${p.level ? ", " + p.level : ""})${p.note ? ": " + p.note : ""}`, "entrenos");
   // Respuestas a tus videos de retroalimentación
-  for (const r0_ of x.fbreplies || []) if (!r0_.seen && (r0_.rating || r0_.duda || r0_.falto)) {
+  for (const r0_ of x.fbreplies || []) if (!r0_.seen && (r0_.rating || r0_.duda || r0_.falto || r0_.answers?.length)) {
     const n = +r0_.id.slice(1);
     // v1.68: "ninguna duda, todo bien" no es una duda (ni "nada" algo que faltó)
     const r = { ...r0_, duda: r0_.dudaYN === "no" || emptyAnswer(r0_.duda) ? "" : r0_.duda, falto: r0_.faltoYN === "no" || emptyAnswer(r0_.falto) ? "" : r0_.falto };
-    if (!r.rating && !r.duda && !r.falto) add("i", `Vio tu retro de la semana ${n}: sin dudas`, "checkins");
+    if (r.answers?.length) add("r", `Respondió tus preguntas de la retro de la semana ${n}`, "checkins");
+    else if (!r.rating && !r.duda && !r.falto) add("i", `Vio tu retro de la semana ${n}: sin dudas`, "checkins");
     else if (r.duda) add("r", `Tiene una duda sobre tu retro de la semana ${n}`, "checkins");
     else if (r.falto) add("y", `Sintió que faltó algo en tu retro de la semana ${n}`, "checkins");
     else if (r.rating <= 3) add("y", `Calificó tu retro de la semana ${n} con ${r.rating}/5`, "checkins");
