@@ -1985,3 +1985,6 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .pmeal .fi .plog { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line); font-weight: 800; }
 .pmeal .fi.eaten .plog { background: var(--g); border-color: var(--g); color: #06240f; }
 .sw-row[data-a] { cursor: pointer; }
+/* v1.136.3: con 3 o 4 envases los botones de agua del inicio se salían de la tarjeta (se veían cortados) */
+.tile .wfoot, .client .tiles .wfoot { flex-wrap: wrap; gap: 4px; }
+.tile .wfoot .btn, .client .tiles .wfoot .btn { flex: 1 1 40px; min-width: 0; padding-left: 3px; padding-right: 3px; }

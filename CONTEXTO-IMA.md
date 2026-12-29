@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.136.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.136.3**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1642,3 +1642,6 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - Reemplazo SOS en la tabla semana a semana: ya no se compara con el ejercicio original ni se usa su kg como "última sesión"; tampoco entra al resumen del bloque.
 - Las fotos/nota de setup (`exnotes/{exId}`) de cambios antiguos siguen asociadas al casillero.
 
+
+## v1.136.3 (29-dic) — Tarjeta de agua cortada en el inicio
+- Con 3 o 4 envases en "Mis envases" los botones no cabían en la tarjeta y el tercero salía cortado. Ahora bajan a otra fila (`.wfoot`). Probado a 320, 360 y 393 px. Al agregar botones en tarjetas de media pantalla, probar con el máximo de elementos y 320 px.
