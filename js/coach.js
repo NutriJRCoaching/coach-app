@@ -245,17 +245,21 @@ function hoyView(clients, ALL) {
 // Se marca solo cuando la app ya tiene el video de ese nombre; también se puede marcar a mano.
 const VIDP = "private/_videos";
 let VIDT = [];
+// v1.136.2: ya grabados (29-dic), falta subirlos. Los que no estaban en la lista se muestran igual.
+const GRAB = ["Pendulum Squat", "Hack Squat", "V Squat", "Sentadilla en Smith Foco Cuádriceps", "Sissy Squat en Hack Squat", "Curl Predicador con Barra Z en Banco Scott", "Curl Predicador Bilateral en Máquina", "Curl de Bíceps Bilateral en Polea Agarre Prono de Frente", "Curl Martillo Bilateral en Polea", "Curl Alternado con Supinación Sentado", "Jalón a Pecho Agarre Neutro", "Press de Pecho Acostado en Máquina con Agarre Neutro", "Press de Pecho en Máquina Acostado", "Press Plano con Mancuernas", "Press Inclinado con Mancuernas", "RDL con Barra", "Sentadilla Búlgara Foco Gluteo en Smith", "Abducción de Cadera en Máquina Sentado"];
+const vidAll = (L) => [...L.map((x) => (GRAB.includes(x.n) ? { ...x, rec: true } : x)), ...GRAB.filter((n) => !L.some((x) => x.n === n)).map((n) => ({ n, g: "Grabar", done: false, rec: true }))];
 const vidDone = (x) => x.done || !!ownVideo(x.n);
 function videoCard() {
+  const V = vidAll(VIDT);
   // v1.136.1: `rec` = ya grabado, falta subirlo
-  const REC = "Grabado, falta subir", gOf = (x) => (x.rec && !vidDone(x) ? REC : x.g), left = VIDT.filter((x) => !vidDone(x)).length, up = VIDT.filter((x) => gOf(x) === REC).length;
-  const groups = [...new Set(VIDT.map(gOf))].sort((a, b) => (b === REC) - (a === REC));
-  return `<details class="card" id="vidTodo"><summary class="card-t">🎥 Videos pendientes${VIDT.length ? ` <small>· ${left} de ${VIDT.length}${up ? ` · ${up} por subir` : ""}</small>` : ""}</summary>
-  ${groups.map((g) => `<div class="side-g">${esc(g)}</div>${VIDT.map((x) => gOf(x) !== g ? "" : `<label class="chk" style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" ${vidDone(x) ? "checked" : ""} data-a-change="vidTick" data-n="${esc(x.n)}"><span${vidDone(x) ? ' class="muted" style="text-decoration:line-through"' : ""}>${esc(x.n)}</span></label>`).join("")}`).join("")}
+  const REC = "Grabado, falta subir", gOf = (x) => (x.rec && !vidDone(x) ? REC : x.g), left = V.filter((x) => !vidDone(x)).length, up = V.filter((x) => gOf(x) === REC).length;
+  const groups = [...new Set(V.map(gOf))].sort((a, b) => (b === REC) - (a === REC));
+  return `<details class="card" id="vidTodo"><summary class="card-t">🎥 Videos pendientes${V.length ? ` <small>· ${left} de ${V.length}${up ? ` · ${up} por subir` : ""}</small>` : ""}</summary>
+  ${groups.map((g) => `<div class="side-g">${esc(g)}</div>${V.map((x) => gOf(x) !== g ? "" : `<label class="chk" style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" ${vidDone(x) ? "checked" : ""} data-a-change="vidTick" data-n="${esc(x.n)}"><span${vidDone(x) ? ' class="muted" style="text-decoration:line-through"' : ""}>${esc(x.n)}</span></label>`).join("")}`).join("")}
   <div class="row gap mt"><input id="vidNew" placeholder="Agregar ejercicio por grabar"><button class="btn" data-a="vidAdd">＋</button></div></details>`;
 }
 const vidSave = async (fn) => { const items = fn((await db.get(VIDP))?.items || []); await db.set(VIDP, { items }, false); VIDT = items; refresh(); };
-act("vidTick", (el) => vidSave((L) => L.map((x) => (x.n === el.dataset.n ? { ...x, done: el.checked } : x))));
+act("vidTick", (el) => vidSave((L) => vidAll(L).map((x) => (x.n === el.dataset.n ? { ...x, done: el.checked } : x))));
 act("vidAdd", () => { const n = $("#vidNew")?.value.trim(); if (!n) return; return vidSave((L) => (L.some((x) => x.n === n) ? L : [...L, { n, g: "Grabar", done: false }])); });
 // v1.120.1 (Joaquín: "no me aparece que mis clientes tengan pendiente enviar sus check-in"): lo que depende de cada cliente
 // (check-in sin enviar, pago vencido, entrenos atrasados…). No suma a tus pendientes, pero queda a la vista en Hoy. Check-ins primero.

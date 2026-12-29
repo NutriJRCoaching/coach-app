@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.136.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.136.2**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1628,6 +1628,9 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 
 ## v1.135.2 (28-dic)
 - Él confirmó mala señal ese día (datos móviles, wifi irregular). Hipótesis sin probar: la caché persistente de Firestore no abrió en su Android (ya pasó con la sesión, v1.90.2) y lo pendiente de subir se perdió al cerrar la app. La copia local ahora se guarda **antes** de leer el día.
+
+## v1.136.2 (29-dic)
+- Ejercicios ya grabados y sin subir: lista `GRAB` en coach.js (se ven en "Grabado, falta subir"; al tener video quedan tachados).
 
 ## v1.136.1 (29-dic)
 - Videos pendientes (panel, Hoy): un ítem con `rec: true` en `private/_videos` aparece en "Grabado, falta subir" hasta que tenga video o se marque.
