@@ -247,9 +247,11 @@ const VIDP = "private/_videos";
 let VIDT = [];
 const vidDone = (x) => x.done || !!ownVideo(x.n);
 function videoCard() {
-  const left = VIDT.filter((x) => !vidDone(x)).length, groups = [...new Set(VIDT.map((x) => x.g))];
-  return `<details class="card" id="vidTodo"><summary class="card-t">🎥 Videos pendientes${VIDT.length ? ` <small>· ${left} de ${VIDT.length}</small>` : ""}</summary>
-  ${groups.map((g) => `<div class="side-g">${esc(g)}</div>${VIDT.map((x) => x.g !== g ? "" : `<label class="chk" style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" ${vidDone(x) ? "checked" : ""} data-a-change="vidTick" data-n="${esc(x.n)}"><span${vidDone(x) ? ' class="muted" style="text-decoration:line-through"' : ""}>${esc(x.n)}</span></label>`).join("")}`).join("")}
+  // v1.136.1: `rec` = ya grabado, falta subirlo
+  const REC = "Grabado, falta subir", gOf = (x) => (x.rec && !vidDone(x) ? REC : x.g), left = VIDT.filter((x) => !vidDone(x)).length, up = VIDT.filter((x) => gOf(x) === REC).length;
+  const groups = [...new Set(VIDT.map(gOf))].sort((a, b) => (b === REC) - (a === REC));
+  return `<details class="card" id="vidTodo"><summary class="card-t">🎥 Videos pendientes${VIDT.length ? ` <small>· ${left} de ${VIDT.length}${up ? ` · ${up} por subir` : ""}</small>` : ""}</summary>
+  ${groups.map((g) => `<div class="side-g">${esc(g)}</div>${VIDT.map((x) => gOf(x) !== g ? "" : `<label class="chk" style="display:flex;gap:8px;margin:6px 0"><input type="checkbox" ${vidDone(x) ? "checked" : ""} data-a-change="vidTick" data-n="${esc(x.n)}"><span${vidDone(x) ? ' class="muted" style="text-decoration:line-through"' : ""}>${esc(x.n)}</span></label>`).join("")}`).join("")}
   <div class="row gap mt"><input id="vidNew" placeholder="Agregar ejercicio por grabar"><button class="btn" data-a="vidAdd">＋</button></div></details>`;
 }
 const vidSave = async (fn) => { const items = fn((await db.get(VIDP))?.items || []); await db.set(VIDP, { items }, false); VIDT = items; refresh(); };
