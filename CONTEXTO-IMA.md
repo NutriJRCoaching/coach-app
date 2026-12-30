@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.137.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.137.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1651,3 +1651,8 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - Se guarda en `days/{fecha}.revC = {food|water|steps|sleep: "no"|"si"}` y manda sobre `rev` del cliente (`revNo`), así que aplica a todos los promedios.
 - La etiqueta "confirmado" pasó a "confirmó que comió eso" (anotó poco y en la revisión dijo que fue todo).
 
+
+## v1.137.1 (30-dic) — Entreno hecho en día de descanso
+- Caso: hizo el lunes (descanso) el entreno que debía del domingo anterior y `weekPlan` lo marcaba en el domingo que viene (futuro tachado).
+- Ahora un entreno hecho en día de descanso queda en ese día. Si era deuda de la semana pasada (le tocaba en los 3 días previos y no la hizo), el día de esta semana sigue pendiente (sesión extra, ej. 1/4); si no, ese día queda libre.
+- La tira de días usa el mismo `weekPlan` (antes el ícono salía del calendario fijo). Probado con casos en Node; no con los datos reales del cliente.

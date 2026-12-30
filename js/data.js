@@ -2,7 +2,7 @@
 import { journal, watchSync } from "./journal.js";
 import { db } from "./db.js";
 import { S } from "./state.js";
-import { ymd, addDays, weekInfo, e1rm, uid, esc, fmtDate, diffDays, parseYmd } from "./util.js";
+import { ymd, addDays, weekInfo, e1rm, uid, esc, fmtDate, diffDays, parseYmd, pad } from "./util.js";
 import { REAL_FOODS, realToFood } from "./realfoods.js";
 import { GROUPS } from "./foods.js";
 import { nkEx, sameEx as sameName, exTokens } from "./exnames.js";
@@ -258,6 +258,20 @@ export function weekPlan(client, routines, sessions, date = ymd()) {
     const free = slots.filter((x) => !x.rest && x.status !== "hecho"); if (!free.length) break;
     const slot = free.find((x) => x.date === s.date) || [...free].reverse().find((x) => x.date < s.date) || free[0];
     Object.assign(slot, { status: "hecho", session: s, sos: true, name: s.routineName || "Rutina SOS" }); used.add(s.id); nSos++;
+  }
+  // v1.137.1 (Joaquín, caso real: hizo el lunes el entreno que le tocaba el domingo anterior y aparecía tachado el domingo que viene):
+  // si entrenó en un día de descanso, el entreno queda en el día en que lo hizo. Si era una sesión que debía de la semana pasada, el
+  // día de esta semana sigue pendiente (es una sesión de más); si no, ese día queda libre porque lo adelantó o lo atrasó.
+  const pSched = w.n > 1 ? schedFor(client, "S" + pad(w.n - 1)) : {}, pDays = Array.from({ length: 7 }, (_, i) => addDays(w.first, i - 7)).filter((d) => d >= appStart(client));
+  // debe = esa rutina le tocaba la semana pasada en los 3 días previos a cuando la hizo, y la semana pasada quedó sin hacer
+  const owes = (rid, date) => { const L = pDays.filter((d) => pSched[new Date(d + "T12:00").getDay()] === rid);
+    return L.some((d) => d >= addDays(date, -3)) && L.length > sessions.filter((s) => s.status === "fin" && s.weekKey === "S" + pad(w.n - 1) && s.routineId === rid).length; };
+  for (const x of slots) {
+    const s = x.session; if (x.rest || x.status !== "hecho" || !s?.date || s.date === x.date) continue;
+    const y = slots.find((z) => z.date === s.date && z.rest); if (!y || s.date < appStart(client)) continue;
+    Object.assign(y, { rest: false, rid: x.rid, name: x.name, ord: x.ord, status: "hecho", session: s, sos: x.sos });
+    if (!x.sos && owes(x.rid, s.date)) { y.makeup = true; x.session = undefined; x.status = x.date === today ? "hoy" : x.date < today ? "atrasado" : "proximo"; }
+    else { for (const k of ["rid", "name", "status", "session", "sos"]) delete x[k]; x.rest = true; }
   }
   const planned = slots.filter((s) => !s.rest);
   let total = planned.length; const doneN = planned.filter((s) => s.status === "hecho").length;

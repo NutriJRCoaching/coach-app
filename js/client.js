@@ -58,6 +58,7 @@ export async function clientView() {
   // Solo nutrición: el calendario sale de los días que el cliente le puso a cada rutina suya
   if (S.feat.selfTrain) { const rs = await getRoutines(S.cid); S.client.schedule = {}; rs.forEach((r) => (r.days || []).forEach((d) => (S.client.schedule[d] = r.id))); }
   if (["inicio", "comida", "agua", "peso", "sueno", undefined, ""].includes(r)) S.rtNames = Object.fromEntries((await getRoutines(S.cid)).map((x) => [x.id, x.name]));
+  if (["comida", "agua", "peso", "sueno"].includes(r)) S.wplan = weekPlan(S.client, await getRoutines(S.cid), await getSessions(S.cid), S.date); // la tira de días muestra lo mismo que el inicio
   const views = { inicio: home, comida: food, agua: waterView, pasos: stepsView, digestion: digestView, entreno: trainView, sesion: () => sessionView(a), encuesta: () => surveyView(a), resumen: () => summaryView(a),
     progreso: progress, timeline: timelineView, semana: weekNutView, peso: weightView, sueno: sleepView, fotos: photosView, medidas: measuresView,
     mas: more, plan: planView, calc: calcView, videos: videosView, compras: () => shoppingView(head), checkin: () => checkinView(a), guias: guidesView, equipo: equipView, info: infoView, ajustes: settingsView };
@@ -75,6 +76,8 @@ function dayTag(dow, d) {
     const sl = S.wplan?.slots?.find((x) => x.date === d);
     return sl && !sl.rest ? gym(sl.name, sl.status === "hecho" ? "" : "sug") : rest;
   }
+  const sl = S.wplan?.slots?.find((x) => x.date === d); // lo que pasó de verdad en la semana (entrenó en un día de descanso, etc.)
+  if (sl) return sl.rest ? rest : gym(sl.name);
   const rid = schedFor(S.client, S.wplan?.week?.key || weekInfo(S.client, d || ymd()).key)[dow];
   return rid ? gym(S.rtNames?.[rid]) : rest;
 }
