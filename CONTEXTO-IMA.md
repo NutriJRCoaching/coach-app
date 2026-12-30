@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 28-dic-2026, versión **1.136.3**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.137.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1645,3 +1645,9 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 
 ## v1.136.3 (29-dic) — Tarjeta de agua cortada en el inicio
 - Con 3 o 4 envases en "Mis envases" los botones no cabían en la tarjeta y el tercero salía cortado. Ahora bajan a otra fila (`.wfoot`). Probado a 320, 360 y 393 px. Al agregar botones en tarjetas de media pantalla, probar con el máximo de elementos y 320 px.
+
+## v1.137.0 (30-dic) — Días que no cuentan (lo decide el coach)
+- En "La semana en números" se toca un número (comida, pasos, agua, sueño) y ese día queda tachado y fuera del promedio; otro toque lo devuelve. En "Macros del día a día" hay botón "No contar / Contar". Funciona también mientras se graba (el guion se actualiza, `syncRecGuide`).
+- Se guarda en `days/{fecha}.revC = {food|water|steps|sleep: "no"|"si"}` y manda sobre `rev` del cliente (`revNo`), así que aplica a todos los promedios.
+- La etiqueta "confirmado" pasó a "confirmó que comió eso" (anotó poco y en la revisión dijo que fue todo).
+

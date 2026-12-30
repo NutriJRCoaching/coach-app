@@ -20,7 +20,7 @@ import { loadBackupInfo, backupNote } from "./backup.js";
 import { startRecording, uploadToDrive, driveReady, recSupported, deleteFromDrive } from "./recorder.js";
 import { driveFileId } from "./player.js";
 import { FEATURES, SVC_COLS, loadMatrix, has, defaultOf } from "./features.js";
-import { renameLift, addAka, sessionProgress, revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
+import { REV_GROUP, renameLift, addAka, sessionProgress, revNo, revOk, foodCounts, SLEEP_Q, routineMods, mealList, getDays, getRoutines, getSessions, getClient, weekPlan, prevSession, prevFor, refSet, modsBetween, targetWeek, routineReview, changesWeek, routinesInOrder, routineColor, RCOLORS, skippedList, isUniName, exCounts, setProgress, exProgress, MEASURE_ZONES, PHOTO_TYPES, progPhotos, resetFoodCache, applyStage, stagesBar, phaseColor, PHASES, PHASE_PCT, phaseAt, hasPlans, CHECKIN, CHECKIN_OLD, W1_LABELS, goalGroups, goalLines, themeIcon, GOAL_THEMES, isNutCi, ciFormFor, ciGoalsFor, scOpts, VECES, GOAL_TYPES, goalColor, goalTarget, wkPrev, goalPrev, goalShort, goalValTxt, goalCmpHtml, goalTrend, goalLabel, goalWithTarget } from "./data.js";
 import { weeksTable } from "./client.js";
 import { orderHtml, orderInfo, readiness, readyHtml, surveyPills } from "./sessinfo.js";
 // v1.80.3: tocar "Preparación N %" abre el detalle y los criterios del %; otro toque lo cierra
@@ -577,7 +577,10 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "", hist = null) {
   const agg = (dd, f) => avg(dd.map(f).filter((v) => v != null && v !== 0));
   const cmp = (a, b, dec = 1, neutral) => a == null || b == null ? "" : `<small class="${neutral || Math.abs(a - b) < 0.05 ? "muted" : a - b > 0 ? "g" : "r"}">${Math.abs(a - b) < 0.05 ? "=" : (a - b > 0 ? "+" : "") + (dec ? r1(a - b) : r0(a - b))}</small>`;
   // v1.82: lo que el cliente marcó "no me acuerdo" en la revisión del check-in sale tachado y no cuenta en el promedio; "está bien así" lleva ✓
-  const cell = (k, v, goal, fmt = r0, x) => revNo(x, k) ? `<td class="muted xcl" title="No cuenta: el cliente indicó que le faltó registrar y no se acuerda">${v == null || v === 0 ? "—" : `<s>${fmt(v)}</s>`}<small>no cuenta</small></td>` : v == null || v === 0 ? `<td class="muted">—</td>` : `<td class="${judge(k, v, goal, ph)}">${fmt(v)}${revOk(x, k) ? '<sup class="revok" title="El cliente confirmó que está bien así">✓</sup>' : ""}</td>`;
+  // v1.137.0: tocar un número (comida, pasos, agua, sueño) lo tacha y lo saca del promedio; tocar de nuevo lo devuelve
+  const tog = (x, k, d) => (d && REV_GROUP[k] ? ` data-a="dayOff" data-d="${d}" data-g="${REV_GROUP[k]}"` : "");
+  const offWhy = (x, k) => (x.revC?.[REV_GROUP[k]] === "no" ? "lo sacaste tú" : "el cliente indicó que le faltó registrar y no se acuerda");
+  const cell = (k, v, goal, fmt = r0, x, d) => revNo(x, k) ? `<td class="muted xcl daytog"${tog(x, k, d)} title="No cuenta: ${offWhy(x, k)}. Toca para volver a contarlo">${v == null || v === 0 ? "—" : `<s>${fmt(v)}</s>`}<small>no cuenta</small></td>` : v == null || v === 0 ? `<td class="muted">—</td>` : `<td class="${judge(k, v, goal, ph)}${d && REV_GROUP[k] ? " daytog" : ""}"${tog(x, k, d)}${d && REV_GROUP[k] ? ' title="Toca para que este día no cuente en el promedio"' : ""}>${fmt(v)}${revOk(x, k) ? '<sup class="revok" title="El cliente confirmó que está bien así">✓</sup>' : ""}</td>`;
   // v1.106.1 (Joaquín): ⚠ en los días MUY fuera de lo habitual del cliente (aparte de los colores vs la meta). Lo habitual = mediana de
   // sus otros días con dato de esta semana y la anterior (mín. 4). Ej.: 36.200 pasos cuando suele hacer ~10.000. El promedio avisa
   // cuánto daría sin esos días, porque un día así mueve toda la semana.
@@ -596,7 +599,7 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "", hist = null) {
     const otip = (o) => o.ampm ? `${fmt(o.v)} h de sueño (${o.v < 4 ? "menos de 4" : "más de 10"}): ¿se equivocó entre am y pm al anotar?` : o.low1k ? `Menos de 1.000 pasos (${fmt(o.v)}): ¿se le olvidó anotarlos o no llevó el celular?` : `Muy fuera de lo habitual: ${fmt(o.v)} vs ~${fmt(o.m)} de costumbre${o.q ? ` (${o.q >= 1 ? "×" + String(r1(o.q)).replace(".", ",") : String(Math.round(o.q * 100)) + " %"})` : ""}. Puede mover el promedio de toda la semana: ¿hizo algo distinto ese día o fue un error al anotar?`;
     // v1.113.0 (Joaquín): en Alimentación, el ⚠ lleva al día en "macros del día a día" con lo que comió ese día abierto
     const FOODK = ["kcal", "cho", "fat", "prot"].includes(k);
-    const cellO = (r) => { const h = cell(k, f0(r), goal, fmt, r.x), o = O.get(r); return o ? h.replace(/<\/td>$/, ` <span class="outl${FOODK ? " go" : ""}" data-tip="${esc(otip(o) + (FOODK ? " · Toca para ver lo que comió ese día." : ""))}"${FOODK ? ` data-a="goFoodDay" data-d="${r.d}"` : ""}>⚠</span></td>`).replace(/^<td class="/, '<td class="hasout ') : h; };
+    const cellO = (r) => { const h = cell(k, f0(r), goal, fmt, r.x, r.d), o = O.get(r); return o ? h.replace(/<\/td>$/, ` <span class="outl${FOODK ? " go" : ""}" data-tip="${esc(otip(o) + (FOODK ? " · Toca para ver lo que comió ese día." : ""))}"${FOODK ? ` data-a="goFoodDay" data-d="${r.d}"` : ""}>⚠</span></td>`).replace(/^<td class="/, '<td class="hasout ') : h; };
     return `<tr><td><b>${l}</b></td>${R.map(cellO).join("")}<td class="sumc ${judge(k, a, goal, ph)}"><b>${a != null ? fmt(a) : "—"}</b>${O.size && aClean != null ? ` <span class="outl" data-tip="${esc(`Sin ${O.size === 1 ? "el día fuera de lo habitual" : `los ${O.size} días fuera de lo habitual`} el promedio sería ${fmt(aClean)}`)}">⚠</span>` : ""}</td><td class="goalc">${goal ? fmt(goal) : ""}</td><td class="vsc">${k === "weight" || k === "wcorr" ? wVs(a, pa, f) : cmp(a, pa, ["sleep"].includes(k))}</td></tr>`; };
   // v1.106.7 (Joaquín): en el peso, "vs sem. ant." muestra el promedio de la semana anterior y cuánto cambió (en g si es menos de 1 kg).
   // Si la semana anterior no tuvo pesajes, usa la última semana con pesajes de las 4 anteriores (y lo dice).
@@ -641,7 +644,7 @@ function weekTable(c, w, days, pdays, prevW, plan, extra = "", hist = null) {
   ${sep("Hidratación y descanso")}${num(["water", "Agua (ml)", (r) => r.water, c.water, r0])}${num(["sleep", "Sueño (h)", (r) => r.sl, c.sleep, r1])}
   ${clockRow("Hora de dormir", "bed")}${clockRow("Hora de despertar", "wake")}
   ${sub("Calidad sueño", (r) => r.x.sleep?.quality || "—")}${sub("Cafeína PM (día anterior)", (r) => (r.x.cafPM == null ? "—" : r.x.cafPM ? '<span class="y">Sí</span>' : '<span class="g">No</span>'))}
-  </table><div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span><span><span class="outl">⚠</span> muy fuera de lo habitual del cliente (pasa el mouse)</span><span class="muted">Pasarse en pasos, agua, sueño o proteína no se marca como malo. Peso corregido = si se pesó sin ir al baño, se restan ${STOOL_KG * 1000} g (una deposición promedio).${plan ? " 🏋️ = otro gimnasio." : ""}</span></div>${extra}</div>`;
+  </table><div class="legend small"><span><i class="okc"></i>en meta</span><span><i class="lowc"></i>ojo</span><span><i class="hic"></i>lejos de la meta</span><span><s>123</s> toca un número de comida, pasos, agua o sueño para que ese día no cuente</span><span><span class="outl">⚠</span> muy fuera de lo habitual del cliente (pasa el mouse)</span><span class="muted">Pasarse en pasos, agua, sueño o proteína no se marca como malo. Peso corregido = si se pesó sin ir al baño, se restan ${STOOL_KG * 1000} g (una deposición promedio).${plan ? " 🏋️ = otro gimnasio." : ""}</span></div>${extra}</div>`;
 }
 async function tlView(c0, w) {
   const c = applyStage(c0, w.first), ph = c.phase || "";
@@ -1478,14 +1481,29 @@ function macroTable(c, days, regDays, photos = []) {
   const cnt = regDays.filter((d) => !revNo(days[d], "food")), n = cnt.length || 1, meta = { kcal: c.kcal, cho: c.cho, fat: c.fat, prot: c.prot }, K = ["kcal", "cho", "fat", "prot"];
   const cls = (v, m, k) => judge(k, v, m, c.phase || ""); // v1.132.3: mismo criterio que "La semana en números"
   const pct = (v, m) => { if (!m) return ""; const x = Math.round((Math.abs(v - m) / m) * 100); return `<small class="pc">${x ? `${v >= m ? "+" : "−"}${x}%` : "≈"}</small>`; };
-  const tot = regDays.map((d) => [d, dayTotals(days[d])]), avgT = {}; for (const k of K) avgT[k] = tot.filter(([d]) => !revNo(days[d], "food")).reduce((a, [, t]) => a + t[k], 0) / n;
-  const low = tot.length > 1 ? tot.reduce((a, b) => (b[1].kcal < a[1].kcal ? b : a))[0] : null;
+  const tot = regDays.map((d) => [d, dayTotals(days[d])]), counted = tot.filter(([d]) => !revNo(days[d], "food")), avgT = {}; for (const k of K) avgT[k] = tot.filter(([d]) => !revNo(days[d], "food")).reduce((a, [, t]) => a + t[k], 0) / n;
+  const low = counted.length > 1 ? counted.reduce((a, b) => (b[1].kcal < a[1].kcal ? b : a))[0] : null;
   if (!regDays.length) return `<p class="muted small">Sin registros de comida esta semana.</p>`;
   return `<table class="tbl mtab"><tr><th>Día <small class="muted">(toca un día para ver lo que comió)</small></th><th>Kcal</th><th>CHO</th><th>Lípidos</th><th>Proteína</th></tr>
-    ${tot.map(([d, t]) => { const bad = kcalOff(t), cul = bad ? badItems(days[d]) : []; return `<tr class="dayrow" data-a="dayTog" data-d="${d}"><td><span class="tw">▸</span> ${fmtDate(d, true)}${revNo(days[d], "food") ? ' <span class="badge" title="El cliente indicó que le faltó registrar y no se acuerda">no cuenta en el promedio</span>' : revOk(days[d], "food") ? ' <span class="badge g" title="En la revisión del check-in confirmó que comió eso">confirmado</span>' : d === low ? ' <span class="badge">el más bajo</span>' : ""}${bad ? ` <span class="badge y" title="${esc(cul.map((x) => x.name).join(", "))}">⚠ kcal ≠ macros</span>` : ""}</td>${K.map((k) => revNo(days[d], "food") ? `<td class="muted"><s>${r0(t[k])}</s></td>` : `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>${bad && cul.length ? `<tr class="kcbad"><td colspan="5">Revisar: ${cul.map((x) => `<b>${esc(x.name)}</b> (${r0(x.k)} kcal, macros suman ${r0(x.km)})`).join(" · ")}</td></tr>` : ""}<tr class="dayfoods" hidden><td colspan="5">${dayFoods(days[d], d, photos)}</td></tr>`; }).join("")}
-    <tr class="avgrow"><td><b>Promedio</b></td>${K.map((k) => `<td class="${cls(avgT[k], meta[k], k)}"><b>${r0(avgT[k])}</b> ${pct(avgT[k], meta[k])}</td>`).join("")}</tr>
+    ${tot.map(([d, t]) => { const bad = kcalOff(t), cul = bad ? badItems(days[d]) : []; return `<tr class="dayrow" data-a="dayTog" data-d="${d}"><td><span class="tw">▸</span> ${fmtDate(d, true)}${revNo(days[d], "food") ? ` <span class="badge" title="${days[d].revC?.food === "no" ? "Lo sacaste tú" : "El cliente indicó que le faltó registrar y no se acuerda"}">no cuenta en el promedio</span>` : revOk(days[d], "food") ? ' <span class="badge g" title="Anotó poco y en la revisión del check-in confirmó que eso fue todo lo que comió">confirmó que comió eso</span>' : d === low ? ' <span class="badge">el más bajo</span>' : ""}${bad ? ` <span class="badge y" title="${esc(cul.map((x) => x.name).join(", "))}">⚠ kcal ≠ macros</span>` : ""} <button class="btn tiny ghost" data-a="dayOff" data-d="${d}" data-g="food">${revNo(days[d], "food") ? "Contar" : "No contar"}</button></td>${K.map((k) => revNo(days[d], "food") ? `<td class="muted"><s>${r0(t[k])}</s></td>` : `<td class="${cls(t[k], meta[k], k)}">${r0(t[k])}</td>`).join("")}</tr>${bad && cul.length ? `<tr class="kcbad"><td colspan="5">Revisar: ${cul.map((x) => `<b>${esc(x.name)}</b> (${r0(x.k)} kcal, macros suman ${r0(x.km)})`).join(" · ")}</td></tr>` : ""}<tr class="dayfoods" hidden><td colspan="5">${dayFoods(days[d], d, photos)}</td></tr>`; }).join("")}
+    <tr class="avgrow"><td><b>Promedio</b></td>${K.map((k) => `<td class="${counted.length ? cls(avgT[k], meta[k], k) : ""}"><b>${counted.length ? r0(avgT[k]) : "—"}</b> ${counted.length ? pct(avgT[k], meta[k]) : ""}</td>`).join("")}</tr>
     <tr class="muted"><td>Meta</td>${K.map((k) => `<td>${meta[k] || "–"}</td>`).join("")}</tr></table>
     <p class="muted small">Mismos colores que en “La semana en números” (según la meta y la etapa). El % del promedio es la diferencia con la meta.</p>`;
+}
+// v1.137.0: sacar un día de los promedios o volver a contarlo (comida, pasos, agua y sueño por separado)
+act("dayOff", async (el) => {
+  const { d, g } = el.dataset, path = `clients/${CW.cid}/days/${d}`, day = (await db.get(path)) || {};
+  const off = revNo(day, g), v = off ? (day.rev?.[g] === "no" ? "si" : "") : "no";
+  await db.set(path, { revC: { ...(day.revC || {}), [g]: v } });
+  toast(off ? "Ese día vuelve a contar" : "Listo: ese día no cuenta en el promedio");
+  setTimeout(async () => { await refresh(); syncRecGuide(); }, 0);
+});
+// Si está grabando, el guion (una copia) se actualiza con los promedios nuevos
+function syncRecGuide() {
+  const g = document.querySelector("#recguide"); if (!g) return;
+  const pre = [...document.querySelectorAll(".pre")].find((x) => !g.contains(x)), old = g.querySelector(".pre"), gf = document.querySelector("#gfoco .scroll-x"), rf = g.querySelector(".rg-foco .scroll-x");
+  if (pre && old) old.innerHTML = pre.innerHTML;
+  if (gf && rf) rf.innerHTML = gf.innerHTML;
 }
 act("goFoodDay", (el) => { const tr = document.querySelector(`tr.dayrow[data-d="${el.dataset.d}"]`); if (!tr) return toast("Ese día no tiene comidas registradas");
   let n = tr.nextElementSibling; while (n && !n.classList.contains("dayfoods")) n = n.nextElementSibling; if (n?.hidden) { n.hidden = false; tr.classList.add("open"); }
@@ -1864,7 +1882,7 @@ async function preanalysis(c0, w) {
   const pct = (v, m) => { const x = Math.round((Math.abs(v - m) / m) * 100); return x ? `${v >= m ? "+" : "−"}${x} %` : "≈ meta"; };
   // números de la semana
   const dm = Object.fromEntries(w.days.map((d) => [d, days[d] || {}])), Fq = regSoFar(c, w, dm, hasFood), Wq = regSoFar(c, w, dm, (d) => d.weight);
-  const steps = A(D, (d) => d.steps), sl = A(D, (d) => sleepHours(d.sleep)), water = A(D, (d) => sum(d.water || [], (y) => y.ml));
+  const steps = A(D, (d) => (revNo(d, "steps") ? null : d.steps)), sl = A(D, (d) => (revNo(d, "sleep") ? null : sleepHours(d.sleep))), water = A(D, (d) => (revNo(d, "water") ? null : sum(d.water || [], (y) => y.ml)));
   if (Fq.n) add("num", Fq.k / Fq.n >= 0.7 ? "g" : Fq.k / Fq.n < 0.4 ? "r" : "m", `Registró su comida <b>${Fq.k} de ${Fq.n}</b> días`);
   if (Wq.n >= 3 && Wq.k < Math.ceil((Wq.n * 3) / 7)) add("num", "r", `Se pesó <b>${Wq.k} de ${Wq.n}</b> días`);
   if (steps && c.steps) add("num", steps >= c.steps ? "g" : steps < c.steps * 0.7 ? "r" : "m", `Pasos: <b>${r0(steps).toLocaleString("es-CL")}</b> de ${c.steps.toLocaleString("es-CL")}`);
@@ -2074,7 +2092,7 @@ addEventListener("beforeunload", (e) => { if (FREEREC) { e.preventDefault(); e.r
 // También con "🎥 Grabar video" estando en Check-in (antes ese botón grababa sin guion).
 const recGuideHtml = () => { const t = document.querySelector("#mgtab .mtt"), p = document.querySelector(".pre");
   const gf = document.querySelector("#gfoco .scroll-x"), fc = focoHtml();
-  return (t ? `<div class="card"><div class="card-t">🎯 Metas</div><div class="scroll-x">${t.outerHTML}</div></div>` : "") + (gf ? `<div class="card"><div class="card-t">🎯 Su foco de esta semana</div>${gf.innerHTML}</div>` : "") + (p ? p.outerHTML : "")
+  return (t ? `<div class="card"><div class="card-t">🎯 Metas</div><div class="scroll-x">${t.outerHTML}</div></div>` : "") + (gf ? `<div class="card rg-foco"><div class="card-t">🎯 Su foco de esta semana</div>${gf.innerHTML}</div>` : "") + (p ? p.outerHTML : "")
     + (fc ? `<div class="card"><div class="card-t">🎯 Para cerrar: foco de la próxima semana</div>${fc}</div>` : ""); };
 act("recFree", async (el) => {
   const cid = el.dataset.cid || S.preview?.cid || CW?.cid || null;

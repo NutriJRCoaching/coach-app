@@ -177,8 +177,9 @@ export const hasFood = (d) => Object.values(d?.meals || {}).some((m) => m.length
 // v1.82.0 (Joaquín): revisión de la semana antes del check-in. day.rev = { food, water, steps, sleep, cardio } con "ok" (confirmó que está bien así)
 // o "no" (no se acuerda / le faltó registrar: ese dato NO cuenta en los promedios del coach).
 export const REV_GROUP = { kcal: "food", cho: "food", fat: "food", prot: "food", water: "water", steps: "steps", sleep: "sleep", cardio: "cardio" };
-export const revNo = (x, k) => x?.rev?.[REV_GROUP[k] || k] === "no";
-export const revOk = (x, k) => x?.rev?.[REV_GROUP[k] || k] === "ok";
+// v1.137.0 (Joaquín): además, el coach puede sacar un día de los promedios (o volver a contarlo): day.revC = { food: "no" | "si" } manda sobre rev
+export const revNo = (x, k) => { const g = REV_GROUP[k] || k, co = x?.revC?.[g]; return co ? co === "no" : x?.rev?.[g] === "no"; };
+export const revOk = (x, k) => x?.rev?.[REV_GROUP[k] || k] === "ok" && !revNo(x, k);
 export const foodCounts = (d) => hasFood(d) && !revNo(d, "food");
 export const ratioCls = (k, n) => (!n ? "" : k / n >= 0.7 ? "g" : k / n >= 0.4 ? "y" : "r");
 // Calendario de una semana: el especial de esa semana (client.weekSched[S0N], ej. una semana con menos tiempo) o el de siempre
