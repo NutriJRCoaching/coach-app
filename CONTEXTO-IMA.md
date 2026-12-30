@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.137.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.138.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1656,3 +1656,7 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - Caso: hizo el lunes (descanso) el entreno que debía del domingo anterior y `weekPlan` lo marcaba en el domingo que viene (futuro tachado).
 - Ahora un entreno hecho en día de descanso queda en ese día. Si era deuda de la semana pasada (le tocaba en los 3 días previos y no la hizo), el día de esta semana sigue pendiente (sesión extra, ej. 1/4); si no, ese día queda libre.
 - La tira de días usa el mismo `weekPlan` (antes el ícono salía del calendario fijo). Probado con casos en Node; no con los datos reales del cliente.
+
+## v1.138.0 (30-dic) — Repetir metas
+- Check-in: "↻ Repetir las metas de la semana anterior" (en "Su foco de esta semana" y en "Foco de la semana por tema") copia las metas por tema al foco nuevo sin borrar lo escrito (`geRepeat`).
+

@@ -1762,9 +1762,26 @@ async function checkinsView(c0, w) {
 act("ciFoco", () => { const b = document.querySelector(".ge"); if (!b) return; b.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => b.querySelector("textarea")?.focus({ preventScroll: true }), 500); });
 const focoHtml = () => GE.filter((g) => String(g.items).trim()).map((g) => `<div class="fc-g"><b>${themeIcon(g.t)} ${esc(g.t)}</b><ul>${String(g.items).split("\n").map((x) => x.replace(/^\s*[-•*–]\s*/, "").trim()).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
 // Metas del foco de ESTA semana, evaluadas con lo registrado. Lo que no se entiende se marca a mano (prenotes, solo coach).
+const prevGoals = (c, w, ci) => (ci?.focoRes?.length ? ci.focoRes : c.goalsWeek && c.goalsWeek < w.key ? goalItems(c.weeklyGoals || []) : []);
+// v1.138.0 (Joaquín): repetir las metas de esta semana como foco de la próxima, por tema, para solo ajustarlas. No borra lo ya escrito.
+let PREVG = [];
+const repeatBtn = () => `<button class="btn small ghost coach-only" data-a="geRepeat">↻ Repetir las metas de la semana anterior</button>`;
+act("geRepeat", () => {
+  if (!PREVG.length) return toast("No hay metas de la semana anterior para repetir");
+  const G = GE.filter((g) => g.t.trim() || String(g.items).trim()).map((g) => ({ t: g.t, items: String(g.items).split("\n").map((x) => x.trim()).filter(Boolean) }));
+  let n = 0;
+  for (const { t, it } of PREVG) {
+    let g = G.find((x) => nkEx(x.t) === nkEx(t || "")); if (!g) G.push((g = { t: t || "", items: [] }));
+    if (!G.some((x) => x.items.some((i) => nkEx(i.replace(/^[-•*–]\s*/, "")) === nkEx(it)))) { g.items.push(it); n++; }
+  }
+  GE = G.map((g) => ({ t: g.t, items: g.items.join("\n") }));
+  const box = $("#geBox"); if (!box) return; box.innerHTML = geHtml(); geSync();
+  box.closest(".ge").scrollIntoView({ behavior: "smooth", block: "center" });
+  toast(n ? "Metas copiadas: ajústalas y publica" : "Esas metas ya estaban puestas");
+});
 const GOALR = { si: ["g", "✓ Lo logró"], medias: ["y", "◐ A medias"], no: ["r", "✗ No lo logró"] };
 async function ciGoalsAuto(c, w, prevW, days, ci, plan) {
-  const G = ci?.focoRes?.length ? ci.focoRes : c.goalsWeek && c.goalsWeek < w.key ? goalItems(c.weeklyGoals || []) : [];
+  const G = (PREVG = prevGoals(c, w, ci));
   if (!G.length) return "";
   const manual = (await db.get(`clients/${c.id}/prenotes/${w.key}`).catch(() => null))?.goals || {};
   const rows = G.map((x) => {
@@ -1774,7 +1791,7 @@ async function ciGoalsAuto(c, w, prevW, days, ci, plan) {
       <td class="small">${x.r ? esc(x.r) : '<span class="muted">—</span>'}</td>
       <td class="coach-only nowrap">${Object.entries(GOALR).map(([k, [, l]]) => `<button class="chip ${m === k ? "on" : ""}" data-a="goalMark" data-w="${w.key}" data-g="${esc(key)}" data-v="${k}" title="${l}">${l.split(" ")[0]}</button>`).join("")}</td></tr>`;
   }).join("");
-  return `<div class="card" id="gfoco"><div class="card-t">🎯 Su foco de esta semana</div><div class="scroll-x"><table class="tbl small"><tr><th>Meta</th><th>Resultado</th><th>Marcó en su check-in</th><th class="coach-only">Corregir</th></tr>${rows}</table></div></div>`;
+  return `<div class="card" id="gfoco"><div class="card-t">🎯 Su foco de esta semana</div><div class="scroll-x"><table class="tbl small"><tr><th>Meta</th><th>Resultado</th><th>Marcó en su check-in</th><th class="coach-only">Corregir</th></tr>${rows}</table></div>${repeatBtn()}</div>`;
 }
 act("goalMark", async (el) => {
   const path = `clients/${CW.cid}/prenotes/${el.dataset.w}`, goals = { ...((await db.get(path).catch(() => null))?.goals || {}) };
@@ -1995,7 +2012,7 @@ async function fbBlock(c, w) {
   <label>Capítulos del video (uno por línea: <i>1:20 Sentadilla</i>) · el cliente toca uno y salta a esa parte<textarea id="fbCh" rows="3" placeholder="0:00 Lo mejor de tu semana&#10;1:15 Sentadilla">${esc(dr?.fbCh ?? chaptersTxt(fb, L))}</textarea></label>
   <label>Mensaje tuyo (opcional · aparece arriba en su Progreso)<textarea id="fbT" rows="4">${esc(dr?.fbT ?? (fb.text || ""))}</textarea></label>
   ${ciW?.foco ? `<p class="small">Foco que propuso en su check-in: <b>${esc(ciW.foco)}</b></p>` : ""}
-  ${(geInit(FBK, dr, goals), "")}<div class="ge"><div class="small"><b>Foco de la semana por tema</b> <span class="muted">· una meta por línea · en el próximo check-in le preguntamos por cada una</span></div><div id="geBox">${geHtml()}</div><textarea id="fbG" hidden>${esc(geLinesTxt())}</textarea></div>
+  ${(geInit(FBK, dr, goals), "")}<div class="ge"><div class="small"><b>Foco de la semana por tema</b> <span class="muted">· una meta por línea · en el próximo check-in le preguntamos por cada una</span></div>${PREVG.length ? repeatBtn() : ""}<div id="geBox">${geHtml()}</div><textarea id="fbG" hidden>${esc(geLinesTxt())}</textarea></div>
   <button class="btn primary" data-a="fbSave" data-w="${w.key}">Publicar al cliente</button></div>`;
 }
 // v1.96: editor del foco por tema (Sueño, Alimentación…). Se guarda como líneas "Tema:" / "- meta" en #fbG (lo lee fbSave)
