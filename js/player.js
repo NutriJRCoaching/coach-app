@@ -5,6 +5,7 @@ import { S } from "./state.js";
 import { act, toast, sheet, closeSheet, $, $$ } from "./ui.js";
 import { esc, embedUrl, LS } from "./util.js";
 import { CONFIG } from "./config.js";
+import { savedRetro, removeRetro, retroSize, retroProgress, downloadRetro } from "./offline.js";
 
 const SPEEDS = [1, 1.25, 1.5, 2];
 const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
@@ -34,13 +35,15 @@ export async function openFeedbackPlayer(fb) {
   const path = `clients/${S.cid}/fbreplies/${fb.week}`;
   const prev = (await db.get(path)) || {};
   P = { fb, path, max: prev.viewed || 0, saved: prev.viewed || 0, prev };
-  const u = directSrc(fb.videoUrl), emb = !isFile(u) && embedUrl(fb.videoUrl);
+  const src = directSrc(fb.videoUrl), local = isFile(src) ? await savedRetro(src) : null; // guardado en el celular: se ve sin internet
+  const u = local || src, emb = !isFile(u) && embedUrl(fb.videoUrl);
   const sp = +LS.get("fbSpeed") || 1;
   let video = "";
   if (isFile(u)) {
     // v1.67.6 (Joaquín): subtítulos apagados de partida; el cliente los prende con "CC" (y queda recordado en su celular)
     const track = fb.cues?.length ? `<track kind="subtitles" srclang="es" label="Español" src="${URL.createObjectURL(new Blob([vtt(fb.cues)], { type: "text/vtt" }))}" ${LS.get("fbCC") === "1" ? "default" : ""}>` : "";
     video = `<div class="fbplayer"><video id="fbVid" src="${esc(u)}" controls playsinline preload="metadata" crossorigin="anonymous">${track}</video>
+    <div id="fbOff" class="fbctl" data-src="${esc(src)}"></div>
     <div class="fbctl"><span class="muted small">Velocidad</span>${SPEEDS.map((x) => `<button class="chip ${x === sp ? "on" : ""}" data-a="fbSpeed" data-v="${x}">${String(x).replace(".", ",")}x</button>`).join("")}
     ${fb.cues?.length ? `<button class="chip ${LS.get("fbCC") === "1" ? "on" : ""}" data-a="fbCC">CC Subtítulos</button>` : ""}</div>
     ${fb.chapters?.length ? `<div class="fbch">${fb.chapters.map((c) => `<button data-a="fbJump" data-s="${c.s}"><b>${mmss(c.s)}</b> ${esc(c.t)}</button>`).join("")}</div>` : ""}</div>`;
@@ -52,7 +55,8 @@ export async function openFeedbackPlayer(fb) {
   sheet(`Tu retroalimentación${fb.forN ? " · semana " + fb.forN : ""}`, `${video}
     ${fb.questions?.length ? qBlock(fb.questions, prev.answers) : ""}
     ${(fb.points || []).length ? `<div class="goals-t">Resumen del video</div><ul class="fbpts">${fb.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
-    <div id="fbSurvey">${done ? thanks() : isFile(u) && P.max < 90 ? `<p class="muted small center">Al terminar el video te haré 3 preguntas cortas 🙌</p>` : survey()}</div>`, { wide: true, onClose: saveViewed });
+    <div id="fbSurvey">${done ? thanks() : isFile(u) && P.max < 90 ? `<p class="muted small center">Al terminar el video te haré 3 preguntas cortas 🙌</p>` : survey()}</div>`, { wide: true, onClose: () => { saveViewed(); if (local) setTimeout(() => URL.revokeObjectURL(local), 1000); } });
+  if (isFile(src)) offBox(src, !!local);
   const v = $("#fbVid");
   // v1.107.0: si el video no se puede medir (YouTube, link externo) o no hay video, abrirlo cuenta como visto (para que no quede pendiente)
   if (!v && !S.preview) { P.max = 100; saveViewed(); }
@@ -63,6 +67,33 @@ export async function openFeedbackPlayer(fb) {
     v.addEventListener("ended", () => { P.max = 100; saveViewed(); const box = $("#fbSurvey"); if (box && !box.querySelector(".fbsv, .fbthanks")) { box.innerHTML = survey(); box.scrollIntoView({ behavior: "smooth" }); } });
   }
 }
+// v1.139.0 (Joaquín): guardar la retro en el celular para verla sin internet
+async function offBox(src, saved) {
+  const box = () => { const b = $("#fbOff"); return b?.dataset.src === src ? b : null; };
+  const show = (h) => { const b = box(); if (b) b.innerHTML = h; };
+  if (!("caches" in window) || /^blob:/.test(src) || S.preview) return;
+  if (saved) return show(`<span class="muted small">✓ Guardado en tu celular: lo puedes ver sin internet</span><button class="chip" data-a="fbOffDel">Quitar</button>`);
+  if (retroProgress(src)) return offGet(src);
+  if (!navigator.onLine) return show(`<span class="muted small">Estás sin internet y este video no está guardado en tu celular.</span>`);
+  const btn = (mb) => `<button class="chip" data-a="fbOffGet">⬇ Guardar para ver sin internet${mb ? ` (${mb} MB)` : ""}</button>`;
+  show(btn(0));
+  const mb = await retroSize(src);
+  if (mb && box()?.querySelector("[data-a=fbOffGet]") && !retroProgress(src)) show(btn(mb));
+}
+async function offGet(src) {
+  const paint = (p) => { const b = $("#fbOff"); if (b?.dataset.src === src) b.innerHTML = `<span class="muted small">Guardando${p ? ` ${p} %` : ""}… deja la app abierta</span>`; };
+  paint(retroProgress(src)?.pct || 0);
+  try {
+    await downloadRetro(src, paint); toast("Video guardado: ya lo puedes ver sin internet ✓", 3000);
+    if ($("#fbOff")?.dataset.src === src) offBox(src, true);
+  } catch (e) {
+    console.warn("retro sin conexión", e);
+    toast(e?.name === "QuotaExceededError" ? "No hay espacio suficiente en el celular para guardar el video" : "No se pudo guardar el video. Revisa tu conexión e intenta de nuevo", 4000);
+    if ($("#fbOff")?.dataset.src === src) offBox(src, false);
+  }
+}
+act("fbOffGet", () => offGet($("#fbOff").dataset.src));
+act("fbOffDel", async () => { const src = $("#fbOff").dataset.src; await removeRetro(src); toast("Video quitado del celular"); if (navigator.onLine) offBox(src, false); else $("#fbOff").innerHTML = ""; });
 // v1.133.0 (Joaquín): las preguntas que hizo en el video se responden ahí mismo
 function qBlock(Q, A = []) {
   return `<div class="fbq"><div class="goals-t">Tu coach te pregunta</div>${Q.map((q, i) => `<label>${esc(q)}<textarea class="fbqa" rows="2" data-q="${esc(q)}">${esc(A.find((a) => a.q === q)?.a || "")}</textarea></label>`).join("")}

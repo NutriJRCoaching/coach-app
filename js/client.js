@@ -20,6 +20,7 @@ import { pushReady, enablePush, pushOn, refreshPush } from "./push.js";
 import { parseMeal, describe, medidaInfo, medidaInfo2, estimateGrams, speechSupported, listen } from "./voice.js";
 import { menusHtml, shoppingView, homeMeasure as homeMeasureC, legPauta, legHtml, mealColor } from "./menus.js";
 import { duo, themeDuo, flame } from "./duo.js";
+import { saveExVideos } from "./offline.js";
 
 const P = () => "clients/" + S.cid;
 
@@ -110,6 +111,7 @@ async function home() {
   const c = S.client, date = S.date, today = ymd(); await loadWB();
   const [day, routines, sessions] = await Promise.all([getDay(date), getRoutines(S.cid), getSessions(S.cid)]);
   if (date === today) await autoClose(sessions);
+  if (!S.preview && has("train_videos")) setTimeout(() => saveExVideos(routines).catch(() => {}), 2500); // v1.139: sus videos de ejecución quedan en el celular
   const w = weekInfo(c, date);
   const plan = weekPlan(c, routines, sessions, date); S.wplan = plan;
   const ps = date === ymd() ? payState(c) : null, pay = ps === "hoy" || ps === "vencido" ? await db.get("library/payment").catch(() => null) : null; // datos para transferir

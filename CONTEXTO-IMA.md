@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.138.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.139.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -29,6 +29,7 @@ Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizad
 | Archivo | Qué hace |
 |---|---|
 | js/config.js | Firebase, `coachEmailHash` (SHA-256 del correo del coach; el correo NO va en el código), `vapidKey`, `appName`, `appVersion`, comidas por defecto |
+| js/offline.js | (v1.139) Videos sin internet: caché `ima-media` (ejecución y retro semanal) |
 | js/journal.js | (v1.135.1) Copia en el celular de agua, sueño, peso, pasos y cardio; repone lo que falte en el servidor y avisa si no sube. **No importar ui.js** (data.js lo usa también scripts/reminders.mjs) |
 | js/db.js | Capa de datos (`get`, `list`, `set`, `del`, `watch`, auth). Lectura rápida: caché si ya se descargó + revisión del servidor en segundo plano (`onStale` → re-render). v1.17.1: **memoria de 20 s** (`remember`/`forget`) que entrega al instante lo ya leído y comparte lecturas iguales; al guardar se olvida el doc y su colección. El panel precarga las colecciones del cliente al abrir su ficha (era lento cambiar de pestaña) |
 | js/app.js | Login (recordar correo; la sesión siempre queda guardada), roles, `enterClient` (el coach como cliente, carga su rutina y sus metas una vez), render, transición `.enter`, aviso de actualización |
@@ -1660,3 +1661,8 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 ## v1.138.0 (30-dic) — Repetir metas
 - Check-in: "↻ Repetir las metas de la semana anterior" (en "Su foco de esta semana" y en "Foco de la semana por tema") copia las metas por tema al foco nuevo sin borrar lo escrito (`geRepeat`).
 
+## v1.139.0 (30-dic) — Videos de ejecución y retro semanal sin internet
+- `js/offline.js`: caché **`ima-media`**, aparte del de la app (sw.js no lo borra al actualizar).
+- **Ejecución**: al abrir el inicio con señal se bajan solos los videos (y portadas) de los ejercicios de SUS rutinas, si tiene `train_videos` y no hay "ahorro de datos". sw.js los entrega desde el celular, también por partes (206). **Si se cambia un video hay que usar otro nombre de archivo**: el guardado no se vuelve a bajar.
+- **Retro semanal** (Drive con `driveKey`): botón "⬇ Guardar para ver sin internet (N MB)" en el reproductor; se conservan las 2 últimas; "Quitar" la borra. Es manual porque pesa ≈22 MB por minuto. Los videos de YouTube no se pueden guardar. Los "videos de tu coach" sueltos tampoco se guardan todavía.
+- Probado en modo demo (Chromium tamaño celular, Drive simulado, sin conexión). No probado: iPhone real, descarga real desde Drive.

@@ -3,7 +3,8 @@
 // y se agregan aquí: el cliente los ve directo en "Tips de ejecución" de cada ejercicio, sin links externos.
 // Se enlazan por NOMBRE del ejercicio (mismo criterio que "Posibles repetidos": tildes, orden, plurales y
 // errores de una letra no importan), así no hay que tocar la biblioteca ni las rutinas de cada cliente.
-// Los videos NO están en el caché de la app (sw.js los deja pasar): se bajan solo al tocar ▶ (preload="none").
+// Sin conexión (v1.139): js/offline.js guarda en el celular los de las rutinas del cliente. Si cambias un video, usa OTRO nombre
+// de archivo (ej. "-2"): uno ya guardado no se vuelve a bajar.
 import { sameEx } from "./exnames.js";
 
 // { name: nombre del ejercicio, file: "videos/xxx.mp4", poster: "videos/xxx.jpg", secs: duración, also?: [otros nombres] }
