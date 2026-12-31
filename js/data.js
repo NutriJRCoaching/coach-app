@@ -1178,12 +1178,16 @@ export function routineBlock(routine, sessions) {
   const weeks = [...byWeek.keys()].sort();
   const exs = (routine.exercises || []).map((e) => {
     const cells = {};
+    // v1.139.1: antes de v1.136 cambiar de ejercicio dejaba el kg sugerido del anterior. En la primera sesión tras un cambio así, ese
+    // kg no se muestra (era del otro ejercicio).
+    const stale = new Set(); let prevQ = null;
+    for (const ss of fin) { const q = (ss.exercises || []).find((y) => y.exId === e.id); if (!q) continue; if (prevQ && !sameLift(planned(prevQ), planned(q))) stale.add(ss.id); prevQ = q; }
     for (const wk of weeks) {
       // la última sesión de esa semana donde el ejercicio cuenta (las de otro gimnasio no, salvo los ejercicios que se mantienen)
       let s = null, x = null;
       for (const ss of [...byWeek.get(wk)].reverse()) { const y = ss.exercises.find((q) => q.exId === e.id && sameLift(planned(q), e)) || ss.exercises.find((q) => renamed(q.name, e.name)); if (y && exCounts(ss, y)) { s = ss; x = y; break; } }
       if (!x) continue;
-      const tg = x.sides ? (x.target || []).filter((_, k) => k % 2 === 0) : x.target || [];
+      const tg0 = x.sides ? (x.target || []).filter((_, k) => k % 2 === 0) : x.target || [], tg = stale.has(s.id) ? tg0.map(({ w, ...o }) => o) : tg0;
       const sets = [];
       if (x.sides) for (let j = 0; j * 2 < x.sets.length; j++) { const a = x.sets[2 * j] || {}, b = x.sets[2 * j + 1] || {}; sets.push({ w: a.w, r: a.r, rir: a.rir, w2: b.w, r2: b.r, rir2: b.rir }); }
       else for (const a of x.sets || []) sets.push({ w: a.w, r: a.r, rir: a.rir });

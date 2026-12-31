@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.139.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.139.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1666,3 +1666,9 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - **Ejecución**: al abrir el inicio con señal se bajan solos los videos (y portadas) de los ejercicios de SUS rutinas, si tiene `train_videos` y no hay "ahorro de datos". sw.js los entrega desde el celular, también por partes (206). **Si se cambia un video hay que usar otro nombre de archivo**: el guardado no se vuelve a bajar.
 - **Retro semanal** (Drive con `driveKey`): botón "⬇ Guardar para ver sin internet (N MB)" en el reproductor; se conservan las 2 últimas; "Quitar" la borra. Es manual porque pesa ≈22 MB por minuto. Los videos de YouTube no se pueden guardar. Los "videos de tu coach" sueltos tampoco se guardan todavía.
 - Probado en modo demo (Chromium tamaño celular, Drive simulado, sin conexión). No probado: iPhone real, descarga real desde Drive.
+
+## v1.139.1 (30-dic) — Kg sugerido que era de otro ejercicio
+- Reporte: la tabla semana a semana mostraba un 🎯 muy bajo en un ejercicio. Era el kg del ejercicio que ocupaba antes ese casillero (cambio hecho antes de v1.136, que arrastraba el kg). El orden no influye.
+- `routineBlock`: en la primera sesión tras un cambio de ejercicio con el mismo `exId`, no se muestra el kg sugerido guardado (la sesión no se modifica).
+- Tabla semana a semana: si el último entreno de la rutina fue en otro gimnasio (sus pesos no entran), ahora lo dice; antes parecía que la semana anterior era la última.
+
