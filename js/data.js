@@ -104,15 +104,14 @@ export async function getOffCL() {
   return (offCache = OFF_CL.map(([code, name, brand, kcal, cho, fat, prot, sq]) => { const ip = OFF_POR[code];
     return { id: "cl-" + code, code, name, brand, kcal, cho, fat, prot, portion: ip ? ip[1] : null, ...(ip ? { cat: ip[0], icPor: true } : {}), medida: sq ? "1 porción (etiqueta)" : ip ? ip[2] : "", medidaG: sq || (ip ? ip[1] : null), ...(sq && ip ? { medida2: ip[2], medida2G: ip[1] } : {}), src: "offcl", fuente: "Open Food Facts (etiqueta)" }; }));
 }
-// ¿Los datos tienen sentido? Calorías vs macros y proteína razonable para el grupo
+// ¿Los datos tienen sentido? v1.140 (Joaquín: la avena tiene más proteína que otros cereales y no está mal): ya no se avisa por
+// "mucha proteína para el grupo"; solo por datos que son imposibles o no cuadran entre sí.
 // Alimento sin datos: todo en 0 por 100 g (típico de un producto de Open Food Facts sin tabla nutricional). zeroOk = de verdad es 0 (agua, bebida zero)
 export const foodEmpty = (f) => !!f && !(+f.kcal) && !(+f.cho) && !(+f.fat) && !(+f.prot) && !f.zeroOk;
 export function foodCheck(f) {
   const k = +f.kcal || 0, calc = 4 * (+f.cho || 0) + 4 * (+f.prot || 0) + 9 * (+f.fat || 0), out = [];
   if (foodEmpty(f)) out.push("todos los valores están en 0 por 100 g: probablemente el producto quedó guardado sin su tabla nutricional");
   if (k > 40 && Math.abs(calc - k) / k > 0.2) out.push(`las calorías (${Math.round(k)}) no cuadran con los macros (≈${Math.round(calc)} kcal)`);
-  const lim = { "Cereales": 14, "Frutas": 4, "Verduras generales": 6, "Verduras libre consumo": 5, "Azúcar": 2 }[f.cat];
-  if (lim && +f.prot > lim) out.push(`${Math.round(f.prot * 10) / 10} g de proteína por 100 g es mucho para ${f.cat.toLowerCase()}`);
   if ((+f.prot || 0) + (+f.cho || 0) + (+f.fat || 0) > 102) out.push("los macros suman más de 100 g por cada 100 g");
   return out;
 }

@@ -906,6 +906,8 @@ act("prepQuickAdd", async () => {
   FS.prepQuick = false; $("#prepQ").innerHTML = ""; $$('[data-a="prepQuick"].btn.small').forEach((b) => b.classList.remove("on"));
   prepPush({ name, quick: true, src: "quick", kcal: rd(k), cho: rd(C), fat: rd(L), prot: rd(Pr) }, g); toast("Ingrediente agregado ✓");
 });
+// Sin plazo, con mala señal se quedaba "cargando" mucho rato
+const netLimit = () => (AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
 // código escaneado → busca el producto (tuyo, base de IMA, envasados chilenos, Open Food Facts) y lo deja como ingrediente
 async function prepCode(code) {
   // escribir el código a mano (iPhone, o "Escribir el código") cierra la hoja de alimentos: se vuelve a abrir en la preparación, con lo anotado
@@ -919,7 +921,7 @@ async function prepCode(code) {
   const notFound = (m) => { toast(m); FS.prepQuick = true; const b = $("#prepQ"); if (b) b.innerHTML = prepQuickHtml(); const n = $("#pqN"), kn = mine || shared; if (n && kn?.name && kn.name !== "Producto") n.value = kn.name; setTimeout(() => $("#pqN")?.focus(), 0); };
   if (!navigator.onLine) return notFound("Sin conexión: copia los datos de la etiqueta en ⚡ Añadir rápido");
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,brands,nutriments,serving_quantity`).then((r) => r.json());
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,brands,nutriments,serving_quantity`, netLimit()).then((r) => r.json());
     if (r.status !== 1) return notFound("Este código no está en ninguna base. Copia los datos de la etiqueta en ⚡ Añadir rápido");
     const f = offToFood(r.product, code);
     if (f.incomplete) { notFound(`Encontré “${f.name}”, pero sin tabla nutricional. Cópiala en ⚡ Añadir rápido`); const n = $("#pqN"); if (n) n.value = f.name; return; }
@@ -947,7 +949,7 @@ act("prepSave", async () => {
   FS.tab = "frec"; if (!$("#ftabs")) await openFoodSheet(); $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
 });
 // v1.81.0 (Joaquín): foto de la tabla nutricional → kcal y macros se copian solos (el cliente revisa antes de crear)
-act("lblPhoto", () => { const i = $("#lblFile"); if (i) { i.value = ""; i.click(); } });
+act("lblPhoto", () => { const i = $("#lblFile"); if (i) { i.value = ""; i.click(); import("./label-ocr.js").then((m) => m.warmLabel()).catch(() => {}); } });
 act("lblRead", async (el) => {
   const file = el.files?.[0], msg = $("#lblMsg"); if (!file) return;
   const say = (t) => { if (msg) msg.innerHTML = t; };
@@ -1082,22 +1084,37 @@ act("scan", async (el) => {
   const byHand = async (msg) => { const c = await promptBox(msg); if (el.dataset.prep) return prepCode(c); if (c) return into ? ($("#" + into).value = c) : lookupCode(c); };
   if (!navigator.mediaDevices?.getUserMedia) return byHand("No se puede usar la cámara aquí. Escribe el código de barras:");
   const holder = document.createElement("div"); holder.className = "scanner";
-  holder.innerHTML = `<video playsinline muted></video><div class="scan-frame"></div><p>Apunta al código de barras</p><button class="btn" id="scanX">Cancelar</button><button class="btn ghost small" id="scanM">Escribir el código</button>`;
+  holder.innerHTML = `<video playsinline muted></video><div class="scan-frame"></div><p>Apunta al código de barras</p><button class="btn ghost small" id="scanL" hidden>🔦 Luz</button><button class="btn ghost small" id="scanF">📷 ¿No lo lee? Sácale una foto</button><input type="file" id="scanI" accept="image/*" capture="environment" hidden><button class="btn" id="scanX">Cancelar</button><button class="btn ghost small" id="scanM">Escribir el código</button>`;
   document.body.appendChild(holder);
   const video = holder.querySelector("video"); let stream, stop = false;
   const end = () => { stop = true; stream?.getTracks().forEach((t) => t.stop()); holder.remove(); };
   holder.querySelector("#scanX").onclick = end;
   holder.querySelector("#scanM").onclick = () => { end(); return byHand("Código de barras"); };
+  // v1.140: respaldo para los códigos que no se leen en vivo (curvos, con brillo, muy chicos): una foto tiene mucha más resolución
+  const photo = holder.querySelector("#scanI"), found = (v) => (into ? ($("#" + into).value = v) : lookupCode(v));
+  holder.querySelector("#scanF").onclick = () => photo.click();
+  photo.onchange = async () => {
+    const file = photo.files?.[0]; if (!file) return; const msg = holder.querySelector("p"); msg.textContent = "Buscando el código en la foto…";
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+      const v = (await (await (await import("./barcode.js")).makeReader()).detect(bmp)).find((b) => codeOk(b.rawValue, b.format))?.rawValue;
+      if (stop) return; if (!v) return (msg.textContent = "No encontré el código en la foto. Prueba más cerca y sin brillo, o escríbelo.");
+      navigator.vibrate?.(80); end(); found(v);
+    } catch { msg.textContent = "No se pudo leer la foto. Escribe el código."; }
+  };
   let step = "cam";
   try {
     const reader = makeScanner(); reader.catch(() => {}); // se prepara mientras se abre la cámara
     // Se pide 1280 px: el iPhone entrega 640 si no se le dice nada y las barras finas no se distinguen
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
     if (stop) return stream.getTracks().forEach((t) => t.stop()); // canceló mientras aceptaba el permiso
     video.srcObject = stream; await video.play();
+    const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {};
+    if (caps.focusMode?.includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+    if (caps.torch) { const b = holder.querySelector("#scanL"); let on = false; b.hidden = false; b.onclick = () => track.applyConstraints({ advanced: [{ torch: (on = !on) }] }).catch(() => {}); }
     step = "lector"; const msg = holder.querySelector("p"), wait = setTimeout(() => (msg.textContent = "Preparando el lector… (solo la primera vez)"), 500);
     let det; try { det = await reader; } finally { clearTimeout(wait); } if (stop) return; msg.textContent = "Apunta al código de barras";
-    let prev = "", seen = 0;
+    let prev = "", seen = 0, turn = 0, second = null; const t0 = Date.now(), native = await nativeScan();
     // Lee una vez y espera al menos 1 segundo mostrando el código antes de cargar los datos
 
     const loop = async () => {
@@ -1106,14 +1123,17 @@ act("scan", async (el) => {
         // v1.123.0 (Joaquín: "escaneo cosas y no las reconoce pero después sí, como que lee mal"): una lectura suelta podía
         // traer un dígito malo (código que no existe). Ahora solo vale un código con su dígito verificador correcto y leído
         // igual 2 veces seguidas.
-        const r = (await det.detect(video)).filter((b) => codeOk(b.rawValue, b.format)), v0 = r[0]?.rawValue || "";
+        // v1.140: si el lector del teléfono lleva 2,5 s sin ver nada, se turna con el de la app (ve algunos que el otro no)
+        if (native && !second && Date.now() - t0 > 2500) second = import("./barcode.js").then((m) => m.makeReader()).catch(() => null);
+        const alt = second && !seen && ++turn % 2 ? await second : null;
+        const r = (await (alt || det).detect(video)).filter((b) => codeOk(b.rawValue, b.format)), v0 = r[0]?.rawValue || "";
         if (v0 && v0 === prev) seen++; else { prev = v0; seen = v0 ? 1 : 0; }
         const v = seen >= 2 ? v0 : "";
         if (v) {
           stop = true; navigator.vibrate?.(80);
           holder.querySelector(".scan-frame").classList.add("hit"); holder.querySelector("p").innerHTML = `✓ Código detectado<br><b>${esc(v)}</b><br><span class="scan-load">Cargando datos del producto…</span>`;
           await new Promise((ok) => setTimeout(ok, 1100)); end();
-          return into ? ($("#" + into).value = v) : lookupCode(v);
+          return found(v);
         }
       } catch {}
       setTimeout(() => requestAnimationFrame(loop), 120);
@@ -1161,7 +1181,7 @@ async function lookupCodeFood(code) {
   const known = mine || shared;
   if (!navigator.onLine) return known ? createFromCode(code, known, "Este producto está guardado sin datos. Copia la tabla del envase (o vuelve a escanear con señal).") : toast("Sin conexión: no se puede buscar el código");
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,brands,nutriments,serving_quantity`).then((r) => r.json());
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_es,brands,nutriments,serving_quantity`, netLimit()).then((r) => r.json());
     if (r.status !== 1) return createFromCode(code, known, "Este código no está en ninguna base de datos. Créalo copiando la tabla del envase: quedará guardado para la próxima vez.");
     const f = offToFood(r.product, code);
     if (f.incomplete) return createFromCode(code, f, `Encontré “${f.name}”, pero sin tabla nutricional. Cópiala del envase: quedará guardado para la próxima vez.`);

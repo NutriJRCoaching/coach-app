@@ -125,23 +125,39 @@ export async function readWith(worker, img, makeCanvas, toInput = (c) => c, onPr
   };
   // PSM 11 (texto suelto) lee cada número por separado y es el que menos se equivoca en las columnas; los otros confirman
   const tries = [[60, darkest, "11"], [42, darkest, "11"], [50, stretch, "11"], [60, darkest, "4"], [42, binarize, "6"], [75, stretch, "6"]];
-  let r = null;
+  let r = null; const t0 = Date.now();
   for (let i = 0; i < tries.length; i++) {
     const [px, prep, psm] = tries[i]; onProgress(`Leyendo la tabla… (${i + 1})`);
     sets.push(rowsOfWords((await read(prep(crop(px)), psm)).words));
-    r = solve(sets); if (i >= 1 && r.sure) break;
+    r = solve(sets); if (i >= 1 && (r.sure || Date.now() - t0 > 25000)) break; // v1.140: en un celular lento no se hace esperar más
   }
   return { ...r, text: texts.join("\n-----\n") };
 }
 
-export async function readLabel(file, onProgress = () => {}) {
-  onProgress("Preparando la foto…");
-  const [T, bmp] = await Promise.all([loadTesseract(), createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file))]);
-  onProgress("Abriendo el lector… (la primera vez tarda más)");
-  const w = await T.createWorker("spa", 1, { logger: (m) => m.status === "recognizing text" && onProgress(`Leyendo la etiqueta… ${Math.round(m.progress * 100)}%`) });
-  const mk = (a, b) => { const c = document.createElement("canvas"); c.width = a; c.height = b; return c; };
-  try { return await readWith(w, bmp, mk, (c) => c, onProgress); }
-  finally { w.terminate(); }
+// v1.140: el lector queda abierto entre una foto y otra (abrirlo es buena parte de la espera) y se empieza a abrir apenas se
+// toca "Sacar foto", mientras la persona encuadra. Tras 3 minutos sin uso se cierra para liberar memoria.
+let worker = null, idle = null, progress = () => {};
+const closeLater = () => { clearTimeout(idle); idle = setTimeout(async () => { const w = worker; worker = null; (await w?.catch(() => null))?.terminate(); }, 180000); };
+export function warmLabel() {
+  clearTimeout(idle);
+  return (worker ||= loadTesseract()
+    .then((T) => T.createWorker("spa", 1, { logger: (m) => m.status === "recognizing text" && progress(`Leyendo la etiqueta… ${Math.round(m.progress * 100)}%`) }))
+    .catch((e) => { worker = null; throw e; }));
+}
+let queue = Promise.resolve(); // una foto a la vez
+export function readLabel(file, onProgress = () => {}) {
+  const run = async () => {
+    onProgress("Preparando la foto…");
+    const opening = warmLabel(); opening.catch(() => {});
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+    onProgress("Abriendo el lector… (la primera vez tarda más)");
+    const w = await opening; progress = onProgress;
+    const mk = (a, b) => { const c = document.createElement("canvas"); c.width = a; c.height = b; return c; };
+    try { return await readWith(w, bmp, mk, (c) => c, onProgress); }
+    catch (e) { worker = null; w.terminate(); throw e; }
+    finally { progress = () => {}; closeLater(); }
+  };
+  return (queue = queue.then(run, run));
 }
 
 // ---------- Interpretar lo leído (puro, sin navegador) ----------
