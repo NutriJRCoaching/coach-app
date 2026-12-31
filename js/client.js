@@ -542,7 +542,7 @@ async function renderFoodTab() {
     box.innerHTML = seg + `<div class="guide"><b>¿Cuándo usarlo?</b> Para un producto envasado que no aparece al buscar ni al escanear. Sácale una foto a la tabla nutricional (o cópiala a mano): si viene “por porción”, anota de cuántos gramos es la porción; si no, anota los valores por 100 g. Para algo que cocinas en casa (lentejas, cazuela, queque) usa <b>Preparación casera</b>.</div><label>Tipo<select id="nT"><option value="alimento">Alimento</option><option value="supl">Suplemento</option></select></label>
     <label>Nombre *<input id="nN"></label><label>Marca<input id="nB"></label><div class="row gap"><label class="grow">Código de barras<input id="nCode" inputmode="numeric"></label><button class="btn scanbtn" data-a="scan" data-into="nCode" style="align-self:end">${BARCODE}<span>Escanear</span></button></div>
     <label>Tamaño de la porción (g)<input id="nPor" type="text" inputmode="decimal" placeholder="Ej: 30 (1 scoop)"></label>
-    <button class="btn block mt" data-a="lblPhoto">📷 Sacar foto a la tabla nutricional</button><input type="file" id="lblFile" accept="image/*" capture="environment" hidden data-a-change="lblRead"><div id="lblMsg" class="muted small"></div>
+    <button class="btn block mt" data-a="lblPhoto">📷 Sacar foto a la tabla nutricional</button><input type="file" id="lblFile" accept="image/*" capture="environment" hidden data-a-change="lblRead"><div id="lblMsg" class="muted small">${CONFIG.ai?.siteKey ? "La foto de la etiqueta se envía a Google para leerla." : ""}</div>
     <p class="muted small">Aporte por porción indicada (o por 100 g si no indicas porción):</p>
     <div class="grid4"><label>Kcal<input id="nK" type="text" inputmode="decimal"></label><label>CHO<input id="nC" type="text" inputmode="decimal"></label><label>Lípidos<input id="nF" type="text" inputmode="decimal"></label><label>Proteína<input id="nP" type="text" inputmode="decimal"></label></div>
     <button class="btn primary big" data-a="createFood">Crear</button>`;
@@ -949,14 +949,16 @@ act("prepSave", async () => {
   FS.tab = "frec"; if (!$("#ftabs")) await openFoodSheet(); $("#ftabs").innerHTML = ftabsHtml(); pickFood({ ...food, id });
 });
 // v1.81.0 (Joaquín): foto de la tabla nutricional → kcal y macros se copian solos (el cliente revisa antes de crear)
-act("lblPhoto", () => { const i = $("#lblFile"); if (i) { i.value = ""; i.click(); import("./label-ocr.js").then((m) => m.warmLabel()).catch(() => {}); } });
+act("lblPhoto", () => { const i = $("#lblFile"); if (i) { i.value = ""; i.click(); if (!CONFIG.ai?.siteKey || !navigator.onLine) import("./label-ocr.js").then((m) => m.warmLabel()).catch(() => {}); } });
 act("lblRead", async (el) => {
   const file = el.files?.[0], msg = $("#lblMsg"); if (!file) return;
   const say = (t) => { if (msg) msg.innerHTML = t; };
+  const { aiOn, readLabelAI } = await import("./label-ai.js").catch(() => ({ aiOn: () => false }));
   if (!navigator.onLine && !window.Tesseract) return say(`<span class="warn">Sin conexión: la primera vez el lector de etiquetas necesita internet.</span>`);
   try {
-    const { readLabel } = await import("./label-ocr.js");
-    const r = await readLabel(file, (t) => say(esc(t)));
+    const progress = (t) => say(esc(t));
+    let r = aiOn() ? await readLabelAI(file, progress).catch((e) => { console.log("ia", e?.message); return null; }) : null;
+    if (!r?.found) r = await (await import("./label-ocr.js")).readLabel(file, progress);
     for (const e of $$("#nK, #nC, #nF, #nP, #nPor")) if (e.classList.contains("filled")) { e.value = ""; e.classList.remove("filled"); } // lo que copió una foto anterior
     if (!r.found) return say(`<span class="warn">No pude leer la tabla con seguridad, así que no copié nada. Prueba con más luz y solo la tabla en el cuadro, o cópiala a mano.</span>`);
     const v = r.vals, por = r.portion, toPor = r.base === "100" && por; // si trae porción, se llena "por porción" para que quede guardada
