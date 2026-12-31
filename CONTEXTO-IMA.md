@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 31-dic-2026, versión **1.141.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 31-dic-2026, versión **1.142.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1684,3 +1684,7 @@ Pedido de Joaquín: códigos que no detecta, números mal leídos en las fotos, 
 - **Alerta:** `foodCheck` ya no avisa por "mucha proteína para el grupo" (la avena es un cereal con más proteína). Quedan: todo en 0, kcal que no cuadran con los macros y macros que suman más de 100 g.
 - **Escáner:** pide 1920×1080 y enfoque continuo, botón 🔦 si el teléfono lo permite, a los 2,5 s se turna el lector del teléfono con ZXing, y "📷 ¿No lo lee? Sácale una foto" lee el código desde una foto. La consulta a Open Food Facts tiene plazo de 8 s.
 - **Foto de la tabla:** el lector (Tesseract) queda abierto entre fotos, empieza a abrirse al tocar el botón (`warmLabel`) y deja de releer a los 25 s. La precisión no cambia: para mejorarla de verdad habría que usar un lector con IA (decisión pendiente de Joaquín).
+
+## v1.142.0 (31-dic) — Lector de etiquetas con IA (pedido de Joaquín)
+- `js/label-ai.js`: la foto de la tabla se lee con Gemini (Firebase AI Logic, API de Gemini para desarrolladores, plan gratis; modelo en `CONFIG.ai.model`). Sin señal, pasado el tope, con error o a los 15 s se usa el lector local (`label-ocr.js`). La foto va a Google y en el nivel gratis puede usarse para mejorar sus productos (el formulario lo avisa).
+- Consola: AI Logic activado en `jr-coach` (sin AI Monitoring); App Check registrado para la app web con reCAPTCHA Enterprise (clave "IMA web (App Check)", dominio nutrijrcoaching.github.io; es pública, va en `CONFIG.ai.siteKey`). App Check exigido solo en AI Logic. Al usar la clave, la IA no funciona en localhost ni en modo demo.
