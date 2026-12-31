@@ -59,10 +59,10 @@ addEventListener("popstate", () => { const s = $("#sheet"); if (s && !history.st
 act("closeSheet", closeSheet);
 
 // Confirmación y texto dentro de la app (no usa ventanas del navegador)
-export function confirmBox(msg, ok = "Sí") {
+export function confirmBox(msg, ok = "Sí", no = "Cancelar") {
   return new Promise((res) => {
     let done = false; const fin = (v) => { if (!done) { done = true; res(v); } };
-    const b = sheet("Confirmar", `<p>${esc(msg)}</p><div class="row gap"><button class="btn grow" id="cbNo">Cancelar</button><button class="btn primary grow" id="cbOk">${esc(ok)}</button></div>`, { onClose: () => fin(false) });
+    const b = sheet("Confirmar", `<p>${esc(msg)}</p><div class="row gap"><button class="btn grow" id="cbNo">${esc(no)}</button><button class="btn primary grow" id="cbOk">${esc(ok)}</button></div>`, { onClose: () => fin(false) });
     b.querySelector("#cbNo").onclick = () => { closeSheet(); };
     b.querySelector("#cbOk").onclick = () => { fin(true); closeSheet(); };
   });

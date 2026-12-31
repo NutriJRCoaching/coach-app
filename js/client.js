@@ -1338,7 +1338,11 @@ async function sleepView() {
   const today = ymd(), d = await getDay(S.date), s = d.sleep || {};
   const days = await getDays(addDays(today, -40), today);
   const hrs = (k) => sleepHours(days[k]?.sleep);
-  const last30 = Array.from({ length: 30 }, (_, i) => addDays(today, -i)).map(hrs).filter((x) => x != null);
+  const d30 = Array.from({ length: 30 }, (_, i) => addDays(today, -i)).filter((k) => hrs(k) != null), last30 = d30.map(hrs);
+  // v1.140.0 (Joaquín): tocar "Mejor / Peor noche" lleva a ese día (si hay empate, el más reciente)
+  const night = (label, k) => k ? `<button class="night" data-a="sleepNight" data-d="${k}"><b>${fmtH(hrs(k))}</b><small>${label} ›</small><small>${fmtDate(k)}</small></button>` : `<div><b>—</b><small>${label}</small></div>`;
+  const best = d30.reduce((a, k) => (!a || hrs(k) > hrs(a) ? k : a), null), worst = d30.reduce((a, k) => (!a || hrs(k) < hrs(a) ? k : a), null);
+  const own = sleepHours(d.sleep);
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map(hrs).filter((x) => x != null);
   const q7 = avg(Array.from({ length: 7 }, (_, i) => days[addDays(today, -i)]?.sleep?.quality).filter(Boolean));
   const w = weekInfo(S.client, today);
@@ -1351,17 +1355,24 @@ async function sleepView() {
   <label>${gtxt("Minutos despierto durante la noche")}<input id="sA" type="number" inputmode="numeric" value="${s.awake || ""}" placeholder="0"></label>
   <div class="card-t">Calidad del sueño (1 a 5)</div>${chips("q", [1, 2, 3, 4, 5].map((n) => [n, n]), s.quality || "", "sleepQ")}
   <div class="card-t">¿Tomaste alguna fuente de cafeína después de las 12:00 el día de ayer?</div>${chips("caf", [["1", "Sí", "r"], ["0", "No", "g"]], d.cafPM == null ? "" : d.cafPM ? "1" : "0", "sleepCaf")}
+  ${own == null ? "" : `<p class="small${sleepOdd(own) ? '" style="color:var(--y)' : " muted"}">${sleepOdd(own) ? "⚠ " : ""}Quedó registrado: <b>${fmtH(own)}</b> de sueño${sleepOdd(own) ? ". Revisa las horas (a.m. / p.m.)" : ""}</p>`}
   <button class="btn primary big" data-a="sleepSave">Guardar</button></div>
   <div class="card stats3"><div><b>${last7.length ? fmtH(avg(last7)) : "—"}</b><small>Prom. 7 días</small></div><div><b>${last30.length ? fmtH(avg(last30)) : "—"}</b><small>Prom. 30 días</small></div><div><b>${q7 ? r1(q7) + "/5" : "—"}</b><small>Calidad 7 días</small></div>
-  <div><b>${last30.length ? fmtH(Math.max(...last30)) : "—"}</b><small>Mejor noche</small></div><div><b>${last30.length ? fmtH(Math.min(...last30)) : "—"}</b><small>Peor noche</small></div><div><b>${r1(sum(w.days.map(hrs).filter((x) => x != null)))} h</b><small>Total semana</small></div></div>
+  ${night("Mejor noche", best)}${night("Peor noche", worst)}<div><b>${r1(sum(w.days.map(hrs).filter((x) => x != null)))} h</b><small>Total semana</small></div></div>
   <div class="card"><div class="card-t">${MONTHS[now.getMonth()]} ${now.getFullYear()} · ${last30.length} noches registradas</div>
   <div class="cal"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${"<i></i>".repeat(off)}${Array.from({ length: nd }, (_, i) => { const k = `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(i + 1)}`, h = hrs(k); return `<b class="${h == null ? "" : "dv"}" style="${h == null ? "background:var(--surf2);color:var(--dim)" : `--dc:${sleepColor(h)}`}" title="${h != null ? fmtH(h) : ""}">${i + 1}</b>`; }).join("")}</div>
   <div class="legend"><span><i style="background:#ef4444"></i>&lt;6 h</span><span><i style="background:#eab308"></i>6–7 h</span><span><i style="background:#22c55e"></i>7–8 h</span><span><i style="background:#3b82f6"></i>8 h o más</span></div></div>`;
 }
 let sleepQ = null, sleepCaf = null;
+// v1.140.0 (Joaquín): una noche de más de 12 h o de menos de 3 h casi siempre es un error al anotar (a.m./p.m.): se pregunta antes de guardar
+const sleepOdd = (h) => h > 12 || h < 3;
+act("sleepNight", async (el) => { S.date = el.dataset.d; await refresh(); window.scrollTo(0, 0); });
 act("sleepCaf", (el) => { sleepCaf = el.dataset.v === "1"; $$('[data-a="sleepCaf"]').forEach((b) => b.classList.toggle("on", b === el)); });
 act("sleepQ", (el) => { sleepQ = +el.dataset.v; $$('[data-a="sleepQ"]').forEach((b) => b.classList.toggle("on", b === el)); });
 act("sleepSave", async () => {
+  const date = S.date, bed = $("#sB").value, wake = $("#sW").value, h = sleepHours({ bed, wake, awake: num($("#sA").value) || 0 });
+  if (h != null && sleepOdd(h) && !(await confirmBox(`Con esas horas son ${fmtH(h)} de sueño (de ${bed} a ${wake}), ${h > 12 ? "muchísimo" : "muy poco"} para una noche. Revisa las horas (a.m. / p.m.) y los minutos despierto. ¿Está bien así?`, "Sí, está bien", "Corregir"))) return;
+  if (S.date !== date || !$("#sB")) return;
   const d = await getDay(S.date);
   await setDay(S.date, { sleep: { bed: $("#sB").value, wake: $("#sW").value, awake: num($("#sA").value) || 0, quality: sleepQ || d.sleep?.quality || null }, ...(sleepCaf != null ? { cafPM: sleepCaf } : {}) });
   sleepQ = null; sleepCaf = null; toast("Sueño guardado"); refresh();

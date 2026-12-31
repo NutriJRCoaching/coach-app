@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 30-dic-2026, versión **1.139.1**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 31-dic-2026, versión **1.140.0**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1672,3 +1672,9 @@ Pruebas: Firestore simulado en memoria con reglas viejas y nuevas. No probado en
 - `routineBlock`: en la primera sesión tras un cambio de ejercicio con el mismo `exId`, no se muestra el kg sugerido guardado (la sesión no se modifica).
 - Tabla semana a semana: si el último entreno de la rutina fue en otro gimnasio (sus pesos no entran), ahora lo dice; antes parecía que la semana anterior era la última.
 
+## v1.140.0 (31-dic) — Sueño: aviso de horas absurdas e ir a la mejor noche
+- Al guardar, si la noche da **más de 12 h o menos de 3 h** (`sleepOdd`), pregunta antes de guardar ("Corregir" / "Sí, está bien"). Los registros antiguos no se tocan.
+- El día registrado muestra "Quedó registrado: X de sueño" (con ⚠ si está fuera de rango).
+- "Mejor noche" y "Peor noche" muestran la fecha y al tocarlas van a ese día.
+- `confirmBox(msg, ok, no)` acepta el texto del botón de cancelar.
+- Probado en modo demo (Chromium tamaño celular).

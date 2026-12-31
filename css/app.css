@@ -91,6 +91,7 @@ img.full { width: 100%; border-radius: 12px; }
 .ring { --p: 0; width: 132px; height: 132px; border-radius: 50%; margin: 4px auto 10px; background: conic-gradient(var(--b) calc(var(--p) * 1%), var(--surf2) 0); display: grid; place-items: center; }
 .ring > div { width: 108px; height: 108px; border-radius: 50%; background: var(--surf); display: flex; flex-direction: column; align-items: center; justify-content: center; } .ring b { font-size: 26px; } .ring small { color: var(--muted); font-size: 11.5px; }
 .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; } .stats3 b { display: block; font-size: 15px; } .stats3 small { color: var(--muted); font-size: 10.5px; }
+.stats3 .night { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; } .stats3 .night small { display: block; }
 .stepper { display: flex; gap: 8px; justify-content: center; margin: 8px 0; } .stepper input { width: 110px; text-align: center; font-size: 24px; font-weight: 800; } .stepper .btn { font-size: 20px; width: 48px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; } .chip { background: var(--surf2); border: 1px solid var(--line); color: var(--txt); border-radius: 9px; min-width: 38px; padding: 7px 11px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .chip.on { background: var(--acc); border-color: var(--acc); color: #fff; } .chip.r.on { background: var(--r); border-color: var(--r); } .chip.g.on { background: var(--g); border-color: var(--g); }
