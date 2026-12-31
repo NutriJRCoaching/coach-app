@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 31-dic-2026, versión **1.143.0**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 31-dic-2026, versión **1.143.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1693,4 +1693,8 @@ Pedido de Joaquín: códigos que no detecta, números mal leídos en las fotos, 
 - Reemplazos: caja "Tocaba → Hizo" en ① Lo que hizo (`swapBox`) y en ② semana a semana; ahí no se muestra el 🎯 kg objetivo del original.
 - ② muestra el orden de la última sesión (`ordTop` arriba y "Hecho N° · iba M°" por ejercicio); solo si la sesión tiene la respuesta de orden.
 - ② con borde y veredicto de color por resultado, letras más grandes, panel de la semana que viene en azul.
+
+## v1.143.1 (31-dic)
+- El comentario general (y campos del editor) se veía copiado en otra rutina: morphdom reutilizaba el campo al cambiar de pestaña. Las tarjetas y campos que cambian con la rutina llevan `id` con el id de la rutina (mantenerlo en campos nuevos).
+- "Repetir kg de la última" queda solo por ejercicio (se quitó el botón para toda la rutina).
 
