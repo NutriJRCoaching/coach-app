@@ -2016,3 +2016,8 @@ td.daytog { cursor: pointer; } td.daytog:hover { outline: 1px dashed #888; outli
 .swapfrom { color: var(--b); font-weight: 700; } tr.swap-row td { background: var(--b-s); }
 .ordtop { border-radius: 12px; padding: 9px 12px; margin: 8px 0 10px; background: var(--g-s); color: var(--g); font-size: 14px; }
 .ordtop.chg { background: rgba(168,85,247,.14); color: var(--txt); } .ordtop.chg b { color: #a855f7; } .ordtop ol { margin: 6px 0 0 20px; padding: 0; font-size: 13px; }
+
+/* v1.143.2: avisos con fechas que se pueden tocar; el entrenamiento al que llegas se destaca */
+.badge a.phead, .badge a.pdate { color: inherit; text-decoration: none; } .badge a.pdate { text-decoration: underline; text-underline-offset: 3px; }
+.sesc { scroll-margin-top: 70px; } .sesc.flash { animation: sesflash 2.5s ease-out; }
+@keyframes sesflash { 0%, 40% { box-shadow: 0 0 0 3px var(--acc); } 100% { box-shadow: 0 0 0 3px transparent; } }

@@ -99,7 +99,12 @@ act("pdTog", (el) => { const id = el.dataset.cid; el.parentElement.open ? OPEN_P
 const LVT = { r: "urgente", y: "pendiente", g: "al día" };
 const lvDuo = (A) => { const a = levelOf(A), b = levelOf(A.cli || []); return `<span class="lv2" title="Tú: ${LVT[a]} · Cliente: ${LVT[b]}"><i class="${a}"></i><i class="${b}"></i></span>`; };
 const pdx = (cid, t) => `<button class="pdx" data-a="pendX" data-cid="${cid}" data-t="${esc(t)}" title="Descartar este pendiente (ya no aplica)" aria-label="Descartar">✕</button>`;
-const chip = (a, cid) => `<span class="pchip"><a class="badge ${a.c === "i" ? "" : a.c}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>${pdx(cid, a.t)}</span>`;
+// v1.143.2: si el aviso trae fechas (entrenamientos sin responder), cada una abre su semana en Entrenamiento
+const chipBody = (a, cid) => { const cls = `badge ${a.c === "i" ? "" : a.c}`;
+  if (!a.links) return `<a class="${cls}" href="#coach/c/${cid}/${a.tab}">${esc(a.t)}</a>`;
+  const head = a.t.slice(0, a.t.indexOf(": ") + 2), links = a.links.map(([t, d]) => `<a class="pdate" href="#coach/c/${cid}/entrenos/${d}">${esc(t)}</a>`).join(", ");
+  return `<span class="${cls}"><a class="phead" href="#coach/c/${cid}/${a.tab}">${esc(head)}</a>${links}${a.t.endsWith("…") ? "…" : ""}</span>`; };
+const chip = (a, cid) => `<span class="pchip">${chipBody(a, cid)}${pdx(cid, a.t)}</span>`;
 // v1.110.0 (Joaquín: "dame la opción de descartar pendientes", ej. el check-in de la semana 2 de una clienta cuando ya va en la 4):
 // ✕ junto a cada pendiente lo esconde (c.dismissed = [{t, at}]); "Descartados" en la ficha permite restaurarlo. Se limpian solos a los 60 días.
 async function setDismissed(cid, fn) {
@@ -177,13 +182,13 @@ const EMO_RX = /(class="(?:card-t|card-tt)[^"]*"[^>]*>)\s*((?:\p{Extended_Pictog
 export const decorateCoach = (html) => html.replace(EMO_RX, (m, open, emo) => `${open}${OL(OLI[EMO_ICON[emo.replace(/[\uFE0F\u200D]/g, "")]] || OLI.foco)}`);
 export async function coachView() {
   window.IMA_VIEW_KEY = "";
-  const [, sec, cid, tab] = S.route;
+  const [, sec, cid, tab, day] = S.route;
   const all0 = await db.list("clients"), clients = all0.filter((c) => !c.archived && c.id !== S.user?.uid).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   const me = all0.find((c) => c.id === S.user?.uid) || null; // v1.69: su propio registro aparece como cliente "Joacoach" (para ver sus estadísticas en el panel)
   const [ALL] = await Promise.all([allAlerts(clients), loadMatrix()]);
   S.coachAlerts = { clients, ALL }; watchPresence(clients);
   let main;
-  if (sec === "c" && cid) main = await clientPanel(cid, tab || "resumen", ALL[cid]);
+  if (sec === "c" && cid) main = await clientPanel(cid, tab || "resumen", ALL[cid], day);
   else if (sec === "lib") main = await library();
   else if (sec === "clientes") main = await overview(clients, ALL);
   else { await loadBackupInfo(); VIDT = (await db.get(VIDP).catch(() => null))?.items || []; main = hoyView(clients, ALL); }
@@ -445,7 +450,7 @@ const inviteTxt = (c) => `Hola ${(c.name || "").split(" ")[0]}! Ya tienes acceso
 act("copyInv", () => { navigator.clipboard.writeText($("#inv").innerText); toast("Copiado"); });
 
 // ================================================================ PANEL DE UN CLIENTE
-async function clientPanel(cid, tab, AA) {
+async function clientPanel(cid, tab, AA, day) {
   if (tab === "feedback") tab = "checkins"; // v1.67: Retroalimentación vive dentro de Check-in
   const c = { id: cid, ...(await getClient(cid)) };
   if (c.service === "entrenamiento") c.selfCalc = await db.get(`clients/${cid}/settings/calc`).catch(() => null); // sus metas salen de su calculadora
@@ -457,6 +462,11 @@ async function clientPanel(cid, tab, AA) {
   // v1.59: al abrir un cliente en los primeros 3 días de su semana se muestra la semana ANTERIOR (la que toca revisar y responder)
   const early = now.n > 1 && diffDaysC(ymd(), now.first) <= 2;
   if (!CW || CW.cid !== cid) CW = { cid, n: early ? now.n - 1 : now.n };
+  if (tab === "entrenos" && /^\d{4}-\d\d-\d\d$/.test(day || "")) { // viene de un aviso: ir a la semana de ese entrenamiento
+    CW.n = Math.max(1, weekInfo(c, day).n);
+    history.replaceState(null, "", `#coach/c/${cid}/entrenos`);
+    goToSession(day);
+  }
   window.IMA_VIEW_KEY = `${cid}|${CW.n}`; // v1.118.0: otra semana = otra pantalla (los campos no se arrastran de una semana a otra)
   const wDate = addDays(c.startDate || ymd(), (CW.n - 1) * 7);
   const w = weekInfo(c, wDate);
@@ -474,6 +484,13 @@ async function clientPanel(cid, tab, AA) {
   ${weekNav ? `<div class="row gap wknav"><button class="btn small" data-a="cwShift" data-n="-1">‹</button><span class="wkrel ${w.n === now.n ? "cur" : w.n === now.n - 1 ? "prev" : "old"}">${w.n === now.n ? "Semana actual" : w.n === now.n - 1 ? "Semana anterior" : `Hace ${now.n - w.n} semanas`}</span><b>Semana ${w.n}</b> <span class="muted small">${fmtDate(w.first, true)} – ${fmtDate(w.last, true)}</span><button class="btn small" data-a="cwShift" data-n="1" ${w.n >= now.n ? "disabled" : ""}>›</button>${w.n !== now.n ? `<button class="btn tiny ghost" data-a="cwShift" data-n="${now.n - w.n}">Ir a la actual</button>` : now.n > 1 ? `<button class="btn tiny ghost" data-a="cwShift" data-n="-1">Ver la anterior</button>` : ""}</div>` : "<span></span>"}</div>
   <nav class="ctabs">${TABS.filter(([k]) => !(k === "plan" && !has("plan_menus", c)) && !((k === "etapas" || k === "grasa") && c.service === "entrenamiento")).map(([k, l]) => `<a href="#coach/c/${cid}/${k}" class="${k === tab ? "on" : ""}">${k === "rutinas" && c.service === "nutricion" ? "Rutinas (las arma el cliente)" : l}</a>`).join("")}</nav>
   <div class="cbody">${await (views[tab] || tlView)(c, w)}</div>`;
+}
+function goToSession(day, tries = 30) {
+  setTimeout(() => {
+    const el = document.querySelector(`.sesc[data-date="${day}"]`);
+    if (!el) return tries && goToSession(day, tries - 1);
+    el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.add("flash");
+  }, 150);
 }
 act("cwShift", (el) => { CW.n += +el.dataset.n; refresh(); });
 const diffDaysC = (a, b) => Math.round((new Date(a + "T12:00") - new Date(b + "T12:00")) / 86400000);
@@ -836,7 +853,7 @@ async function sessionsView(c, w) {
   const dk = [...new Set(list.flatMap((s) => [s.date, addDays(s.date, -1)]))], dd = Object.fromEntries(await Promise.all(dk.map(async (d) => [d, await db.get(`clients/${c.id}/days/${d}`).catch(() => null)])));
   return list.map((s) => {
     const prev = prevFor(all, s), sv = s.survey || {}, rt = routines.find((r) => r.id === s.routineId), oi = orderInfo(s), RD = readiness(c, s, dd[s.date], dd[addDays(s.date, -1)]);
-    return `<div class="card sesc"><div class="row between"><h3>${esc(s.routineName)} <small class="muted">${fmtDate(s.date, true)} · ${s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : ""}</small></h3>
+    return `<div class="card sesc" data-date="${s.date}"><div class="row between"><h3>${esc(s.routineName)} <small class="muted">${fmtDate(s.date, true)} · ${s.endedAt ? Math.round((s.endedAt - s.startedAt) / 60000) + " min" : ""}</small></h3>
     <div class="row gap small">${sesPills(s, RD)}</div></div>
     ${surveyPills(sv) ? `<div class="row gap small" style="flex-wrap:wrap">${surveyPills(sv)}</div>` : ""}
     ${ogymHtml(s)}
