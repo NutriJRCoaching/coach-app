@@ -1701,3 +1701,10 @@ Pedido de Joaquín: códigos que no detecta, números mal leídos en las fotos, 
 ## v1.143.2 (31-dic)
 - El aviso "Responde por WhatsApp…" abre Entrenamiento en la semana del entrenamiento (`#coach/c/{cid}/entrenos/{fecha}`); cada entrenamiento nombrado es un enlace propio (`links` en alerts.js, `goToSession`).
 
+
+## v1.144.0 (31-dic) — Pérdida de grasa con los datos reales
+- Pedido de Joaquín: usar la planilla de definición como referencia para diseñar planes, sumando lo real (requerimiento estimado, lo consumido, cardio, cuestionarios). La planilla no va en el repo.
+- Ritmo igualado a la planilla (≥ 25 % grasa: 1,25 %/sem; 10 % incluido en el tramo de 0,7), grasa redondeada hacia arriba, aviso si es menor de 18.
+- Tarjeta nueva "Lo que dicen sus datos" (4 semanas): mantención real vs fórmula, lo que come, peso, pasos, cardio, entrenamientos, sueño y último check-in. Las señales (`signals` en fatloss.js) son criterio propuesto, no de la planilla.
+- `cut.maintSrc` (real si la confianza no es baja → ficha → fórmula) y `cut.phase`. Botón **Poner estas metas en ese plan**: escribe `plans[etapa].targets/calc` con confirmación; no toca las comidas (si no había plan, copia el vigente).
+- Probado en modo demo (escritorio).
