@@ -1,6 +1,6 @@
 # CONTEXTO-IMA — léelo primero
 
-Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 31-dic-2026, versión **1.143.2**.
+Resumen para retomar el desarrollo en un chat nuevo sin el historial. Actualizado: 2-ene-2027, versión **1.144.1**.
 
 > **Repo público: aquí y en el código NO van datos de clientes** (nombres, correos, ids de fichas, metas, pagos, notas, ciudad). Escribir "un cliente" y dejar solo lo técnico. El detalle por cliente vive en la ficha del panel; la versión completa anterior de este archivo está en los archivos privados del proyecto (`contexto-privado/`). Las reparaciones de datos de un cliente se hacen desde el navegador, nunca con código publicado.
 
@@ -1708,3 +1708,7 @@ Pedido de Joaquín: códigos que no detecta, números mal leídos en las fotos, 
 - Tarjeta nueva "Lo que dicen sus datos" (4 semanas): mantención real vs fórmula, lo que come, peso, pasos, cardio, entrenamientos, sueño y último check-in. Las señales (`signals` en fatloss.js) son criterio propuesto, no de la planilla.
 - `cut.maintSrc` (real si la confianza no es baja → ficha → fórmula) y `cut.phase`. Botón **Poner estas metas en ese plan**: escribe `plans[etapa].targets/calc` con confirmación; no toca las comidas (si no había plan, copia el vigente).
 - Probado en modo demo (escritorio).
+
+## v1.144.1
+
+Al grabar un video no se ve ningún pendiente del coach: la barra «Hoy · quedan N más», los chips y filas de pendientes se ocultan con `body.rec-on` (css/app.css). Lo que se agregue como pendiente del coach debe sumarse a esa regla.

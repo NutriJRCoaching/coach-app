@@ -497,6 +497,7 @@ code { background: var(--surf2); padding: 1px 5px; border-radius: 5px; }
 .recdraw { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 280; pointer-events: none; } .recdraw.on { pointer-events: auto; cursor: crosshair; }
 .reccount { position: fixed; inset: 0 0 0 86px; z-index: 400; display: grid; place-items: center; font-size: 140px; font-weight: 900; color: #fff; background: rgba(0,0,0,.35); pointer-events: none; }
 body.rec-on .side, body.rec-on .alertbar, body.rec-on .pre, body.rec-on .recc, body.rec-on [data-a="previewClient"] { display: none !important; } body.rec-on #app.coach { grid-template-columns: 1fr !important; padding-left: 86px; }
+body.rec-on .hoybar, body.rec-on .pdrop, body.rec-on .waitc, body.rec-on .hoyrow, body.rec-on .pchip, body.rec-on .pdhb { display: none !important; } /* v1.144.1: ningún pendiente tuyo sale en el video */
 body.rec-on.rec-guide #app.coach { padding-right: 360px; }
 .recstage { position: fixed; top: 0; bottom: 0; left: 86px; right: 0; pointer-events: none; z-index: 1; } body.rec-guide .recstage { right: 360px; }
 .recguide { position: fixed; top: 0; right: 0; bottom: 0; width: 360px; z-index: 300; overflow: auto; padding: 12px; background: var(--bg, #0b0b0c); border-left: 1px solid #333; display: none; } body.rec-guide .recguide { display: block; }
